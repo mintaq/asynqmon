@@ -164,6 +164,10 @@ export default function TasksTable(props: Props) {
       </Alert>
     );
   }
+  // The list's first page is loading: it isn't known to be empty yet.
+  if (query.isPending) {
+    return null;
+  }
   if (tasks.length === 0) {
     return (
       <Alert severity="info" sx={flushAlertSx}>
