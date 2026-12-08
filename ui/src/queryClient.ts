@@ -25,6 +25,10 @@ export const queryClient = new QueryClient({
       // three retries with backoff would delay the error alert by seconds,
       // where the Redux views showed it after the first failed request.
       retry: false,
+      // The default, "online", pauses queries while the browser reports no
+      // network: no request, no error alert, a stale table. asynqmon is often
+      // on localhost, which answers offline too, and Redux always fetched.
+      networkMode: "always",
       // refetchIntervalInBackground stays at its default (false): polling
       // pauses while the tab is hidden. refetchOnWindowFocus stays at its
       // default (true): with staleTime 0, returning to the tab refetches.

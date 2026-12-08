@@ -18,10 +18,11 @@ const paperSx = {
 } as const;
 
 export default function ServersView() {
+  const pollIntervalMs = usePollIntervalMs();
   const { data, isError } = useQuery({
     queryKey: queryKeys.servers(),
     queryFn: listServers,
-    refetchInterval: usePollIntervalMs(),
+    refetchInterval: pollIntervalMs,
   });
 
   return (

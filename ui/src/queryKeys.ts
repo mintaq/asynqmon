@@ -24,21 +24,12 @@
 // - Keys are arrays ending `as const`, so useQuery infers a literal tuple.
 // - Variable parts that are not part of the hierarchy (page, pageSize, the
 //   metrics window) go last, as one object, so they never split a prefix.
-//
 // - Nothing but a queue name follows "queues" directly, or a queue with that
 //   name would share its prefix. That is why the daily stats are queueStats,
 //   not ["queues", "stats"].
 
 import { PaginationOptions } from "./api";
-
-export type TaskState =
-  | "active"
-  | "pending"
-  | "scheduled"
-  | "retry"
-  | "archived"
-  | "completed"
-  | "aggregating";
+import { TaskState } from "./types/taskState";
 
 const queues = () => ["queues"] as const;
 const queue = (qname: string) => [...queues(), qname] as const;
