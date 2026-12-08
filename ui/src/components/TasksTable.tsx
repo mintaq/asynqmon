@@ -339,7 +339,7 @@ export const useRowStyles = makeStyles((theme) => ({
     "&:hover $copyButton": {
       display: "inline-block",
     },
-    "&:hover .MuiTableCell-root": {
+    "&:hover td": {
       borderBottomColor: theme.palette.background.paper,
     },
   },

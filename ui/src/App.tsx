@@ -1,32 +1,38 @@
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import clsx from "clsx";
 import { BrowserRouter as Router, Switch, Route } from "react-router-dom";
-import { makeStyles, Theme, ThemeProvider } from "@material-ui/core/styles";
-import AppBar from "@material-ui/core/AppBar";
-import Drawer from "@material-ui/core/Drawer";
-import Toolbar from "@material-ui/core/Toolbar";
-import List from "@material-ui/core/List";
-import ListItem from "@material-ui/core/ListItem";
-import ListItemIcon from "@material-ui/core/ListItemIcon";
-import ListItemText from "@material-ui/core/ListItemText";
-import Snackbar from "@material-ui/core/Snackbar";
-import SnackbarContent from "@material-ui/core/SnackbarContent";
-import IconButton from "@material-ui/core/IconButton";
-import Slide from "@material-ui/core/Slide";
-import { TransitionProps } from "@material-ui/core/transitions";
-import MenuIcon from "@material-ui/icons/Menu";
-import BarChartIcon from "@material-ui/icons/BarChart";
-import LayersIcon from "@material-ui/icons/Layers";
-import SettingsIcon from "@material-ui/icons/Settings";
-import ScheduleIcon from "@material-ui/icons/Schedule";
-import FeedbackIcon from "@material-ui/icons/Feedback";
-import TimelineIcon from "@material-ui/icons/Timeline";
-import DoubleArrowIcon from "@material-ui/icons/DoubleArrow";
-import CloseIcon from "@material-ui/icons/Close";
+import {
+  styled,
+  StyledEngineProvider,
+  Theme,
+  ThemeProvider,
+} from "@mui/material/styles";
+import CssBaseline from "@mui/material/CssBaseline";
+import AppBar from "@mui/material/AppBar";
+import Box from "@mui/material/Box";
+import Drawer from "@mui/material/Drawer";
+import Toolbar from "@mui/material/Toolbar";
+import List from "@mui/material/List";
+import ListItemButton from "@mui/material/ListItemButton";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import Snackbar from "@mui/material/Snackbar";
+import SnackbarContent from "@mui/material/SnackbarContent";
+import IconButton from "@mui/material/IconButton";
+import Slide, { SlideProps } from "@mui/material/Slide";
+import MenuIcon from "@mui/icons-material/Menu";
+import BarChartIcon from "@mui/icons-material/BarChart";
+import LayersIcon from "@mui/icons-material/Layers";
+import SettingsIcon from "@mui/icons-material/Settings";
+import ScheduleIcon from "@mui/icons-material/Schedule";
+import FeedbackIcon from "@mui/icons-material/Feedback";
+import TimelineIcon from "@mui/icons-material/Timeline";
+import DoubleArrowIcon from "@mui/icons-material/DoubleArrow";
+import CloseIcon from "@mui/icons-material/Close";
 import { AppState } from "./store";
 import { paths as getPaths } from "./paths";
-import { isDarkTheme, useTheme } from "./theme";
+import { createAppTheme, isDarkTheme, useThemeMode } from "./theme";
+import { V4Bridge } from "./theme/v4Bridge";
 import { closeSnackbar } from "./actions/snackbarActions";
 import { toggleDrawer } from "./actions/settingsActions";
 import ListItemLink from "./components/ListItemLink";
@@ -42,95 +48,32 @@ import PageNotFoundView from "./views/PageNotFoundView";
 import logoUrl from "./images/logo-color.svg";
 import logoDarkThemeUrl from "./images/logo-white.svg";
 
-const drawerWidth = 220;
+const AppBarSpacer = styled("div")(({ theme }) => theme.mixins.toolbar);
 
-// FIXME: For some reason, the following code does not work:
-//     makeStyles(theme => ({ /* use theme here */}));
-// Using closure to work around this problem.
-const useStyles = (theme: Theme) =>
-  makeStyles({
-    root: {
-      display: "flex",
-    },
-    toolbar: {
-      paddingRight: 24, // keep right padding when drawer closed
-    },
-    toolbarIcon: {
-      display: "flex",
-      alignItems: "center",
-      justifyContent: "flex-end",
-      padding: "0 8px",
-      ...theme.mixins.toolbar,
-    },
-    appBar: {
-      backgroundColor: theme.palette.background.paper,
-      zIndex: theme.zIndex.drawer + 1,
-    },
-    menuButton: {
-      marginRight: theme.spacing(1),
-      color: isDarkTheme(theme)
-        ? theme.palette.grey[100]
-        : theme.palette.grey[700],
-    },
-    menuButtonHidden: {
-      display: "none",
-    },
-    drawerPaper: {
-      position: "relative",
-      whiteSpace: "nowrap",
-      width: drawerWidth,
-      transition: theme.transitions.create("width", {
-        easing: theme.transitions.easing.sharp,
-        duration: theme.transitions.duration.enteringScreen,
+const drawerPaperSx = (isOpen: boolean) => (theme: Theme) => ({
+  position: "relative",
+  whiteSpace: "nowrap",
+  border: "none",
+  ...(isOpen
+    ? {
+        width: theme.shell.drawerWidth,
+        transition: theme.transitions.create("width", {
+          easing: theme.transitions.easing.sharp,
+          duration: theme.transitions.duration.enteringScreen,
+        }),
+      }
+    : {
+        overflowX: "hidden",
+        width: theme.spacing(7),
+        [theme.breakpoints.up("sm")]: {
+          width: theme.spacing(9),
+        },
+        transition: theme.transitions.create("width", {
+          easing: theme.transitions.easing.sharp,
+          duration: theme.transitions.duration.leavingScreen,
+        }),
       }),
-      border: "none",
-    },
-    drawerPaperClose: {
-      overflowX: "hidden",
-      transition: theme.transitions.create("width", {
-        easing: theme.transitions.easing.sharp,
-        duration: theme.transitions.duration.leavingScreen,
-      }),
-      width: theme.spacing(7),
-      [theme.breakpoints.up("sm")]: {
-        width: theme.spacing(9),
-      },
-    },
-    snackbar: {
-      background: theme.palette.grey["A400"],
-      color: "#ffffff",
-    },
-    snackbarCloseIcon: {
-      color: theme.palette.grey[400],
-    },
-    appBarSpacer: theme.mixins.toolbar,
-    mainContainer: {
-      display: "flex",
-      width: "100vw",
-    },
-    content: {
-      flex: 1,
-      height: "100vh",
-      overflow: "hidden",
-      background: theme.palette.background.paper,
-    },
-    contentWrapper: {
-      height: "100%",
-      display: "flex",
-      paddingTop: "64px", // app-bar height
-      overflow: "scroll",
-    },
-    sidebarContainer: {
-      display: "flex",
-      justifyContent: "space-between",
-      height: "100%",
-      flexDirection: "column",
-    },
-    listItem: {
-      borderTopRightRadius: "24px",
-      borderBottomRightRadius: "24px",
-    },
-  });
+});
 
 function mapStateToProps(state: AppState) {
   return {
@@ -147,168 +90,212 @@ const mapDispatchToProps = {
 
 const connector = connect(mapStateToProps, mapDispatchToProps);
 
-function SlideUpTransition(props: TransitionProps) {
+function SlideUpTransition(props: SlideProps) {
   return <Slide {...props} direction="up" />;
 }
 
 function App(props: ConnectedProps<typeof connector>) {
-  const theme = useTheme(props.themePreference);
-  const classes = useStyles(theme)();
+  const mode = useThemeMode(props.themePreference);
+  const theme = React.useMemo(() => createAppTheme(mode), [mode]);
   const paths = getPaths();
   return (
-    <ThemeProvider theme={theme}>
-      <Router>
-        <div className={classes.root}>
-          <AppBar
-            position="absolute"
-            className={classes.appBar}
-            variant="outlined"
-          >
-            <Toolbar className={classes.toolbar}>
-              <IconButton
-                edge="start"
-                color="inherit"
-                aria-label="open drawer"
-                onClick={props.toggleDrawer}
-                className={classes.menuButton}
+    // injectFirst puts the new MUI's styles before MUI v4's JSS styles, so a
+    // v4 makeStyles class still overrides a new component's own styles.
+    <StyledEngineProvider injectFirst>
+      <ThemeProvider theme={theme}>
+        <CssBaseline />
+        <V4Bridge mode={mode}>
+          <Router>
+            <Box sx={{ display: "flex" }}>
+              <AppBar
+                position="absolute"
+                variant="outlined"
+                elevation={0}
+                sx={{
+                  bgcolor: "background.paper",
+                  zIndex: (theme) => theme.zIndex.drawer + 1,
+                }}
               >
-                <MenuIcon />
-              </IconButton>
-              <img
-                src={isDarkTheme(theme) ? logoDarkThemeUrl : logoUrl}
-                alt="Asynqmon"
-                width={200}
-                height={48}
-              />
-            </Toolbar>
-          </AppBar>
-          <div className={classes.mainContainer}>
-            <Drawer
-              variant="permanent"
-              classes={{
-                paper: clsx(
-                  classes.drawerPaper,
-                  !props.isDrawerOpen && classes.drawerPaperClose
-                ),
-              }}
-              open={props.isDrawerOpen}
-            >
-              <Snackbar
-                anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
-                open={props.snackbar.isOpen}
-                autoHideDuration={6000}
-                onClose={props.closeSnackbar}
-                TransitionComponent={SlideUpTransition}
-              >
-                <SnackbarContent
-                  message={props.snackbar.message}
-                  className={classes.snackbar}
-                  action={
-                    <IconButton
-                      size="small"
-                      aria-label="close"
-                      color="inherit"
-                      onClick={props.closeSnackbar}
-                    >
-                      <CloseIcon
-                        className={classes.snackbarCloseIcon}
-                        fontSize="small"
-                      />
-                    </IconButton>
-                  }
-                />
-              </Snackbar>
-              <div className={classes.appBarSpacer} />
-              <div className={classes.sidebarContainer}>
-                <List>
-                  <div>
-                    <ListItemLink
-                      to={paths.HOME}
-                      primary="Queues"
-                      icon={<BarChartIcon />}
-                    />
-                    <ListItemLink
-                      to={paths.SERVERS}
-                      primary="Servers"
-                      icon={<DoubleArrowIcon />}
-                    />
-                    <ListItemLink
-                      to={paths.SCHEDULERS}
-                      primary="Schedulers"
-                      icon={<ScheduleIcon />}
-                    />
-                    <ListItemLink
-                      to={paths.REDIS}
-                      primary="Redis"
-                      icon={<LayersIcon />}
-                    />
-                    {window.PROMETHEUS_SERVER_ADDRESS && (
-                      <ListItemLink
-                        to={paths.QUEUE_METRICS}
-                        primary="Metrics"
-                        icon={<TimelineIcon />}
-                      />
-                    )}
-                  </div>
-                </List>
-                <List>
-                  <ListItemLink
-                    to={paths.SETTINGS}
-                    primary="Settings"
-                    icon={<SettingsIcon />}
-                  />
-                  <ListItem
-                    button
-                    component="a"
-                    className={classes.listItem}
-                    href="https://github.com/hibiken/asynqmon/issues"
-                    target="_blank"
+                <Toolbar sx={{ pr: 3 }}>
+                  <IconButton
+                    edge="start"
+                    size="large" // MUI v4's default padding (12px)
+                    color="inherit"
+                    aria-label="open drawer"
+                    onClick={props.toggleDrawer}
+                    sx={{
+                      mr: 1,
+                      color: (theme) =>
+                        isDarkTheme(theme)
+                          ? theme.palette.grey[100]
+                          : theme.palette.grey[700],
+                    }}
                   >
-                    <ListItemIcon>
-                      <FeedbackIcon />
-                    </ListItemIcon>
-                    <ListItemText primary="Send Feedback" />
-                  </ListItem>
-                </List>
-              </div>
-            </Drawer>
-            <main className={classes.content}>
-              <div className={classes.contentWrapper}>
-                <Switch>
-                  <Route exact path={paths.TASK_DETAILS}>
-                    <TaskDetailsView />
-                  </Route>
-                  <Route exact path={paths.QUEUE_DETAILS}>
-                    <TasksView />
-                  </Route>
-                  <Route exact path={paths.SCHEDULERS}>
-                    <SchedulersView />
-                  </Route>
-                  <Route exact path={paths.SERVERS}>
-                    <ServersView />
-                  </Route>
-                  <Route exact path={paths.REDIS}>
-                    <RedisInfoView />
-                  </Route>
-                  <Route exact path={paths.SETTINGS}>
-                    <SettingsView />
-                  </Route>
-                  <Route exact path={paths.HOME}>
-                    <DashboardView />
-                  </Route>
-                  <Route exact path={paths.QUEUE_METRICS}>
-                    <MetricsView />
-                  </Route>
-                  <Route path="*">
-                    <PageNotFoundView />
-                  </Route>
-                </Switch>
-              </div>
-            </main>
-          </div>
-        </div>
-      </Router>
-    </ThemeProvider>
+                    <MenuIcon />
+                  </IconButton>
+                  <img
+                    src={isDarkTheme(theme) ? logoDarkThemeUrl : logoUrl}
+                    alt="Asynqmon"
+                    width={200}
+                    height={48}
+                  />
+                </Toolbar>
+              </AppBar>
+              <Box sx={{ display: "flex", width: "100vw" }}>
+                <Drawer
+                  variant="permanent"
+                  open={props.isDrawerOpen}
+                  slotProps={{
+                    paper: { sx: drawerPaperSx(props.isDrawerOpen) },
+                  }}
+                >
+                  <Snackbar
+                    anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+                    open={props.snackbar.isOpen}
+                    autoHideDuration={6000}
+                    onClose={props.closeSnackbar}
+                    slots={{ transition: SlideUpTransition }}
+                  >
+                    <SnackbarContent
+                      message={props.snackbar.message}
+                      sx={{ bgcolor: "grey.A400", color: "common.white" }}
+                      action={
+                        <IconButton
+                          size="small"
+                          aria-label="close"
+                          color="inherit"
+                          onClick={props.closeSnackbar}
+                          sx={{ p: "3px" }} // MUI v4's small padding
+                        >
+                          <CloseIcon
+                            fontSize="small"
+                            sx={{ color: "grey.400" }}
+                          />
+                        </IconButton>
+                      }
+                    />
+                  </Snackbar>
+                  <AppBarSpacer />
+                  <Box
+                    sx={{
+                      display: "flex",
+                      justifyContent: "space-between",
+                      height: "100%",
+                      flexDirection: "column",
+                    }}
+                  >
+                    <List>
+                      <div>
+                        <ListItemLink
+                          to={paths.HOME}
+                          primary="Queues"
+                          icon={<BarChartIcon />}
+                        />
+                        <ListItemLink
+                          to={paths.SERVERS}
+                          primary="Servers"
+                          icon={<DoubleArrowIcon />}
+                        />
+                        <ListItemLink
+                          to={paths.SCHEDULERS}
+                          primary="Schedulers"
+                          icon={<ScheduleIcon />}
+                        />
+                        <ListItemLink
+                          to={paths.REDIS}
+                          primary="Redis"
+                          icon={<LayersIcon />}
+                        />
+                        {window.PROMETHEUS_SERVER_ADDRESS && (
+                          <ListItemLink
+                            to={paths.QUEUE_METRICS}
+                            primary="Metrics"
+                            icon={<TimelineIcon />}
+                          />
+                        )}
+                      </div>
+                    </List>
+                    <List>
+                      <ListItemLink
+                        to={paths.SETTINGS}
+                        primary="Settings"
+                        icon={<SettingsIcon />}
+                      />
+                      <li>
+                        <ListItemButton
+                          component="a"
+                          href="https://github.com/hibiken/asynqmon/issues"
+                          target="_blank"
+                          sx={{
+                            borderTopRightRadius: (theme) =>
+                              theme.shell.navItemRadius,
+                            borderBottomRightRadius: (theme) =>
+                              theme.shell.navItemRadius,
+                          }}
+                        >
+                          <ListItemIcon sx={{ minWidth: 56 }}>
+                            <FeedbackIcon />
+                          </ListItemIcon>
+                          <ListItemText primary="Send Feedback" />
+                        </ListItemButton>
+                      </li>
+                    </List>
+                  </Box>
+                </Drawer>
+                <Box
+                  component="main"
+                  sx={{
+                    flex: 1,
+                    height: "100vh",
+                    overflow: "hidden",
+                    bgcolor: "background.paper",
+                  }}
+                >
+                  <Box
+                    sx={{
+                      height: "100%",
+                      display: "flex",
+                      paddingTop: "64px", // app-bar height
+                      overflow: "scroll",
+                    }}
+                  >
+                    <Switch>
+                      <Route exact path={paths.TASK_DETAILS}>
+                        <TaskDetailsView />
+                      </Route>
+                      <Route exact path={paths.QUEUE_DETAILS}>
+                        <TasksView />
+                      </Route>
+                      <Route exact path={paths.SCHEDULERS}>
+                        <SchedulersView />
+                      </Route>
+                      <Route exact path={paths.SERVERS}>
+                        <ServersView />
+                      </Route>
+                      <Route exact path={paths.REDIS}>
+                        <RedisInfoView />
+                      </Route>
+                      <Route exact path={paths.SETTINGS}>
+                        <SettingsView />
+                      </Route>
+                      <Route exact path={paths.HOME}>
+                        <DashboardView />
+                      </Route>
+                      <Route exact path={paths.QUEUE_METRICS}>
+                        <MetricsView />
+                      </Route>
+                      <Route path="*">
+                        <PageNotFoundView />
+                      </Route>
+                    </Switch>
+                  </Box>
+                </Box>
+              </Box>
+            </Box>
+          </Router>
+        </V4Bridge>
+      </ThemeProvider>
+    </StyledEngineProvider>
   );
 }
 
