@@ -43,7 +43,7 @@ export default function MetricsView() {
   // The window and the queue filter are the key, so changing either fetches
   // anew; in real time, MetricsFetchControls moves the end time every poll
   // interval. keepPreviousData keeps the last charts on screen until the new
-  // window arrives, as the Redux view did, instead of a blank page.
+  // window arrives, as in v0.7.2, instead of a blank page.
   const { data } = useQuery({
     queryKey: queryKeys.metrics(endTimeSec, durationSec, selectedQueues),
     queryFn: () => getMetrics(endTimeSec, durationSec, selectedQueues),

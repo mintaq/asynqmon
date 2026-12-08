@@ -9,8 +9,7 @@ import {
 } from "./settings";
 import { usePollIntervalMs } from "./hooks";
 
-// The key and format the Redux store wrote before #21 (localStorage.ts,
-// saveState): {"settings": SettingsState}.
+// The key and format v0.7.2 wrote (localStorage.ts): {"settings": {...}}.
 const STORAGE_KEY = "asynqmon:state";
 
 function wrapper({ children }: { children: ReactNode }) {
@@ -29,7 +28,7 @@ afterEach(() => {
 });
 
 describe("SettingsProvider", () => {
-  it("reads settings saved by the Redux store under the old key", () => {
+  it("reads settings saved by v0.7.2 under the old key", () => {
     localStorage.setItem(
       STORAGE_KEY,
       JSON.stringify({

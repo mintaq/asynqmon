@@ -11,7 +11,6 @@ import RedisInfoView from "./RedisInfoView";
 
 vi.mock("../api");
 
-// No Redux Provider: the view must not read Redux at all.
 function renderView(ui: ReactNode) {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },

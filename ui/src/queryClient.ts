@@ -13,7 +13,7 @@ declare module "@tanstack/react-query" {
 
 export const queryClient = new QueryClient({
   queryCache: new QueryCache({
-    // The Redux thunks logged each failed request; keep that for every query.
+    // Log every failed request, as v0.7.2 did.
     onError: (error, query) => {
       console.error(
         `${JSON.stringify(query.queryKey)}: ${toErrorStringWithHttpStatus(error)}`
@@ -24,11 +24,11 @@ export const queryClient = new QueryClient({
     queries: {
       // The views poll, and the next poll is the retry. Query's default of
       // three retries with backoff would delay the error alert by seconds,
-      // where the Redux views showed it after the first failed request.
+      // where v0.7.2 showed it after the first failed request.
       retry: false,
       // The default, "online", pauses queries while the browser reports no
       // network: no request, no error alert, a stale table. asynqmon is often
-      // on localhost, which answers offline too, and Redux always fetched.
+      // on localhost, which answers offline too, and v0.7.2 always fetched.
       networkMode: "always",
       // refetchIntervalInBackground stays at its default (false): polling
       // pauses while the tab is hidden. refetchOnWindowFocus stays at its
@@ -40,8 +40,7 @@ export const queryClient = new QueryClient({
 // invalidateQueue is what a mutation on qname calls once it succeeds (#5:
 // invalidate, no optimistic updates). It refetches the queue's own keys (task
 // pages, task details, groups) and the queue list, because the queue page's
-// banner reads its counts from that list; the Redux reducers update those
-// counts after each action today. queueStats is left alone: acting on a task
+// banner reads its counts from that list. queueStats is left alone: acting on a task
 // doesn't change the daily processed/failed counts.
 export function invalidateQueue(qname: string) {
   return Promise.all([

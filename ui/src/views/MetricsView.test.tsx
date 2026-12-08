@@ -20,7 +20,6 @@ beforeAll(() => {
   };
 });
 
-// No Redux Provider: the view must not read Redux at all.
 function renderView(ui: ReactNode, url = "/q/metrics") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },

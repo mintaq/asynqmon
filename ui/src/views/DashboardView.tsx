@@ -65,7 +65,7 @@ function useRefetchOnChange(value: string | undefined, refetch: () => void) {
 
 // withTodayFrom returns the daily stats with today's processed and failed
 // counts taken from the queue list, which is fresher: it polls, the daily
-// stats don't. The Redux queueStats reducer did the same on each poll.
+// stats don't. v0.7.2 did the same on each poll.
 function withTodayFrom(
   queues: Queue[],
   stats: { [qname: string]: DailyStat[] }

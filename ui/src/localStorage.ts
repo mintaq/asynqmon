@@ -1,5 +1,5 @@
-// The key and format are the ones the Redux store used before #21, so a
-// browser keeps its saved settings across the upgrade: {"settings": {...}}.
+// The key and format are the ones v0.7.2 used, so a browser keeps its saved
+// settings across the upgrade: {"settings": {...}}.
 const LOCAL_STORAGE_KEY = "asynqmon:state";
 
 // loadSettings returns the saved settings object, or undefined when there is
