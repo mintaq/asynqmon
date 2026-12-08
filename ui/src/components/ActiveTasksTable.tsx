@@ -10,7 +10,6 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
 import {
   batchCancelActiveTasksAsync,
   cancelActiveTaskAsync,
@@ -32,8 +31,6 @@ function mapStateToProps(state: AppState) {
     tasks: state.tasks.activeTasks.data,
     batchActionPending: state.tasks.activeTasks.batchActionPending,
     allActionPending: state.tasks.activeTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
-    pageSize: state.settings.taskRowsPerPage,
   };
 }
 
@@ -42,7 +39,6 @@ const mapDispatchToProps = {
   cancelTask: cancelActiveTaskAsync,
   batchCancelTasks: batchCancelActiveTasksAsync,
   cancelAllTasks: cancelAllActiveTasksAsync,
-  taskRowsPerPageChange,
 };
 
 const columns: TableColumn[] = [

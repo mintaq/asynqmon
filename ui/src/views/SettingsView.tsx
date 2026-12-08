@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { connect, ConnectedProps } from "react-redux";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
@@ -8,9 +7,7 @@ import Slider from "@mui/material/Slider";
 import FormControl from "@mui/material/FormControl";
 import Select, { SelectChangeEvent } from "@mui/material/Select";
 import MenuItem from "@mui/material/MenuItem";
-import { pollIntervalChange, selectTheme } from "../actions/settingsActions";
-import { AppState } from "../store";
-import { ThemePreference } from "../reducers/settingsReducer";
+import { ThemePreference, useSettings, useUpdateSettings } from "../settings";
 
 const paperSx = {
   p: 2,
@@ -19,21 +16,10 @@ const paperSx = {
   flexDirection: "column",
 } as const;
 
-function mapStateToProps(state: AppState) {
-  return {
-    pollInterval: state.settings.pollInterval,
-    themePreference: state.settings.themePreference,
-  };
-}
-
-const mapDispatchToProps = { pollIntervalChange, selectTheme };
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type PropsFromRedux = ConnectedProps<typeof connector>;
-
-function SettingsView(props: PropsFromRedux) {
-  const [sliderValue, setSliderValue] = useState(props.pollInterval);
+export default function SettingsView() {
+  const { pollInterval, themePreference } = useSettings();
+  const updateSettings = useUpdateSettings();
+  const [sliderValue, setSliderValue] = useState(pollInterval);
   const handleSliderValueChange = (event: Event, val: number | number[]) => {
     setSliderValue(val as number);
   };
@@ -42,11 +28,13 @@ function SettingsView(props: PropsFromRedux) {
     event: React.SyntheticEvent | Event,
     val: number | number[]
   ) => {
-    props.pollIntervalChange(val as number);
+    updateSettings({ pollInterval: val as number });
   };
 
   const handleThemeChange = (event: SelectChangeEvent<ThemePreference>) => {
-    props.selectTheme(event.target.value as ThemePreference);
+    updateSettings({
+      themePreference: event.target.value as ThemePreference,
+    });
   };
   return (
     <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
@@ -105,7 +93,7 @@ function SettingsView(props: PropsFromRedux) {
               <Select
                 labelId="theme-label"
                 id="theme-selected"
-                value={props.themePreference}
+                value={themePreference}
                 onChange={handleThemeChange}
                 sx={{ width: "200px" }}
               >
@@ -123,5 +111,3 @@ function SettingsView(props: PropsFromRedux) {
     </Container>
   );
 }
-
-export default connector(SettingsView);

@@ -9,6 +9,7 @@ import AlertTitle from "@mui/material/AlertTitle";
 import SyntaxHighlighter from "../components/SyntaxHighlighter";
 import { getRedisInfoAsync } from "../actions/redisInfoActions";
 import { usePolling } from "../hooks";
+import { useSettings } from "../settings";
 import { AppState } from "../store";
 import { timeAgoUnix } from "../utils";
 import { RedisInfo } from "../api";
@@ -25,8 +26,6 @@ function mapStateToProps(state: AppState) {
     redisClusterEnabled: state.redis.cluster,
     redisClusterNodesRaw: state.redis.rawClusterNodes,
     queueLocations: state.redis.queueLocations,
-    pollInterval: state.settings.pollInterval,
-    themePreference: state.settings.themePreference,
   };
 }
 
@@ -35,7 +34,6 @@ type Props = ConnectedProps<typeof connector>;
 
 function RedisInfoView(props: Props) {
   const {
-    pollInterval,
     getRedisInfoAsync,
     redisInfo,
     redisInfoRaw,
@@ -43,6 +41,7 @@ function RedisInfoView(props: Props) {
     redisClusterNodesRaw,
     queueLocations,
   } = props;
+  const { pollInterval } = useSettings();
   usePolling(getRedisInfoAsync, pollInterval);
 
   // Metrics to show

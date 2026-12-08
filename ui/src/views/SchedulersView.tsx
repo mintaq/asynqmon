@@ -9,6 +9,7 @@ import AlertTitle from "@mui/material/AlertTitle";
 import { AppState } from "../store";
 import { listSchedulerEntriesAsync } from "../actions/schedulerEntriesActions";
 import { usePolling } from "../hooks";
+import { useSettings } from "../settings";
 
 const paperSx = {
   p: 2,
@@ -22,7 +23,6 @@ function mapStateToProps(state: AppState) {
     loading: state.schedulerEntries.loading,
     error: state.schedulerEntries.error,
     entries: state.schedulerEntries.data,
-    pollInterval: state.settings.pollInterval,
   };
 }
 
@@ -31,7 +31,8 @@ const connector = connect(mapStateToProps, { listSchedulerEntriesAsync });
 type Props = ConnectedProps<typeof connector>;
 
 function SchedulersView(props: Props) {
-  const { pollInterval, listSchedulerEntriesAsync } = props;
+  const { listSchedulerEntriesAsync } = props;
+  const { pollInterval } = useSettings();
 
   usePolling(listSchedulerEntriesAsync, pollInterval);
 

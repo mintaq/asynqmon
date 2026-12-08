@@ -11,7 +11,6 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
 import {
   batchDeleteArchivedTasksAsync,
   batchRunArchivedTasksAsync,
@@ -36,8 +35,6 @@ function mapStateToProps(state: AppState) {
     tasks: state.tasks.archivedTasks.data,
     batchActionPending: state.tasks.archivedTasks.batchActionPending,
     allActionPending: state.tasks.archivedTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
-    pageSize: state.settings.taskRowsPerPage,
   };
 }
 
@@ -49,7 +46,6 @@ const mapDispatchToProps = {
   deleteAllTasks: deleteAllArchivedTasksAsync,
   batchRunTasks: batchRunArchivedTasksAsync,
   batchDeleteTasks: batchDeleteArchivedTasksAsync,
-  taskRowsPerPageChange,
 };
 
 const connector = connect(mapStateToProps, mapDispatchToProps);

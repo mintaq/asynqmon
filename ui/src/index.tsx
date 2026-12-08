@@ -8,28 +8,18 @@ import store from "./store";
 import { queryClient } from "./queryClient";
 import parseFlagsUnderWindow from "./parseFlags";
 import { canonicalizeRootURL } from "./paths";
-import { saveState } from "./localStorage";
-import { SettingsState } from "./reducers/settingsReducer";
+import { SettingsProvider } from "./settings";
 
 parseFlagsUnderWindow();
 canonicalizeRootURL(window.ROOT_PATH);
-
-let currentSettings: SettingsState | undefined = undefined;
-store.subscribe(() => {
-  const prevSettings = currentSettings;
-  currentSettings = store.getState().settings;
-
-  // Write to local-storage only when settings have changed.
-  if (prevSettings !== currentSettings) {
-    saveState(store.getState());
-  }
-});
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <QueryClientProvider client={queryClient}>
       <Provider store={store}>
-        <App />
+        <SettingsProvider>
+          <App />
+        </SettingsProvider>
       </Provider>
     </QueryClientProvider>
   </StrictMode>

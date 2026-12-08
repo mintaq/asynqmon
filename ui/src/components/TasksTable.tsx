@@ -24,6 +24,7 @@ import TablePaginationActions, {
 } from "./TablePaginationActions";
 import TableActions from "./TableActions";
 import { usePolling } from "../hooks";
+import { useSettings, useUpdateSettings } from "../settings";
 import { TaskInfoExtended } from "../reducers/tasksReducer";
 import { TableColumn } from "../types/table";
 import { PaginationOptions } from "../api";
@@ -63,8 +64,6 @@ interface Props {
   tasks: TaskInfoExtended[];
   batchActionPending: boolean;
   allActionPending: boolean;
-  pollInterval: number;
-  pageSize: number;
   columns: TableColumn[];
 
   // actions
@@ -81,13 +80,14 @@ interface Props {
   runTask?: (qname: string, taskId: string) => Promise<void>;
   archiveTask?: (qname: string, taskId: string) => Promise<void>;
   cancelTask?: (qname: string, taskId: string) => Promise<void>;
-  taskRowsPerPageChange: (n: number) => void;
 
   renderRow: (rowProps: RowProps) => React.JSX.Element;
 }
 
 export default function TasksTable(props: Props) {
-  const { pollInterval, listTasks, queue, pageSize } = props;
+  const { listTasks, queue } = props;
+  const { pollInterval, taskRowsPerPage: pageSize } = useSettings();
+  const updateSettings = useUpdateSettings();
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string>("");
@@ -102,7 +102,7 @@ export default function TasksTable(props: Props) {
   const handleRowsPerPageChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    props.taskRowsPerPageChange(parseInt(event.target.value, 10));
+    updateSettings({ taskRowsPerPage: parseInt(event.target.value, 10) });
     setPage(0);
   };
 

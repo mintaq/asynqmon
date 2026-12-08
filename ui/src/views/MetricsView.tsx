@@ -12,6 +12,7 @@ import prettyBytes from "pretty-bytes";
 import { getMetricsAsync } from "../actions/metricsActions";
 import { listQueuesAsync } from "../actions/queuesActions";
 import { AppState } from "../store";
+import { useSettings } from "../settings";
 import QueueMetricsChart from "../components/QueueMetricsChart";
 import Tooltip from "../components/Tooltip";
 import { currentUnixtime } from "../utils";
@@ -23,7 +24,6 @@ function mapStateToProps(state: AppState) {
     loading: state.metrics.loading,
     error: state.metrics.error,
     data: state.metrics.data,
-    pollInterval: state.settings.pollInterval,
     queues: state.queues.data.map((q) => q.name),
   };
 }
@@ -47,7 +47,8 @@ function MetricsView(props: Props) {
   const durationStr = searchParams.get(DURATION_URL_PARAM_KEY);
   const duration = durationStr ? parseFloat(durationStr) : 60 * 60; // default to 1h
 
-  const { pollInterval, getMetricsAsync, listQueuesAsync, data } = props;
+  const { getMetricsAsync, listQueuesAsync, data } = props;
+  const { pollInterval } = useSettings();
 
   const [endTimeSec, setEndTimeSec] = React.useState(endTime);
   const [durationSec, setDurationSec] = React.useState(duration);
