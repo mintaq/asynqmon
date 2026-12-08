@@ -19,7 +19,6 @@ import {
   batchDeletePendingTasksAsync,
   deleteAllPendingTasksAsync,
   deletePendingTaskAsync,
-  listPendingTasksAsync,
 } from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
 import { AppState } from "../store";
@@ -31,18 +30,13 @@ import { copyButtonClass, taskRowSx } from "./tableStyles";
 
 function mapStateToProps(state: AppState) {
   return {
-    loading: state.tasks.pendingTasks.loading,
-    error: state.tasks.pendingTasks.error,
-    tasks: state.tasks.pendingTasks.data,
     batchActionPending: state.tasks.pendingTasks.batchActionPending,
     allActionPending: state.tasks.pendingTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
     pageSize: state.settings.taskRowsPerPage,
   };
 }
 
 const mapDispatchToProps = {
-  listTasks: listPendingTasksAsync,
   deleteTask: deletePendingTaskAsync,
   batchDeleteTasks: batchDeletePendingTasksAsync,
   deleteAllTasks: deleteAllPendingTasksAsync,

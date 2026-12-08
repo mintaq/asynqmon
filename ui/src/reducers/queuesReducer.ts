@@ -1,8 +1,4 @@
 import {
-  GroupsActionTypes,
-  LIST_GROUPS_SUCCESS,
-} from "../actions/groupsActions";
-import {
   LIST_QUEUES_SUCCESS,
   LIST_QUEUES_BEGIN,
   QueuesActionTypes,
@@ -36,11 +32,6 @@ import {
   ARCHIVE_ALL_SCHEDULED_TASKS_SUCCESS,
   ARCHIVE_RETRY_TASK_SUCCESS,
   ARCHIVE_SCHEDULED_TASK_SUCCESS,
-  LIST_ACTIVE_TASKS_SUCCESS,
-  LIST_ARCHIVED_TASKS_SUCCESS,
-  LIST_PENDING_TASKS_SUCCESS,
-  LIST_RETRY_TASKS_SUCCESS,
-  LIST_SCHEDULED_TASKS_SUCCESS,
   RUN_ALL_ARCHIVED_TASKS_SUCCESS,
   RUN_ALL_RETRY_TASKS_SUCCESS,
   RUN_ALL_SCHEDULED_TASKS_SUCCESS,
@@ -66,7 +57,6 @@ import {
   DELETE_AGGREGATING_TASK_SUCCESS,
   RUN_AGGREGATING_TASK_SUCCESS,
   ARCHIVE_AGGREGATING_TASK_SUCCESS,
-  LIST_AGGREGATING_TASKS_SUCCESS,
 } from "../actions/tasksActions";
 import { Queue } from "../api";
 
@@ -86,7 +76,7 @@ const initialState: QueuesState = { data: [], loading: false, error: "" };
 
 function queuesReducer(
   state = initialState,
-  action: QueuesActionTypes | TasksActionTypes | GroupsActionTypes
+  action: QueuesActionTypes | TasksActionTypes
 ): QueuesState {
   switch (action.type) {
     case LIST_QUEUES_BEGIN:
@@ -171,22 +161,6 @@ function queuesReducer(
           requestPending: false,
         };
       });
-      return { ...state, data: newData };
-    }
-
-    case LIST_ACTIVE_TASKS_SUCCESS:
-    case LIST_PENDING_TASKS_SUCCESS:
-    case LIST_AGGREGATING_TASKS_SUCCESS:
-    case LIST_SCHEDULED_TASKS_SUCCESS:
-    case LIST_RETRY_TASKS_SUCCESS:
-    case LIST_ARCHIVED_TASKS_SUCCESS: {
-      const newData = state.data
-        .filter((queueInfo) => queueInfo.name !== action.queue)
-        .concat({
-          name: action.queue,
-          currentStats: action.payload.stats,
-          requestPending: false,
-        });
       return { ...state, data: newData };
     }
 
@@ -956,19 +930,6 @@ function queuesReducer(
             size: queueInfo.currentStats.size - action.deleted,
             completed: 0,
           },
-        };
-      });
-      return { ...state, data: newData };
-    }
-
-    case LIST_GROUPS_SUCCESS: {
-      const newData = state.data.map((queueInfo) => {
-        if (queueInfo.name !== action.queue) {
-          return queueInfo;
-        }
-        return {
-          ...queueInfo,
-          currentStats: action.payload.stats,
         };
       });
       return { ...state, data: newData };

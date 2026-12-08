@@ -15,7 +15,6 @@ import {
   batchDeleteCompletedTasksAsync,
   deleteAllCompletedTasksAsync,
   deleteCompletedTaskAsync,
-  listCompletedTasksAsync,
 } from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
 import { AppState } from "../store";
@@ -33,18 +32,13 @@ import { copyButtonClass, taskRowSx } from "./tableStyles";
 
 function mapStateToProps(state: AppState) {
   return {
-    loading: state.tasks.completedTasks.loading,
-    error: state.tasks.completedTasks.error,
-    tasks: state.tasks.completedTasks.data,
     batchActionPending: state.tasks.completedTasks.batchActionPending,
     allActionPending: state.tasks.completedTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
     pageSize: state.settings.taskRowsPerPage,
   };
 }
 
 const mapDispatchToProps = {
-  listTasks: listCompletedTasksAsync,
   deleteTask: deleteCompletedTaskAsync,
   deleteAllTasks: deleteAllCompletedTasksAsync,
   batchDeleteTasks: batchDeleteCompletedTasksAsync,

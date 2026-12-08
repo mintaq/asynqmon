@@ -9,7 +9,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import React, { useCallback } from "react";
+import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
 import { taskRowsPerPageChange } from "../actions/settingsActions";
@@ -21,11 +21,9 @@ import {
   batchRunAggregatingTasksAsync,
   deleteAggregatingTaskAsync,
   deleteAllAggregatingTasksAsync,
-  listAggregatingTasksAsync,
   runAggregatingTaskAsync,
   runAllAggregatingTasksAsync,
 } from "../actions/tasksActions";
-import { PaginationOptions } from "../api";
 import { taskDetailsPath } from "../paths";
 import { AppState } from "../store";
 import { TableColumn } from "../types/table";
@@ -36,21 +34,13 @@ import { copyButtonClass, taskRowSx } from "./tableStyles";
 
 function mapStateToProps(state: AppState) {
   return {
-    groups: state.groups.data,
-    groupsError: state.groups.error,
-    loading: state.tasks.aggregatingTasks.loading,
     allActionPending: state.tasks.aggregatingTasks.allActionPending,
     batchActionPending: state.tasks.aggregatingTasks.batchActionPending,
-    error: state.tasks.aggregatingTasks.error,
-    group: state.tasks.aggregatingTasks.group,
-    tasks: state.tasks.aggregatingTasks.data,
-    pollInterval: state.settings.pollInterval,
     pageSize: state.settings.taskRowsPerPage,
   };
 }
 
 const mapDispatchToProps = {
-  listAggregatingTasksAsync,
   deleteAllAggregatingTasksAsync,
   archiveAllAggregatingTasksAsync,
   runAllAggregatingTasksAsync,
@@ -186,16 +176,6 @@ function Row(props: RowProps) {
 }
 
 function AggregatingTasksTable(props: Props & ReduxProps) {
-  // TasksTable refetches whenever listTasks changes, so it must keep its
-  // identity across renders; a new function per render refetched after every
-  // response (about 30 requests a second).
-  const { listAggregatingTasksAsync, selectedGroup } = props;
-  const listTasks = useCallback(
-    (qname: string, pgn?: PaginationOptions) =>
-      listAggregatingTasksAsync(qname, selectedGroup, pgn),
-    [listAggregatingTasksAsync, selectedGroup]
-  );
-
   const deleteAllTasks = (qname: string) =>
     props.deleteAllAggregatingTasksAsync(qname, props.selectedGroup);
 
@@ -232,14 +212,10 @@ function AggregatingTasksTable(props: Props & ReduxProps) {
       queue={props.queue}
       totalTaskCount={props.totalTaskCount}
       taskState="aggregating"
-      loading={props.loading}
-      error={props.error}
-      tasks={props.tasks}
       batchActionPending={props.batchActionPending}
       allActionPending={props.allActionPending}
-      pollInterval={props.pollInterval}
       pageSize={props.pageSize}
-      listTasks={listTasks}
+      group={props.selectedGroup}
       deleteAllTasks={deleteAllTasks}
       archiveAllTasks={archiveAllTasks}
       runAllTasks={runAllTasks}

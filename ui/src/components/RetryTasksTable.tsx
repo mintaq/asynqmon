@@ -21,7 +21,6 @@ import {
   batchRunRetryTasksAsync,
   deleteAllRetryTasksAsync,
   deleteRetryTaskAsync,
-  listRetryTasksAsync,
   runAllRetryTasksAsync,
   runRetryTaskAsync,
 } from "../actions/tasksActions";
@@ -35,12 +34,8 @@ import SyntaxHighlighter from "./SyntaxHighlighter";
 
 function mapStateToProps(state: AppState) {
   return {
-    loading: state.tasks.retryTasks.loading,
-    error: state.tasks.retryTasks.error,
-    tasks: state.tasks.retryTasks.data,
     batchActionPending: state.tasks.retryTasks.batchActionPending,
     allActionPending: state.tasks.retryTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
     pageSize: state.settings.taskRowsPerPage,
   };
 }
@@ -52,7 +47,6 @@ const mapDispatchToProps = {
   deleteAllTasks: deleteAllRetryTasksAsync,
   runAllTasks: runAllRetryTasksAsync,
   archiveAllTasks: archiveAllRetryTasksAsync,
-  listTasks: listRetryTasksAsync,
   deleteTask: deleteRetryTaskAsync,
   runTask: runRetryTaskAsync,
   archiveTask: archiveRetryTaskAsync,

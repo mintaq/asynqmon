@@ -27,15 +27,6 @@ import {
   archiveAllScheduledTasks,
   archiveRetryTask,
   archiveScheduledTask,
-  listActiveTasks,
-  listArchivedTasks,
-  listPendingTasks,
-  ListTasksResponse,
-  listRetryTasks,
-  listScheduledTasks,
-  listCompletedTasks,
-  listAggregatingTasks,
-  PaginationOptions,
   runAllArchivedTasks,
   runAllRetryTasks,
   runAllScheduledTasks,
@@ -59,7 +50,6 @@ import {
   deleteAggregatingTask,
   runAggregatingTask,
   archiveAggregatingTask,
-  ListAggregatingTasksResponse,
 } from "../api";
 import { Dispatch } from "redux";
 import { toErrorString, toErrorStringWithHttpStatus } from "../utils";
@@ -68,27 +58,6 @@ import { toErrorString, toErrorStringWithHttpStatus } from "../utils";
 export const GET_TASK_INFO_BEGIN = "GET_TASK_INFO_BEGIN";
 export const GET_TASK_INFO_SUCCESS = "GET_TASK_INFO_SUCCESS";
 export const GET_TASK_INFO_ERROR = "GET_TASK_INFO_ERROR";
-export const LIST_ACTIVE_TASKS_BEGIN = "LIST_ACTIVE_TASKS_BEGIN";
-export const LIST_ACTIVE_TASKS_SUCCESS = "LIST_ACTIVE_TASKS_SUCCESS";
-export const LIST_ACTIVE_TASKS_ERROR = "LIST_ACTIVE_TASKS_ERROR";
-export const LIST_PENDING_TASKS_BEGIN = "LIST_PENDING_TASKS_BEGIN";
-export const LIST_PENDING_TASKS_SUCCESS = "LIST_PENDING_TASKS_SUCCESS";
-export const LIST_PENDING_TASKS_ERROR = "LIST_PENDING_TASKS_ERROR";
-export const LIST_SCHEDULED_TASKS_BEGIN = "LIST_SCHEDULED_TASKS_BEGIN";
-export const LIST_SCHEDULED_TASKS_SUCCESS = "LIST_SCHEDULED_TASKS_SUCCESS";
-export const LIST_SCHEDULED_TASKS_ERROR = "LIST_SCHEDULED_TASKS_ERROR";
-export const LIST_RETRY_TASKS_BEGIN = "LIST_RETRY_TASKS_BEGIN";
-export const LIST_RETRY_TASKS_SUCCESS = "LIST_RETRY_TASKS_SUCCESS";
-export const LIST_RETRY_TASKS_ERROR = "LIST_RETRY_TASKS_ERROR";
-export const LIST_ARCHIVED_TASKS_BEGIN = "LIST_ARCHIVED_TASKS_BEGIN";
-export const LIST_ARCHIVED_TASKS_SUCCESS = "LIST_ARCHIVED_TASKS_SUCCESS";
-export const LIST_ARCHIVED_TASKS_ERROR = "LIST_ARCHIVED_TASKS_ERROR";
-export const LIST_COMPLETED_TASKS_BEGIN = "LIST_COMPLETED_TASKS_BEGIN";
-export const LIST_COMPLETED_TASKS_SUCCESS = "LIST_COMPLETED_TASKS_SUCCESS";
-export const LIST_COMPLETED_TASKS_ERROR = "LIST_COMPLETED_TASKS_ERROR";
-export const LIST_AGGREGATING_TASKS_BEGIN = "LIST_AGGREGATING_TASKS_BEGIN";
-export const LIST_AGGREGATING_TASKS_SUCCESS = "LIST_AGGREGATING_TASKS_SUCCESS";
-export const LIST_AGGREGATING_TASKS_ERROR = "LIST_AGGREGATING_TASKS_ERROR";
 export const CANCEL_ACTIVE_TASK_BEGIN = "CANCEL_ACTIVE_TASK_BEGIN";
 export const CANCEL_ACTIVE_TASK_SUCCESS = "CANCEL_ACTIVE_TASK_SUCCESS";
 export const CANCEL_ACTIVE_TASK_ERROR = "CANCEL_ACTIVE_TASK_ERROR";
@@ -305,128 +274,6 @@ interface GetTaskInfoErrorAction {
 interface GetTaskInfoSuccessAction {
   type: typeof GET_TASK_INFO_SUCCESS;
   payload: TaskInfo;
-}
-
-interface ListActiveTasksBeginAction {
-  type: typeof LIST_ACTIVE_TASKS_BEGIN;
-  queue: string;
-}
-
-interface ListActiveTasksSuccessAction {
-  type: typeof LIST_ACTIVE_TASKS_SUCCESS;
-  queue: string;
-  payload: ListTasksResponse;
-}
-
-interface ListActiveTasksErrorAction {
-  type: typeof LIST_ACTIVE_TASKS_ERROR;
-  queue: string;
-  error: string; // error description
-}
-
-interface ListPendingTasksBeginAction {
-  type: typeof LIST_PENDING_TASKS_BEGIN;
-  queue: string;
-}
-
-interface ListPendingTasksSuccessAction {
-  type: typeof LIST_PENDING_TASKS_SUCCESS;
-  queue: string;
-  payload: ListTasksResponse;
-}
-
-interface ListPendingTasksErrorAction {
-  type: typeof LIST_PENDING_TASKS_ERROR;
-  queue: string;
-  error: string; // error description
-}
-
-interface ListScheduledTasksBeginAction {
-  type: typeof LIST_SCHEDULED_TASKS_BEGIN;
-  queue: string;
-}
-
-interface ListScheduledTasksSuccessAction {
-  type: typeof LIST_SCHEDULED_TASKS_SUCCESS;
-  queue: string;
-  payload: ListTasksResponse;
-}
-
-interface ListScheduledTasksErrorAction {
-  type: typeof LIST_SCHEDULED_TASKS_ERROR;
-  queue: string;
-  error: string; // error description
-}
-
-interface ListRetryTasksBeginAction {
-  type: typeof LIST_RETRY_TASKS_BEGIN;
-  queue: string;
-}
-
-interface ListRetryTasksSuccessAction {
-  type: typeof LIST_RETRY_TASKS_SUCCESS;
-  queue: string;
-  payload: ListTasksResponse;
-}
-
-interface ListRetryTasksErrorAction {
-  type: typeof LIST_RETRY_TASKS_ERROR;
-  queue: string;
-  error: string; // error description
-}
-
-interface ListArchivedTasksBeginAction {
-  type: typeof LIST_ARCHIVED_TASKS_BEGIN;
-  queue: string;
-}
-
-interface ListArchivedTasksSuccessAction {
-  type: typeof LIST_ARCHIVED_TASKS_SUCCESS;
-  queue: string;
-  payload: ListTasksResponse;
-}
-
-interface ListArchivedTasksErrorAction {
-  type: typeof LIST_ARCHIVED_TASKS_ERROR;
-  queue: string;
-  error: string; // error description
-}
-
-interface ListCompletedTasksBeginAction {
-  type: typeof LIST_COMPLETED_TASKS_BEGIN;
-  queue: string;
-}
-
-interface ListCompletedTasksSuccessAction {
-  type: typeof LIST_COMPLETED_TASKS_SUCCESS;
-  queue: string;
-  payload: ListTasksResponse;
-}
-
-interface ListCompletedTasksErrorAction {
-  type: typeof LIST_COMPLETED_TASKS_ERROR;
-  queue: string;
-  error: string; // error description
-}
-
-interface ListAggregatingTasksBeginAction {
-  type: typeof LIST_AGGREGATING_TASKS_BEGIN;
-  queue: string;
-  group: string;
-}
-
-interface ListAggregatingTasksSuccessAction {
-  type: typeof LIST_AGGREGATING_TASKS_SUCCESS;
-  queue: string;
-  group: string;
-  payload: ListAggregatingTasksResponse;
-}
-
-interface ListAggregatingTasksErrorAction {
-  type: typeof LIST_AGGREGATING_TASKS_ERROR;
-  queue: string;
-  group: string;
-  error: string; // error description
 }
 
 interface CancelActiveTaskBeginAction {
@@ -1270,27 +1117,6 @@ export type TasksActionTypes =
   | GetTaskInfoBeginAction
   | GetTaskInfoErrorAction
   | GetTaskInfoSuccessAction
-  | ListActiveTasksBeginAction
-  | ListActiveTasksSuccessAction
-  | ListActiveTasksErrorAction
-  | ListPendingTasksBeginAction
-  | ListPendingTasksSuccessAction
-  | ListPendingTasksErrorAction
-  | ListScheduledTasksBeginAction
-  | ListScheduledTasksSuccessAction
-  | ListScheduledTasksErrorAction
-  | ListRetryTasksBeginAction
-  | ListRetryTasksSuccessAction
-  | ListRetryTasksErrorAction
-  | ListArchivedTasksBeginAction
-  | ListArchivedTasksSuccessAction
-  | ListArchivedTasksErrorAction
-  | ListCompletedTasksBeginAction
-  | ListCompletedTasksSuccessAction
-  | ListCompletedTasksErrorAction
-  | ListAggregatingTasksBeginAction
-  | ListAggregatingTasksSuccessAction
-  | ListAggregatingTasksErrorAction
   | CancelActiveTaskBeginAction
   | CancelActiveTaskSuccessAction
   | CancelActiveTaskErrorAction
@@ -1440,202 +1266,6 @@ export function getTaskInfoAsync(qname: string, id: string) {
       console.error("getTaskInfoAsync: ", toErrorStringWithHttpStatus(error));
       dispatch({
         type: GET_TASK_INFO_ERROR,
-        error: toErrorString(error),
-      });
-    }
-  };
-}
-
-export function listActiveTasksAsync(
-  qname: string,
-  pageOpts?: PaginationOptions
-) {
-  return async (dispatch: Dispatch<TasksActionTypes>) => {
-    dispatch({ type: LIST_ACTIVE_TASKS_BEGIN, queue: qname });
-    try {
-      const response = await listActiveTasks(qname, pageOpts);
-      dispatch({
-        type: LIST_ACTIVE_TASKS_SUCCESS,
-        queue: qname,
-        payload: response,
-      });
-    } catch (error) {
-      console.error(
-        "listActiveTasksAsync: ",
-        toErrorStringWithHttpStatus(error)
-      );
-      dispatch({
-        type: LIST_ACTIVE_TASKS_ERROR,
-        queue: qname,
-        error: toErrorString(error),
-      });
-    }
-  };
-}
-
-export function listPendingTasksAsync(
-  qname: string,
-  pageOpts?: PaginationOptions
-) {
-  return async (dispatch: Dispatch<TasksActionTypes>) => {
-    dispatch({ type: LIST_PENDING_TASKS_BEGIN, queue: qname });
-    try {
-      const response = await listPendingTasks(qname, pageOpts);
-      dispatch({
-        type: LIST_PENDING_TASKS_SUCCESS,
-        queue: qname,
-        payload: response,
-      });
-    } catch (error) {
-      console.error(
-        "listPendingTasksAsync: ",
-        toErrorStringWithHttpStatus(error)
-      );
-      dispatch({
-        type: LIST_PENDING_TASKS_ERROR,
-        queue: qname,
-        error: toErrorString(error),
-      });
-    }
-  };
-}
-
-export function listScheduledTasksAsync(
-  qname: string,
-  pageOpts?: PaginationOptions
-) {
-  return async (dispatch: Dispatch<TasksActionTypes>) => {
-    dispatch({ type: LIST_SCHEDULED_TASKS_BEGIN, queue: qname });
-    try {
-      const response = await listScheduledTasks(qname, pageOpts);
-      dispatch({
-        type: LIST_SCHEDULED_TASKS_SUCCESS,
-        queue: qname,
-        payload: response,
-      });
-    } catch (error) {
-      console.error(
-        "listScheduledTasksAsync: ",
-        toErrorStringWithHttpStatus(error)
-      );
-      dispatch({
-        type: LIST_SCHEDULED_TASKS_ERROR,
-        queue: qname,
-        error: toErrorString(error),
-      });
-    }
-  };
-}
-
-export function listRetryTasksAsync(
-  qname: string,
-  pageOpts?: PaginationOptions
-) {
-  return async (dispatch: Dispatch<TasksActionTypes>) => {
-    dispatch({ type: LIST_RETRY_TASKS_BEGIN, queue: qname });
-    try {
-      const response = await listRetryTasks(qname, pageOpts);
-      dispatch({
-        type: LIST_RETRY_TASKS_SUCCESS,
-        queue: qname,
-        payload: response,
-      });
-    } catch (error) {
-      console.error(
-        "listRetryTasksAsync: ",
-        toErrorStringWithHttpStatus(error)
-      );
-      dispatch({
-        type: LIST_RETRY_TASKS_ERROR,
-        queue: qname,
-        error: toErrorString(error),
-      });
-    }
-  };
-}
-
-export function listArchivedTasksAsync(
-  qname: string,
-  pageOpts?: PaginationOptions
-) {
-  return async (dispatch: Dispatch<TasksActionTypes>) => {
-    dispatch({ type: LIST_ARCHIVED_TASKS_BEGIN, queue: qname });
-    try {
-      const response = await listArchivedTasks(qname, pageOpts);
-      dispatch({
-        type: LIST_ARCHIVED_TASKS_SUCCESS,
-        queue: qname,
-        payload: response,
-      });
-    } catch (error) {
-      console.error(
-        "listArchivedTasksAsync: ",
-        toErrorStringWithHttpStatus(error)
-      );
-      dispatch({
-        type: LIST_ARCHIVED_TASKS_ERROR,
-        queue: qname,
-        error: toErrorString(error),
-      });
-    }
-  };
-}
-
-export function listCompletedTasksAsync(
-  qname: string,
-  pageOpts?: PaginationOptions
-) {
-  return async (dispatch: Dispatch<TasksActionTypes>) => {
-    try {
-      dispatch({ type: LIST_COMPLETED_TASKS_BEGIN, queue: qname });
-      const response = await listCompletedTasks(qname, pageOpts);
-      dispatch({
-        type: LIST_COMPLETED_TASKS_SUCCESS,
-        queue: qname,
-        payload: response,
-      });
-    } catch (error) {
-      console.error(
-        "listCompletedTasksAsync: ",
-        toErrorStringWithHttpStatus(error)
-      );
-      dispatch({
-        type: LIST_COMPLETED_TASKS_ERROR,
-        queue: qname,
-        error: toErrorString(error),
-      });
-    }
-  };
-}
-
-export function listAggregatingTasksAsync(
-  qname: string,
-  gname: string,
-  pageOpts?: PaginationOptions
-) {
-  return async (dispatch: Dispatch<TasksActionTypes>) => {
-    try {
-      dispatch({
-        type: LIST_AGGREGATING_TASKS_BEGIN,
-        queue: qname,
-        group: gname,
-      });
-      const response = await listAggregatingTasks(qname, gname, pageOpts);
-      dispatch({
-        type: LIST_AGGREGATING_TASKS_SUCCESS,
-        queue: qname,
-        group: gname,
-        payload: response,
-      });
-    } catch (error) {
-      console.error(
-        "listAggregatingTasksAsync: ",
-        toErrorStringWithHttpStatus(error)
-      );
-      dispatch({
-        type: LIST_AGGREGATING_TASKS_ERROR,
-        queue: qname,
-        group: gname,
         error: toErrorString(error),
       });
     }
