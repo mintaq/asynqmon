@@ -2,6 +2,9 @@
 
 # Web UI for monitoring & administering [Asynq](https://github.com/hibiken/asynq) task queue
 
+> **This is a maintained fork of [hibiken/asynqmon](https://github.com/hibiken/asynqmon)**, forked at v0.7.2.
+> Import it as `github.com/mintaq/asynqmon`. Release binaries and Docker images mentioned below are the upstream ones; this fork publishes only the Go module.
+
 ## Overview
 
 Asynqmon is a web UI tool for monitoring and administering [Asynq](https://github.com/hibiken/asynq) queues and tasks.
@@ -189,7 +192,7 @@ Next, go to [localhost:8080](http://localhost:8080) and see Asynqmon dashboard:
 
 ## Import as a Library
 
-[![GoDoc](https://godoc.org/github.com/hibiken/asynqmon?status.svg)](https://godoc.org/github.com/hibiken/asynqmon)
+[![Go Reference](https://pkg.go.dev/badge/github.com/mintaq/asynqmon.svg)](https://pkg.go.dev/github.com/mintaq/asynqmon)
 
 Asynqmon is also a library which can be imported into an existing web application.
 
@@ -203,7 +206,7 @@ import (
 	"net/http"
 
 	"github.com/hibiken/asynq"
-	"github.com/hibiken/asynqmon"
+	"github.com/mintaq/asynqmon"
 )
 
 func main() {
@@ -231,7 +234,7 @@ import (
 
 	"github.com/gorilla/mux"
 	"github.com/hibiken/asynq"
-	"github.com/hibiken/asynqmon"
+	"github.com/mintaq/asynqmon"
 )
 
 func main() {
@@ -262,7 +265,7 @@ package main
 import (
 	"github.com/labstack/echo/v4"
 	"github.com/hibiken/asynq"
-	"github.com/hibiken/asynqmon"
+	"github.com/mintaq/asynqmon"
 )
 
 func main() {

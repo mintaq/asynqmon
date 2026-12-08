@@ -5,7 +5,7 @@ import (
 	"net/http"
 
 	"github.com/hibiken/asynq"
-	"github.com/hibiken/asynqmon"
+	"github.com/mintaq/asynqmon"
 )
 
 func ExampleHTTPHandler() {

@@ -1,4 +1,4 @@
-module github.com/hibiken/asynqmon
+module github.com/mintaq/asynqmon
 
 go 1.16
 
