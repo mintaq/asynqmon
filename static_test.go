@@ -5,6 +5,9 @@ import (
 	"mime"
 	"net/http"
 	"net/http/httptest"
+	"path"
+	"regexp"
+	"strconv"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -142,5 +145,91 @@ func TestUIAssetContentTypeByExtension(t *testing.T) {
 				}
 			})
 		}
+	}
+}
+
+// The committed ui/build is what every consumer serves. Check its shape against
+// what static.go can serve: only index.html is templated.
+func TestEmbeddedUIBundle(t *testing.T) {
+	// A lazy chunk would be fetched from a URL nobody templated.
+	t.Run("one JS file", func(t *testing.T) {
+		var scripts []string
+		err := fs.WalkDir(uiBuild, ".", func(p string, d fs.DirEntry, err error) error {
+			if err == nil && !d.IsDir() && path.Ext(p) == ".js" {
+				scripts = append(scripts, p)
+			}
+			return err
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(scripts) != 1 {
+			t.Errorf("bundle has %d .js files %v, want exactly 1", len(scripts), scripts)
+		}
+	})
+
+	// URLs written into the JS or CSS bundle are never rendered, so they must
+	// not carry the root path placeholder, raw or URL-encoded.
+	t.Run("no root path placeholder outside index.html", func(t *testing.T) {
+		err := fs.WalkDir(uiBuild, ".", func(p string, d fs.DirEntry, err error) error {
+			if err != nil || d.IsDir() || p == "index.html" {
+				return err
+			}
+			switch path.Ext(p) {
+			case ".js", ".css", ".json", ".svg":
+			default:
+				return nil
+			}
+			data, err := fs.ReadFile(uiBuild, p)
+			if err != nil {
+				return err
+			}
+			for _, ph := range []string{"[[.RootPath]]", "%5B%5B.RootPath%5D%5D"} {
+				if strings.Contains(string(data), ph) {
+					t.Errorf("%s contains %q, which static.go never renders", p, ph)
+				}
+			}
+			return nil
+		})
+		if err != nil {
+			t.Fatal(err)
+		}
+	})
+
+	// Every local URL in the rendered index.html points under the root path, at
+	// a file in the bundle that is served as itself, not as the SPA fallback.
+	for _, rootPath := range []string{"", "/monitoring"} {
+		t.Run("index.html URLs resolve under root path "+strconv.Quote(rootPath), func(t *testing.T) {
+			h := newTestUI(t, rootPath, uiBuild)
+			index := get(t, h, rootPath+"/queues/default/pending").Body.String()
+
+			urls := regexp.MustCompile(`(?:src|href)="(/[^"]*)"`).FindAllStringSubmatch(index, -1)
+			if len(urls) == 0 {
+				t.Fatalf("no local src or href URLs in index.html:\n%s", index)
+			}
+			scripts := 0
+			for _, m := range urls {
+				u := m[1]
+				if !strings.HasPrefix(u, rootPath+"/") || strings.HasPrefix(u, "//") {
+					t.Errorf("URL %q is not under root path %q", u, rootPath)
+					continue
+				}
+				name := strings.TrimPrefix(u, rootPath+"/")
+				if _, err := fs.Stat(uiBuild, name); err != nil {
+					t.Errorf("URL %q: %s is not in the bundle", u, name)
+					continue
+				}
+				if path.Ext(name) == ".js" {
+					scripts++
+				}
+				rec := get(t, h, u)
+				if ct := rec.Header().Get("Content-Type"); rec.Code != http.StatusOK || strings.HasPrefix(ct, "text/html") {
+					t.Errorf("GET %s: status %d, Content-Type %q", u, rec.Code, ct)
+				}
+			}
+			if scripts != 1 {
+				t.Errorf("index.html loads %d scripts, want 1", scripts)
+			}
+		})
 	}
 }
