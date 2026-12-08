@@ -7,6 +7,12 @@ export default function parseFlagsUnderWindow() {
   if (window.FLAG_ROOT_PATH === undefined) {
     console.log("ROOT_PATH is not defined. Falling back to emtpy string");
     window.ROOT_PATH = "";
+  } else if (window.FLAG_ROOT_PATH.startsWith(goTmplActionPrefix)) {
+    // The Vite dev server serves index.html without rendering it.
+    console.log(
+      "ROOT_PATH was not evaluated by the server. Falling back to empty string"
+    );
+    window.ROOT_PATH = "";
   } else {
     window.ROOT_PATH = window.FLAG_ROOT_PATH;
   }

@@ -3,22 +3,20 @@
 # Building a frontend.
 #
 
-FROM alpine:3.17 AS frontend
+# Keep the Node major in step with .nvmrc (Vite needs Node 20.19+ or 22.12+).
+FROM node:24-alpine AS frontend
 
 # Move to a working directory (/static).
 WORKDIR /static
 
-# https://stackoverflow.com/questions/69692842/error-message-error0308010cdigital-envelope-routinesunsupported
-ENV NODE_OPTIONS=--openssl-legacy-provider
-# Install npm (with latest nodejs) and yarn (globally, in silent mode).
-RUN apk add --update nodejs npm && \
-    npm i -g -s --unsafe-perm yarn
+# Install yarn classic if the image does not ship it.
+RUN command -v yarn || npm i -g -s yarn
 
 # Copy only ./ui folder to the working directory.
 COPY ui .
 
 # Run yarn scripts (install & build).
-RUN yarn install && yarn build
+RUN yarn install --frozen-lockfile && yarn build
 
 #
 # Second stage: 
