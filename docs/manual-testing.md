@@ -102,7 +102,7 @@ Use `default` unless stated.
 - [ ] The header shows Queue name, Queue state, Queue size, Task groups, Memory usage, Latency, Processed, Failed and Error rate
 - [ ] The breadcrumb `default ▾` switches to another queue
 - [ ] Each tab updates the URL (`?status=active` …) and shows its count; reloading keeps the tab
-- [ ] **Search by ID**: `retry02` on the Retry tab narrows the list to one row, and clearing the search restores it
+- [ ] **Search by ID**: typing `retry02` on the Retry tab and pressing Enter opens that task's page (`/queues/default/tasks/retry02`); the list is not filtered
 - [ ] Pagination on Pending: 45 tasks, pages of 20; next, previous, first and last work; **Rows per page** changes the page size and survives a reload
 - [ ] The copy icon next to an ID copies the full ID
 - [ ] Clicking a row opens its task page
