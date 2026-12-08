@@ -34,11 +34,11 @@ export default function MetricsView() {
   const [selectedQueues, setSelectedQueues] = React.useState<string[]>([]);
 
   // Only feeds the queue filter, so it isn't polled.
-  const { data: queuesData } = useQuery({
+  const { data: queues = [] } = useQuery({
     queryKey: queryKeys.queues(),
     queryFn: listQueues,
+    select: (resp) => resp.queues.map((q) => q.queue),
   });
-  const queues = queuesData?.queues.map((q) => q.queue) ?? [];
 
   // The window and the queue filter are the key, so changing either fetches
   // anew; in real time, MetricsFetchControls moves the end time every poll
