@@ -174,15 +174,19 @@ describe("MetricsView", () => {
     // Hidden: no requests, however long the tab stays hidden.
     setVisibility("hidden");
     before = calls().length;
-    await vi.advanceTimersByTimeAsync(5 * pollMs);
+    await vi.advanceTimersByTimeAsync(5.5 * pollMs);
     expect(calls().length).toBe(before);
 
-    // Back: one request, for a window that ends now.
+    // Back, mid-interval: one request, for a window that ends now, and the
+    // next one a whole poll interval later.
     const returnedAt = Math.floor(Date.now() / 1000);
     setVisibility("visible");
     await vi.waitFor(() => expect(calls().length).toBe(before + 1));
     expect(calls()[before][0]).toBe(returnedAt);
-    await vi.advanceTimersByTimeAsync(pollMs / 2);
+    await vi.advanceTimersByTimeAsync(0.75 * pollMs);
     expect(calls().length).toBe(before + 1);
+    await vi.advanceTimersByTimeAsync(0.25 * pollMs);
+    await vi.waitFor(() => expect(calls().length).toBe(before + 2));
+    expect(calls()[before + 1][0] - returnedAt).toBeGreaterThanOrEqual(pollMs / 1000);
   });
 });

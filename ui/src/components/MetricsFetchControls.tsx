@@ -290,14 +290,20 @@ function MetricsFetchControls(props: Props) {
     }
     const moveToNow = () =>
       onEndTimeChangeRef.current(currentUnixtime(), /*isEndTimeFixed=*/ false);
-    const id = setInterval(() => {
-      if (focusManager.isFocused()) {
-        moveToNow();
-      }
-    }, pollInterval * 1000);
+    const startTicking = () =>
+      setInterval(() => {
+        if (focusManager.isFocused()) {
+          moveToNow();
+        }
+      }, pollInterval * 1000);
+    let id = startTicking();
+    // On return, the window moves at once and the next move is a whole poll
+    // interval later, not wherever the old interval's phase falls.
     const unsubscribe = focusManager.subscribe((focused) => {
       if (focused) {
+        clearInterval(id);
         moveToNow();
+        id = startTicking();
       }
     });
     return () => {
