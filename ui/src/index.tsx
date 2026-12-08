@@ -1,3 +1,6 @@
+// Must stay first: sets the runtime public path before any asset is imported.
+import "./publicPath";
+import "./fonts";
 import React from "react";
 import ReactDOM from "react-dom";
 import CssBaseline from "@material-ui/core/CssBaseline";
@@ -5,7 +8,6 @@ import { Provider } from "react-redux";
 import App from "./App";
 import store from "./store";
 import parseFlagsUnderWindow from "./parseFlags";
-import * as serviceWorker from "./serviceWorker";
 import { saveState } from "./localStorage";
 import { SettingsState } from "./reducers/settingsReducer";
 
@@ -31,9 +33,3 @@ ReactDOM.render(
   </React.StrictMode>,
   document.getElementById("root")
 );
-
-// If you want your app to work offline and load faster, you can change
-// unregister() to register() below. Note this comes with some pitfalls.
-// Learn more about service workers: https://bit.ly/CRA-PWA
-// TODO(hibiken): Look into this.
-serviceWorker.unregister();

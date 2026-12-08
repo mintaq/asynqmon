@@ -16,3 +16,12 @@ interface Window {
   // If true, app hides buttons/links to make non-GET requests to the API server.
   READ_ONLY: boolean;
 }
+
+// webpack's runtime public path. Set in publicPath.ts.
+declare var __webpack_public_path__: string;
+
+// Font files imported from JS resolve to their URL (see fonts.ts).
+declare module "*.woff2" {
+  const src: string;
+  export default src;
+}

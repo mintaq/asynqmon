@@ -1,12 +1,24 @@
 {
   "files": {
-    "main.js": "/[[.RootPath]]/static/js/main.10263622.js",
+    "main.js": "/[[.RootPath]]/static/js/main.0f99aa74.js",
+    "static/media/roboto-latin-700-normal.woff2": "/[[.RootPath]]/static/media/roboto-latin-700-normal.d89b03c583b9adb99987.woff2",
+    "static/media/roboto-latin-500-normal.woff2": "/[[.RootPath]]/static/media/roboto-latin-500-normal.1c7e8aa0ba84e4f92e5f.woff2",
+    "static/media/roboto-latin-300-normal.woff2": "/[[.RootPath]]/static/media/roboto-latin-300-normal.a945f076217600044d3a.woff2",
+    "static/media/roboto-latin-400-normal.woff2": "/[[.RootPath]]/static/media/roboto-latin-400-normal.0d16261b107ca3336eeb.woff2",
+    "static/media/roboto-latin-ext-700-normal.woff2": "/[[.RootPath]]/static/media/roboto-latin-ext-700-normal.265de73897e8adbe82b4.woff2",
+    "static/media/roboto-latin-ext-500-normal.woff2": "/[[.RootPath]]/static/media/roboto-latin-ext-500-normal.a352ed92d427846d0a4f.woff2",
+    "static/media/roboto-latin-ext-400-normal.woff2": "/[[.RootPath]]/static/media/roboto-latin-ext-400-normal.639383454033e94d3944.woff2",
+    "static/media/roboto-latin-ext-300-normal.woff2": "/[[.RootPath]]/static/media/roboto-latin-ext-300-normal.33ec03ffa7a9d83ff00a.woff2",
+    "static/media/roboto-vietnamese-500-normal.woff2": "/[[.RootPath]]/static/media/roboto-vietnamese-500-normal.f7cefda952721b9c5b5e.woff2",
+    "static/media/roboto-vietnamese-700-normal.woff2": "/[[.RootPath]]/static/media/roboto-vietnamese-700-normal.876757aab86a31677ede.woff2",
+    "static/media/roboto-vietnamese-300-normal.woff2": "/[[.RootPath]]/static/media/roboto-vietnamese-300-normal.0e9fd3c3858ed4dee5be.woff2",
+    "static/media/roboto-vietnamese-400-normal.woff2": "/[[.RootPath]]/static/media/roboto-vietnamese-400-normal.518707bb3d2fe24c748e.woff2",
     "static/media/logo-color.svg": "/[[.RootPath]]/static/media/logo-color.c2b0c1f393a71462ee60d37c36104ae6.svg",
     "static/media/logo-white.svg": "/[[.RootPath]]/static/media/logo-white.3fa2ac5555c613ec4b23a244f14113de.svg",
     "index.html": "/[[.RootPath]]/index.html",
-    "main.10263622.js.map": "/[[.RootPath]]/static/js/main.10263622.js.map"
+    "main.0f99aa74.js.map": "/[[.RootPath]]/static/js/main.0f99aa74.js.map"
   },
   "entrypoints": [
-    "static/js/main.10263622.js"
+    "static/js/main.0f99aa74.js"
   ]
 }

@@ -1,23 +1,22 @@
 package asynqmon
 
 import (
-	"embed"
 	"errors"
 	"html/template"
 	"io/fs"
+	"mime"
 	"net/http"
+	"path"
 	"path/filepath"
 	"strings"
 )
 
-// uiAssetsHandler is a http.Handler.
-// The path to the static file directory and
-// the path to the index file within that static directory are used to
-// serve the SPA.
+// uiAssetsHandler is a http.Handler that serves the built UI (the SPA) from
+// contents. index.html is rendered as a template; every other file is served
+// as is, and any path that is not a file falls back to index.html.
 type uiAssetsHandler struct {
 	rootPath       string
-	contents       embed.FS
-	staticDirPath  string
+	contents       fs.FS // the built UI, rooted at its top directory
 	indexFileName  string
 	prometheusAddr string
 	readOnly       bool
@@ -29,34 +28,31 @@ type uiAssetsHandler struct {
 // serve the file specified by the URL path.
 func (h *uiAssetsHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	// Get the absolute path to prevent directory traversal.
-	path, err := filepath.Abs(r.URL.Path)
+	urlPath, err := filepath.Abs(r.URL.Path)
 	if err != nil {
 		http.Error(w, err.Error(), http.StatusBadRequest)
 		return
 	}
 
 	// Get the path relative to the root path.
-	if !strings.HasPrefix(path, h.rootPath) {
+	if !strings.HasPrefix(urlPath, h.rootPath) {
 		http.Error(w, "unexpected path prefix", http.StatusBadRequest)
 		return
 	}
-	path = strings.TrimPrefix(path, h.rootPath)
+	urlPath = strings.TrimPrefix(urlPath, h.rootPath)
 
-	if code, err := h.serveFile(w, path); err != nil {
+	if code, err := h.serveFile(w, urlPath); err != nil {
 		http.Error(w, err.Error(), code)
 		return
 	}
 }
 
-func (h *uiAssetsHandler) indexFilePath() string {
-	return filepath.Join(h.staticDirPath, h.indexFileName)
-}
-
 func (h *uiAssetsHandler) renderIndexFile(w http.ResponseWriter) error {
 	// Note: Replace the default delimiter ("{{") with a custom one
-	// since webpack escapes the '{' character when it compiles the index.html file.
-	// See the "homepage" field in package.json.
-	tmpl, err := template.New(h.indexFileName).Delims("/[[", "]]").ParseFS(h.contents, h.indexFilePath())
+	// since the bundler escapes the '{' character when it compiles index.html.
+	// The leading slash is part of the delimiter, so "/[[.RootPath]]/x" renders
+	// as "/x" under an empty RootPath. See docs/adr/0001-rewrite-ui-diverge-from-upstream.md.
+	tmpl, err := template.New(h.indexFileName).Delims("/[[", "]]").ParseFS(h.contents, h.indexFileName)
 	if err != nil {
 		return err
 	}
@@ -69,6 +65,7 @@ func (h *uiAssetsHandler) renderIndexFile(w http.ResponseWriter) error {
 		PrometheusAddr: h.prometheusAddr,
 		ReadOnly:       h.readOnly,
 	}
+	w.Header().Set("Content-Type", "text/html; charset=utf-8")
 	return tmpl.Execute(w, data)
 }
 
@@ -78,15 +75,16 @@ func (h *uiAssetsHandler) renderIndexFile(w http.ResponseWriter) error {
 // and serves if a file is found.
 // If a requested file is not found in the filesystem, it serves the index file to
 // make sure when user refreshes the page in SPA things still work.
-func (h *uiAssetsHandler) serveFile(w http.ResponseWriter, path string) (code int, err error) {
-	if path == "/" || path == "" {
+func (h *uiAssetsHandler) serveFile(w http.ResponseWriter, urlPath string) (code int, err error) {
+	name := strings.TrimPrefix(urlPath, "/") // fs.FS paths are unrooted
+	// index.html is a template: never serve it raw.
+	if name == "" || name == h.indexFileName {
 		if err := h.renderIndexFile(w); err != nil {
 			return http.StatusInternalServerError, err
 		}
 		return http.StatusOK, nil
 	}
-	path = filepath.Join(h.staticDirPath, path)
-	bytes, err := h.contents.ReadFile(path)
+	bytes, err := fs.ReadFile(h.contents, name)
 	if err != nil {
 		// If path is error (e.g. file not exist, path is a directory), serve index file.
 		var pathErr *fs.PathError
@@ -98,17 +96,41 @@ func (h *uiAssetsHandler) serveFile(w http.ResponseWriter, path string) (code in
 		}
 		return http.StatusInternalServerError, err
 	}
-	// Setting the MIME type for .js files manually to application/javascript as
-	// http.DetectContentType is using https://mimesniff.spec.whatwg.org/ which
-	// will not recognize application/javascript for security reasons.
-	if strings.HasSuffix(path, ".js") {
-		w.Header().Add("Content-Type", "application/javascript; charset=utf-8")
-	} else {
-		w.Header().Add("Content-Type", http.DetectContentType(bytes))
-	}
+	w.Header().Set("Content-Type", contentType(name, bytes))
 
 	if _, err := w.Write(bytes); err != nil {
 		return http.StatusInternalServerError, err
 	}
 	return http.StatusOK, nil
+}
+
+// bundleContentTypes fixes the Content-Type of the file types the UI depends
+// on to load: scripts, styles, fonts, icons and the manifest. Browsers reject a
+// wrong type for these, so they must not depend on the host: Go's built-in mime
+// table has no .woff2, and it is merged with the host's mime.types files, which
+// slim images lack and distros fill differently.
+var bundleContentTypes = map[string]string{
+	".css":   "text/css; charset=utf-8",
+	".js":    "text/javascript; charset=utf-8", // RFC 9239
+	".json":  "application/json",
+	".svg":   "image/svg+xml",
+	".woff":  "font/woff",
+	".woff2": "font/woff2",
+}
+
+// contentType returns the Content-Type for the bundle file at name, whose
+// contents are data. The extension decides it: Vite emits separate CSS and the
+// UI ships self-hosted .woff2 fonts, and sniffing data gets those wrong.
+// See docs/adr/0001-rewrite-ui-diverge-from-upstream.md.
+func contentType(name string, data []byte) string {
+	ext := strings.ToLower(path.Ext(name))
+	if ct, ok := bundleContentTypes[ext]; ok {
+		return ct
+	}
+	// Anything else (images, source maps, licenses) renders fine either way,
+	// so the host's table and then sniffing are good enough.
+	if ct := mime.TypeByExtension(ext); ct != "" {
+		return ct
+	}
+	return http.DetectContentType(data)
 }

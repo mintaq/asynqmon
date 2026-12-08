@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. The Go code still behaves exactly like v0.7.2. Besides the module rename, docs and CI, `ui/yarn.lock` and `ui/build` were brought in line with react-scripts 5, which upstream's `package.json` already named. Upstream history uses `(ui):` for UI-only commits.
+A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. The Go code still behaves exactly like v0.7.2. The UI still looks the same, but its dependencies have been cleaned up (#12): axios 1.x, Roboto bundled instead of loaded from Google Fonts, CRA test scaffolding removed. Upstream history uses `(ui):` for UI-only commits.
 
 - **The module path is `github.com/mintaq/asynqmon`** (`go.mod`, every internal import, the README examples). Upstream code or snippets pasted in still say `hibiken/asynqmon` and need renaming.
 - **Releases are Go module tags only**, starting at `v0.8.0`. The README says this fork publishes no binaries or Docker images. Once `proxy.golang.org` has cached a tag, its content is fixed: never delete and re-push a tag, release a new patch version instead. `gh release create --target` needs the full 40-character SHA or a branch name.
@@ -30,8 +30,7 @@ UI, from `ui/` (Create React App, React 16, Redux Toolkit, Material-UI v4, TypeS
 ```bash
 yarn install
 yarn start        # dev server on :3000; calls the API at http://localhost:8080 (run the Go binary alongside)
-yarn build        # production bundle into ui/build
-yarn test         # jest via react-scripts
+yarn build        # production bundle into ui/build (there is no UI test suite yet)
 ```
 
 `ui/node_modules` is not installed by default. Use the Node version in `.nvmrc`. `yarn build` needs `NODE_OPTIONS=--openssl-legacy-provider` (CI and the Dockerfile set it) because react-scripts 5's webpack hashes with md4, which modern Node's OpenSSL rejects with `ERR_OSSL_EVP_UNSUPPORTED`. Rebuilding unchanged sources gives a byte-identical `ui/build`.
@@ -46,7 +45,9 @@ yarn test         # jest via react-scripts
 
 **UI embedding and runtime config.** `//go:embed ui/build/*` bakes the built bundle into the Go package, so `ui/build/` is **committed** and must be rebuilt and committed together with any UI source change. Otherwise the binary and library consumers serve the old UI. CI fails a PR that forgets. Everything outside `/api` falls through to `uiAssetsHandler` (`static.go`). It serves files from the embed FS and renders `index.html` for any unknown path (SPA fallback).
 
-`index.html` is rendered as a Go `html/template` with custom delimiters `/[[ ... ]]`, because webpack escapes `{`. `package.json`'s `"homepage": "/[[.RootPath]]"` makes CRA write that placeholder into every asset URL. The template sets `window.FLAG_ROOT_PATH`, `FLAG_PROMETHEUS_SERVER_ADDRESS` and `FLAG_READ_ONLY`, and `ui/src/parseFlags.ts` turns them into `window.ROOT_PATH` etc. To pass a new server option to the UI, add it to the template data in `static.go`, to `ui/public/index.html`, to `parseFlags.ts` and to `global.d.ts`.
+`index.html` is rendered as a Go `html/template` with custom delimiters `/[[ ... ]]`, because webpack escapes `{`. `package.json`'s `"homepage": "/[[.RootPath]]"` makes CRA write that placeholder into every asset URL. The template sets `window.FLAG_ROOT_PATH`, `FLAG_PROMETHEUS_SERVER_ADDRESS` and `FLAG_READ_ONLY`, and `ui/src/parseFlags.ts` turns them into `window.ROOT_PATH` etc. To pass a new server option to the UI, add it to the template data in `static.go`, to `ui/public/index.html`, to `parseFlags.ts` and to `global.d.ts`. `FLAG_ROOT_PATH` has a second reader, `publicPath.ts`, which runs before `parseFlags.ts`.
+
+Only `index.html` gets the real root path. Any URL webpack writes into the JS or CSS bundle keeps the literal `/[[.RootPath]]/`, so `ui/src/publicPath.ts` (imported first in `index.tsx`) sets `__webpack_public_path__` from `window.FLAG_ROOT_PATH` at runtime. Asset files imported from JS therefore resolve correctly. Don't import a CSS file that references assets (for example `@fontsource/*/400.css`): CRA extracts it with the placeholder baked into `url()`. That is why `ui/src/fonts.ts` imports the Roboto woff2 files and injects the `@font-face` rules itself. The UI must make no requests outside its own origin.
 
 **UI state.** Redux Toolkit with hand-written thunks: `ui/src/api.ts` (axios calls, one per route) → `actions/*Actions.ts` (thunks that dispatch BEGIN/SUCCESS/ERROR action types) → `reducers/*Reducer.ts` → `views/*View.tsx` and `components/`. Task tables for every state share `components/TasksTable.tsx` and differ only through `renderRow` and the optional action props.
 
