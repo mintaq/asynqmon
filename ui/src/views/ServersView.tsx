@@ -1,4 +1,4 @@
-import { connect, ConnectedProps } from "react-redux";
+import { useQuery } from "@tanstack/react-query";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
@@ -6,9 +6,9 @@ import Typography from "@mui/material/Typography";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import ServersTable from "../components/ServersTable";
-import { listServersAsync } from "../actions/serversActions";
-import { AppState } from "../store";
-import { usePolling } from "../hooks";
+import { listServers } from "../api";
+import { queryKeys } from "../queryKeys";
+import { usePollIntervalMs } from "../hooks";
 
 const paperSx = {
   p: 2,
@@ -17,34 +17,23 @@ const paperSx = {
   flexDirection: "column",
 } as const;
 
-function mapStateToProps(state: AppState) {
-  return {
-    loading: state.servers.loading,
-    error: state.servers.error,
-    servers: state.servers.data,
-    pollInterval: state.settings.pollInterval,
-  };
-}
-
-const connector = connect(mapStateToProps, { listServersAsync });
-
-type Props = ConnectedProps<typeof connector>;
-
-function ServersView(props: Props) {
-  const { pollInterval, listServersAsync } = props;
-
-  usePolling(listServersAsync, pollInterval);
+export default function ServersView() {
+  const { data, isError } = useQuery({
+    queryKey: queryKeys.servers(),
+    queryFn: listServers,
+    refetchInterval: usePollIntervalMs(),
+  });
 
   return (
     <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
       <Grid container spacing={3}>
-        {props.error === "" ? (
+        {!isError ? (
           <Grid size={12}>
             <Paper sx={paperSx} variant="outlined">
               <Typography variant="h6" sx={{ pl: 2, mb: 1 }}>
                 Servers
               </Typography>
-              <ServersTable servers={props.servers} />
+              <ServersTable servers={data?.servers ?? []} />
             </Paper>
           </Grid>
         ) : (
@@ -60,5 +49,3 @@ function ServersView(props: Props) {
     </Container>
   );
 }
-
-export default connector(ServersView);

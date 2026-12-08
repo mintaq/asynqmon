@@ -2,8 +2,10 @@ import "./fonts";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
+import { QueryClientProvider } from "@tanstack/react-query";
 import App from "./App";
 import store from "./store";
+import { queryClient } from "./queryClient";
 import parseFlagsUnderWindow from "./parseFlags";
 import { canonicalizeRootURL } from "./paths";
 import { saveState } from "./localStorage";
@@ -25,8 +27,10 @@ store.subscribe(() => {
 
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
-    <Provider store={store}>
-      <App />
-    </Provider>
+    <QueryClientProvider client={queryClient}>
+      <Provider store={store}>
+        <App />
+      </Provider>
+    </QueryClientProvider>
   </StrictMode>
 );
