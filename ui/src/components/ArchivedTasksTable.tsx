@@ -9,43 +9,13 @@ import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import {
-  batchDeleteArchivedTasksAsync,
-  batchRunArchivedTasksAsync,
-  deleteAllArchivedTasksAsync,
-  deleteArchivedTaskAsync,
-  runAllArchivedTasksAsync,
-  runArchivedTaskAsync,
-} from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { prettifyPayload, timeAgo, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
 import TasksTable, { RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
-
-function mapStateToProps(state: AppState) {
-  return {
-    batchActionPending: state.tasks.archivedTasks.batchActionPending,
-    allActionPending: state.tasks.archivedTasks.allActionPending,
-  };
-}
-
-const mapDispatchToProps = {
-  runTask: runArchivedTaskAsync,
-  runAllTasks: runAllArchivedTasksAsync,
-  deleteTask: deleteArchivedTaskAsync,
-  deleteAllTasks: deleteAllArchivedTasksAsync,
-  batchRunTasks: batchRunArchivedTasksAsync,
-  batchDeleteTasks: batchDeleteArchivedTasksAsync,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string; // name of the queue.
@@ -126,7 +96,7 @@ function Row(props: RowProps) {
                 <IconButton
                   sx={taskRowSx.actionButton}
                   onClick={props.onDeleteClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                 >
                   <DeleteIcon fontSize="small" />
@@ -136,7 +106,7 @@ function Row(props: RowProps) {
                 <IconButton
                   sx={taskRowSx.actionButton}
                   onClick={props.onRunClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                 >
                   <PlayArrowIcon fontSize="small" />
@@ -157,7 +127,7 @@ function Row(props: RowProps) {
   );
 }
 
-function ArchivedTasksTable(props: Props & ReduxProps) {
+export default function ArchivedTasksTable(props: Props) {
   return (
     <TasksTable
       taskState="archived"
@@ -167,5 +137,3 @@ function ArchivedTasksTable(props: Props & ReduxProps) {
     />
   );
 }
-
-export default connector(ArchivedTasksTable);
