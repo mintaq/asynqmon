@@ -4,25 +4,28 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@mui/material/styles";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { AxiosError, AxiosHeaders } from "axios";
-import { getTaskInfo, listQueues, Queue, TaskInfo } from "../api";
+import * as api from "../api";
+import { Queue, TaskInfo } from "../api";
 import { createAppTheme } from "../theme";
 import { paths, taskDetailsPath } from "../paths";
+import { SettingsProvider } from "../settings";
 import TaskDetailsView from "./TaskDetailsView";
 
-vi.mock("../api", () => ({
-  getTaskInfo: vi.fn(),
-  listQueues: vi.fn(),
-}));
+vi.mock("../api");
 
-// A long interval keeps timers out of most tests; a later poll is simulated by
-// refetching through the client. A test that needs real polling lowers it.
-const poll = vi.hoisted(() => ({ intervalMs: 60_000 }));
-vi.mock("../hooks", () => ({
-  usePollIntervalMs: () => poll.intervalMs,
-}));
+const getTaskInfoMock = vi.mocked(api.getTaskInfo);
+const listQueuesMock = vi.mocked(api.listQueues);
 
-const getTaskInfoMock = vi.mocked(getTaskInfo);
-const listQueuesMock = vi.mocked(listQueues);
+// setPollInterval saves the Settings poll interval (key and format in
+// settings.tsx), read by the next render. beforeEach sets a minute, which
+// keeps timers out of most tests: a later poll is simulated by refetching
+// through the client. A test that needs real polling lowers it.
+function setPollInterval(seconds: number) {
+  localStorage.setItem(
+    "asynqmon:state",
+    JSON.stringify({ settings: { pollInterval: seconds } })
+  );
+}
 
 function task(overrides: Partial<TaskInfo>): TaskInfo {
   return {
@@ -65,13 +68,15 @@ function renderView(qname: string, taskId: string) {
   });
   render(
     <QueryClientProvider client={client}>
-      <ThemeProvider theme={createAppTheme("light")}>
-        <MemoryRouter initialEntries={[taskDetailsPath(qname, taskId)]}>
-          <Routes>
-            <Route path={paths.TASK_DETAILS} element={<TaskDetailsView />} />
-          </Routes>
-        </MemoryRouter>
-      </ThemeProvider>
+      <SettingsProvider>
+        <ThemeProvider theme={createAppTheme("light")}>
+          <MemoryRouter initialEntries={[taskDetailsPath(qname, taskId)]}>
+            <Routes>
+              <Route path={paths.TASK_DETAILS} element={<TaskDetailsView />} />
+            </Routes>
+          </MemoryRouter>
+        </ThemeProvider>
+      </SettingsProvider>
     </QueryClientProvider>
   );
   return client;
@@ -84,14 +89,14 @@ function infoValue(label: string): string {
 }
 
 beforeEach(() => {
-  getTaskInfoMock.mockReset();
-  listQueuesMock.mockReset();
+  vi.resetAllMocks();
+  localStorage.clear();
+  setPollInterval(60);
   listQueuesMock.mockResolvedValue({ queues: [] });
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  poll.intervalMs = 60_000;
 });
 
 describe("TaskDetailsView", () => {
@@ -223,7 +228,7 @@ describe("TaskDetailsView", () => {
   });
 
   it("stops polling once the task is gone", async () => {
-    poll.intervalMs = 20;
+    setPollInterval(0.02);
     getTaskInfoMock.mockRejectedValue(httpError(404, "task not found"));
     renderView("default", "active01");
     expect(await screen.findByText("Task not found")).toBeInTheDocument();
@@ -234,7 +239,7 @@ describe("TaskDetailsView", () => {
   });
 
   it("shows any other error as before, and keeps polling", async () => {
-    poll.intervalMs = 20;
+    setPollInterval(0.02);
     getTaskInfoMock.mockRejectedValue(httpError(500, "redis: connection refused"));
     renderView("default", "pending01");
 
