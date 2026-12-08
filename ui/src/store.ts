@@ -3,14 +3,10 @@ import {
   configureStore,
   createListenerMiddleware,
 } from "@reduxjs/toolkit";
-import queuesReducer from "./reducers/queuesReducer";
 import tasksReducer from "./reducers/tasksReducer";
-import queueStatsReducer from "./reducers/queueStatsReducer";
 
 const rootReducer = combineReducers({
-  queues: queuesReducer,
   tasks: tasksReducer,
-  queueStats: queueStatsReducer,
 });
 
 // AppState is the top-level application state maintained by redux store.
