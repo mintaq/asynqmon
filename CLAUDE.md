@@ -1,0 +1,56 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## What this repo is
+
+A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue. `origin` is `mintaq/asynqmon`. HEAD is still the last upstream commit (`d1b8894`, 2023-07-03), and there are no Revotekk changes yet. Upstream conventions apply: commit messages are short and imperative, and UI-only commits are prefixed `(ui):`.
+
+- The module path is still `github.com/hibiken/asynqmon`. Every Revotekk app (`spf-edd`, `shopify-app-base`, etc.) requires upstream `github.com/hibiken/asynqmon v0.7.2` from the module proxy, with no `replace` directive. **A change here reaches no app** until that app's `backend/go.mod` adds a `replace` directive or this module is renamed.
+- The apps embed it as a library (`asynqmon.New(...)` mounted at `/monitoring` in each app's `internal/core/queue_server.go`), not as the standalone binary.
+- `.github/workflows/` are inherited from upstream and push Docker images to `hibiken/asynqmon` with Docker Hub secrets this fork doesn't have.
+
+## Commands
+
+```bash
+go build -o /dev/null ./...          # compile check
+go test ./...                        # all Go tests (only cmd/asynqmon has real tests)
+go test ./cmd/asynqmon -run TestParseFlags -v
+
+make api                             # build ./api binary, skipping the UI build (embeds whatever is in ui/build)
+make assets                          # yarn install (if needed) + yarn build into ui/build
+make build                           # assets, then ./asynqmon binary
+make docker                          # build image and run it against host.docker.internal:6379
+./asynqmon --redis-addr=localhost:6379 --port=8080   # flags also read from env: REDIS_URL, PORT, READ_ONLY, ...
+```
+
+UI, from `ui/` (Create React App, React 16, Redux Toolkit, Material-UI v4, TypeScript 4.2):
+
+```bash
+yarn install
+yarn start        # dev server on :3000; calls the API at http://localhost:8080 (run the Go binary alongside)
+yarn build        # production bundle into ui/build
+yarn test         # jest via react-scripts
+```
+
+`ui/node_modules` is not installed by default. The Dockerfile sets `NODE_OPTIONS=--openssl-legacy-provider` because react-scripts' webpack fails on modern Node without it; set it locally too if `yarn build` fails with `ERR_OSSL_EVP_UNSUPPORTED`.
+
+**Known failure:** `TestMakeRedisConnOpt` (sentinel case) fails on a clean checkout. asynq v0.24's `ParseRedisURI` puts the sentinel URL's password in `SentinelPassword`, but the test expects it in `Password`.
+
+## Architecture
+
+**Go library (package `asynqmon`, repo root).** `handler.go` is the public API: `New(Options) *HTTPHandler` builds a gorilla/mux subrouter under `Options.RootPath`. Each `*_handlers.go` file holds the handler funcs for one resource (queues, tasks, groups, servers, scheduler entries, redis info, metrics). All of them are thin wrappers over `*asynq.Inspector`. `conversion_helpers.go` converts asynq types into JSON-tagged internal types and holds the `PayloadFormatter` / `ResultFormatter` hooks.
+
+- REST routes use Google-style custom verbs in the path (`/queues/{qname}:pause`, `/retry_tasks:batch_run`). Every task state (pending, active, scheduled, retry, archived, completed, aggregating) gets its own near-identical set of list, delete, run and archive routes, plus `:*_all` and `:batch_*` variants. Adding an action means touching every state.
+- `ReadOnly` is enforced server-side by middleware that rejects every non-GET request under `/api`. The UI only hides the buttons.
+- `/api/redis_info` is registered only for `*redis.Client` or `*redis.ClusterClient`, so other `RedisConnOpt` types get no route.
+
+**UI embedding and runtime config.** `//go:embed ui/build/*` bakes the built bundle into the Go package, so `ui/build/` is **committed** and must be rebuilt and committed together with any UI source change. Otherwise the binary and library consumers serve the old UI. Everything outside `/api` falls through to `uiAssetsHandler` (`static.go`). It serves files from the embed FS and renders `index.html` for any unknown path (SPA fallback).
+
+`index.html` is rendered as a Go `html/template` with custom delimiters `/[[ ... ]]`, because webpack escapes `{`. `package.json`'s `"homepage": "/[[.RootPath]]"` makes CRA write that placeholder into every asset URL. The template sets `window.FLAG_ROOT_PATH`, `FLAG_PROMETHEUS_SERVER_ADDRESS` and `FLAG_READ_ONLY`, and `ui/src/parseFlags.ts` turns them into `window.ROOT_PATH` etc. To pass a new server option to the UI, add it to the template data in `static.go`, to `ui/public/index.html`, to `parseFlags.ts` and to `global.d.ts`.
+
+**UI state.** Redux Toolkit with hand-written thunks: `ui/src/api.ts` (axios calls, one per route) → `actions/*Actions.ts` (thunks that dispatch BEGIN/SUCCESS/ERROR action types) → `reducers/*Reducer.ts` → `views/*View.tsx` and `components/`. Task tables for every state share `components/TasksTable.tsx` and differ only through `renderRow` and the optional action props.
+
+**Binary (`cmd/asynqmon`).** Parses flags, each with an env-var fallback, into `Config`. `makeRedisConnOpt` chooses cluster nodes, then `--redis-url` (also handles `redis-sentinel://`), then addr/db/password. It wraps the library handler with CORS and logging middleware, and optionally mounts a Prometheus `/metrics` exporter from `asynq/x/metrics`.
+
+**Version coupling.** The asynqmon minor version tracks the asynq minor version (README compatibility table: asynq 0.23.x ↔ asynqmon 0.7.x). `go.mod` pins asynq v0.24.1 and go-redis v9.
