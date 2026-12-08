@@ -1,6 +1,6 @@
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { BrowserRouter as Router, Switch, Route } from "react-router-dom";
+import { BrowserRouter, Routes, Route } from "react-router";
 import { styled, Theme, ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import AppBar from "@mui/material/AppBar";
@@ -25,7 +25,7 @@ import TimelineIcon from "@mui/icons-material/Timeline";
 import DoubleArrowIcon from "@mui/icons-material/DoubleArrow";
 import CloseIcon from "@mui/icons-material/Close";
 import { AppState } from "./store";
-import { paths as getPaths } from "./paths";
+import { paths, routerBasename } from "./paths";
 import { createAppTheme, isDarkTheme, useThemeMode } from "./theme";
 import { closeSnackbar } from "./actions/snackbarActions";
 import { toggleDrawer } from "./actions/settingsActions";
@@ -91,11 +91,10 @@ function SlideUpTransition(props: SlideProps) {
 function App(props: ConnectedProps<typeof connector>) {
   const mode = useThemeMode(props.themePreference);
   const theme = React.useMemo(() => createAppTheme(mode), [mode]);
-  const paths = getPaths();
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <Router>
+      <BrowserRouter basename={routerBasename(window.ROOT_PATH)}>
         <Box sx={{ display: "flex" }}>
           <AppBar
             position="absolute"
@@ -246,40 +245,25 @@ function App(props: ConnectedProps<typeof connector>) {
                   overflow: "scroll",
                 }}
               >
-                <Switch>
-                  <Route exact path={paths.TASK_DETAILS}>
-                    <TaskDetailsView />
-                  </Route>
-                  <Route exact path={paths.QUEUE_DETAILS}>
-                    <TasksView />
-                  </Route>
-                  <Route exact path={paths.SCHEDULERS}>
-                    <SchedulersView />
-                  </Route>
-                  <Route exact path={paths.SERVERS}>
-                    <ServersView />
-                  </Route>
-                  <Route exact path={paths.REDIS}>
-                    <RedisInfoView />
-                  </Route>
-                  <Route exact path={paths.SETTINGS}>
-                    <SettingsView />
-                  </Route>
-                  <Route exact path={paths.HOME}>
-                    <DashboardView />
-                  </Route>
-                  <Route exact path={paths.QUEUE_METRICS}>
-                    <MetricsView />
-                  </Route>
-                  <Route path="*">
-                    <PageNotFoundView />
-                  </Route>
-                </Switch>
+                <Routes>
+                  <Route
+                    path={paths.TASK_DETAILS}
+                    element={<TaskDetailsView />}
+                  />
+                  <Route path={paths.QUEUE_DETAILS} element={<TasksView />} />
+                  <Route path={paths.SCHEDULERS} element={<SchedulersView />} />
+                  <Route path={paths.SERVERS} element={<ServersView />} />
+                  <Route path={paths.REDIS} element={<RedisInfoView />} />
+                  <Route path={paths.SETTINGS} element={<SettingsView />} />
+                  <Route path={paths.HOME} element={<DashboardView />} />
+                  <Route path={paths.QUEUE_METRICS} element={<MetricsView />} />
+                  <Route path="*" element={<PageNotFoundView />} />
+                </Routes>
               </Box>
             </Box>
           </Box>
         </Box>
-      </Router>
+      </BrowserRouter>
     </ThemeProvider>
   );
 }

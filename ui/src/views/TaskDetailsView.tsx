@@ -1,6 +1,6 @@
 import { useMemo, useEffect } from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { useHistory } from "react-router-dom";
+import { useNavigate, useParams } from "react-router";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
@@ -10,7 +10,6 @@ import Box from "@mui/material/Box";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
-import { useParams } from "react-router-dom";
 import QueueBreadCrumb from "../components/QueueBreadcrumb";
 import { AppState } from "../store";
 import { getTaskInfoAsync } from "../actions/tasksActions";
@@ -47,9 +46,10 @@ const infoValueCellSx = { width: "auto" } as const;
 type Props = ConnectedProps<typeof connector>;
 
 function TaskDetailsView(props: Props) {
-  const { qname, taskId } = useParams<TaskDetailsRouteParams>();
+  // Rendered only by the TASK_DETAILS route, so both params are present.
+  const { qname, taskId } = useParams() as TaskDetailsRouteParams;
   const { getTaskInfoAsync, pollInterval, listQueuesAsync, taskInfo } = props;
-  const history = useHistory();
+  const navigate = useNavigate();
 
   const fetchTaskInfo = useMemo(() => {
     return () => {
@@ -238,7 +238,7 @@ function TaskDetailsView(props: Props) {
             <Button
               color="inherit"
               startIcon={<ArrowBackIcon />}
-              onClick={() => history.goBack()}
+              onClick={() => navigate(-1)}
             >
               Go Back
             </Button>

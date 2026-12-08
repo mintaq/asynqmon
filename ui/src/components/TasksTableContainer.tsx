@@ -15,7 +15,7 @@ import ArchivedTasksTable from "./ArchivedTasksTable";
 import CompletedTasksTable from "./CompletedTasksTable";
 import AggregatingTasksTableContainer from "./AggregatingTasksTableContainer";
 import { countBadgeSx } from "./TasksTable";
-import { useHistory } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { queueDetailsPath, taskDetailsPath } from "../paths";
 import { QueueInfo } from "../reducers/queuesReducer";
 import { AppState } from "../store";
@@ -124,7 +124,7 @@ const searchInputSx: SxProps<Theme> = {
 
 function TasksTableContainer(props: Props & ReduxProps) {
   const { currentStats } = props;
-  const history = useHistory();
+  const navigate = useNavigate();
   const chips = [
     { key: "active", label: "Active", count: currentStats.active },
     { key: "pending", label: "Pending", count: currentStats.pending },
@@ -165,7 +165,7 @@ function TasksTableContainer(props: Props & ReduxProps) {
               }
               variant="outlined"
               color={props.selected === c.key ? "primary" : "default"}
-              onClick={() => history.push(queueDetailsPath(props.queue, c.key))}
+              onClick={() => navigate(queueDetailsPath(props.queue, c.key))}
             />
           ))}
         </div>
@@ -195,9 +195,7 @@ function TasksTableContainer(props: Props & ReduxProps) {
                 "aria-label": "search",
                 onKeyDown: (e) => {
                   if (e.key === "Enter") {
-                    history.push(
-                      taskDetailsPath(props.queue, searchQuery.trim())
-                    );
+                    navigate(taskDetailsPath(props.queue, searchQuery.trim()));
                   }
                 },
               }}

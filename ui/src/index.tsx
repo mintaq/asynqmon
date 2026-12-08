@@ -5,10 +5,12 @@ import { Provider } from "react-redux";
 import App from "./App";
 import store from "./store";
 import parseFlagsUnderWindow from "./parseFlags";
+import { canonicalizeRootURL } from "./paths";
 import { saveState } from "./localStorage";
 import { SettingsState } from "./reducers/settingsReducer";
 
 parseFlagsUnderWindow();
+canonicalizeRootURL(window.ROOT_PATH);
 
 let currentSettings: SettingsState | undefined = undefined;
 store.subscribe(() => {

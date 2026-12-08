@@ -1,12 +1,12 @@
 import React, { useState } from "react";
-import { Link, useHistory } from "react-router-dom";
+import { Link, useNavigate } from "react-router";
 import { emphasize, styled } from "@mui/material/styles";
 import Breadcrumbs from "@mui/material/Breadcrumbs";
 import Chip from "@mui/material/Chip";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
-import { paths as getPaths, queueDetailsPath } from "../paths";
+import { paths, queueDetailsPath } from "../paths";
 import { isDarkTheme } from "../theme";
 
 // The cast keeps Chip's `component` prop, which styled() drops from the type.
@@ -36,9 +36,8 @@ interface Props {
 }
 
 export default function QueueBreadcrumbs(props: Props) {
-  const history = useHistory();
+  const navigate = useNavigate();
   const [anchorEl, setAnchorEl] = useState<null | Element>(null);
-  const paths = getPaths();
 
   const handleClick = (event: React.MouseEvent<Element, MouseEvent>) => {
     event.preventDefault();
@@ -56,7 +55,7 @@ export default function QueueBreadcrumbs(props: Props) {
           component={Link}
           to={paths.HOME}
           label="Queues"
-          onClick={() => history.push(paths.HOME)}
+          onClick={() => navigate(paths.HOME)}
         />
         <StyledBreadcrumb
           label={props.queueName}
@@ -81,7 +80,7 @@ export default function QueueBreadcrumbs(props: Props) {
           <MenuItem
             key={qname}
             onClick={() => {
-              history.push(queueDetailsPath(qname));
+              navigate(queueDetailsPath(qname));
               closeMenu();
             }}
           >

@@ -3,7 +3,7 @@
 # Building a frontend.
 #
 
-# Keep the Node major in step with .nvmrc (Vite needs Node 20.19+ or 22.12+).
+# Keep the Node major in step with .nvmrc (React Router 8 needs Node 22.22+).
 FROM node:24-alpine AS frontend
 
 # Move to a working directory (/static).

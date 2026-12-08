@@ -1,6 +1,6 @@
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { useHistory } from "react-router-dom";
+import { useNavigate } from "react-router";
 import queryString from "query-string";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
@@ -39,7 +39,7 @@ const ENDTIME_URL_PARAM_KEY = "end";
 const DURATION_URL_PARAM_KEY = "duration";
 
 function MetricsView(props: Props) {
-  const history = useHistory();
+  const navigate = useNavigate();
   const query = useQuery();
 
   const endTimeStr = query.get(ENDTIME_URL_PARAM_KEY);
@@ -63,10 +63,7 @@ function MetricsView(props: Props) {
       : {
           [DURATION_URL_PARAM_KEY]: durationSec,
         };
-    history.push({
-      ...history.location,
-      search: queryString.stringify(urlQuery),
-    });
+    navigate({ search: queryString.stringify(urlQuery) });
     setEndTimeSec(endTime);
   };
 
@@ -79,10 +76,7 @@ function MetricsView(props: Props) {
       : {
           [DURATION_URL_PARAM_KEY]: duration,
         };
-    history.push({
-      ...history.location,
-      search: queryString.stringify(urlQuery),
-    });
+    navigate({ search: queryString.stringify(urlQuery) });
     setDurationSec(duration);
   };
 
