@@ -4,11 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue. `origin` is `mintaq/asynqmon`. HEAD is still the last upstream commit (`d1b8894`, 2023-07-03), and there are no Revotekk changes yet. Upstream conventions apply: commit messages are short and imperative, and UI-only commits are prefixed `(ui):`.
+A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. Runtime behaviour is still identical to v0.7.2. The only changes are the module rename and docs. Upstream history uses `(ui):` for UI-only commits.
 
-- The module path is still `github.com/hibiken/asynqmon`. Every Revotekk app (`spf-edd`, `shopify-app-base`, etc.) requires upstream `github.com/hibiken/asynqmon v0.7.2` from the module proxy, with no `replace` directive. **A change here reaches no app** until that app's `backend/go.mod` adds a `replace` directive or this module is renamed.
-- The apps embed it as a library (`asynqmon.New(...)` mounted at `/monitoring` in each app's `internal/core/queue_server.go`), not as the standalone binary.
-- `.github/workflows/` are inherited from upstream and push Docker images to `hibiken/asynqmon` with Docker Hub secrets this fork doesn't have.
+- **The module path is `github.com/mintaq/asynqmon`** (`go.mod`, every internal import, the README examples). Upstream code or snippets pasted in still say `hibiken/asynqmon` and need renaming.
+- **Releases are Go module tags only**, starting at `v0.8.0`. The README says this fork publishes no binaries or Docker images. Once `proxy.golang.org` has cached a tag, its content is fixed: never delete and re-push a tag, release a new patch version instead. `gh release create --target` needs the full 40-character SHA or a branch name.
+- **No app uses the fork yet.** Every Revotekk app (`spf-edd`, `shopify-app-base`, etc.) still requires upstream `github.com/hibiken/asynqmon v0.7.2`. To switch an app, change its import (`internal/core/queue_server.go`, or `internal/queue/monitoring_server.go` in the older repos) and run `go get github.com/mintaq/asynqmon@<tag>` from its `backend/`. The apps embed asynqmon as a library (`asynqmon.New(...)` mounted at `/monitoring`), not as the standalone binary.
+- `.github/workflows/` are inherited from upstream. They build release binaries and push Docker images to `hibiken/asynqmon` with Docker Hub secrets this fork doesn't have, and they did not run for `v0.8.0`.
 
 ## Commands
 
