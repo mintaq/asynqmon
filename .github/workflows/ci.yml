@@ -1,0 +1,62 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  go:
+    name: Go build and test
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+
+      # Not go-version-file: go.mod still says `go 1.16` (inherited from
+      # upstream), which is too old for the go-redis v9 dependency.
+      - uses: actions/setup-go@v7
+        with:
+          go-version: stable
+
+      - run: go build ./...
+      - run: go test ./...
+
+  ui:
+    name: UI build is committed
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ui
+    steps:
+      - uses: actions/checkout@v7
+
+      # Node version comes from .nvmrc at the repo root.
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: yarn
+          cache-dependency-path: ui/yarn.lock
+
+      - run: yarn install --frozen-lockfile
+
+      - run: yarn build
+        env:
+          # react-scripts 5's webpack hashes with md4, which modern Node's OpenSSL rejects.
+          NODE_OPTIONS: --openssl-legacy-provider
+
+      # ui/build is embedded into the Go package with //go:embed and committed.
+      # A UI source change without a rebuild ships the old UI to every consumer.
+      - name: Check ui/build matches the fresh build
+        run: |
+          if [ -n "$(git status --porcelain -- build)" ]; then
+            echo "::error::ui/build is out of date. Run 'yarn build' in ui/ and commit ui/build together with the source change."
+            git status --short -- build
+            exit 1
+          fi
