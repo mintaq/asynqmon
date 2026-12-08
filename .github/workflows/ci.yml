@@ -37,7 +37,7 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # .nvmrc at the repo root is the one place the Node version lives.
+      # Node version comes from .nvmrc at the repo root.
       - uses: actions/setup-node@v7
         with:
           node-version-file: .nvmrc
