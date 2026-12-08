@@ -1,22 +1,24 @@
 import React, { useState, useCallback } from "react";
-import { makeStyles } from "@material-ui/core/styles";
-import Table from "@material-ui/core/Table";
-import TableBody from "@material-ui/core/TableBody";
-import TableCell from "@material-ui/core/TableCell";
-import TableContainer from "@material-ui/core/TableContainer";
-import TableHead from "@material-ui/core/TableHead";
-import TableRow from "@material-ui/core/TableRow";
-import TableFooter from "@material-ui/core/TableFooter";
-import TablePagination from "@material-ui/core/TablePagination";
-import Paper from "@material-ui/core/Paper";
-import Checkbox from "@material-ui/core/Checkbox";
-import IconButton from "@material-ui/core/IconButton";
-import PlayArrowIcon from "@material-ui/icons/PlayArrow";
-import DeleteIcon from "@material-ui/icons/Delete";
-import ArchiveIcon from "@material-ui/icons/Archive";
-import CancelIcon from "@material-ui/icons/Cancel";
-import Alert from "@material-ui/lab/Alert";
-import AlertTitle from "@material-ui/lab/AlertTitle";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell, { tableCellClasses } from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TableFooter from "@mui/material/TableFooter";
+import TablePagination, {
+  LabelDisplayedRowsArgs,
+} from "@mui/material/TablePagination";
+import Paper from "@mui/material/Paper";
+import Checkbox from "@mui/material/Checkbox";
+import IconButton from "@mui/material/IconButton";
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
+import { SxProps, Theme } from "@mui/material/styles";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import DeleteIcon from "@mui/icons-material/Delete";
+import ArchiveIcon from "@mui/icons-material/Archive";
+import CancelIcon from "@mui/icons-material/Cancel";
 import TablePaginationActions, {
   rowsPerPageOptions,
 } from "./TablePaginationActions";
@@ -26,22 +28,31 @@ import { TaskInfoExtended } from "../reducers/tasksReducer";
 import { TableColumn } from "../types/table";
 import { PaginationOptions } from "../api";
 import { TaskState } from "../types/taskState";
+import { flushAlertSx } from "./tableStyles";
 
-const useStyles = makeStyles((theme) => ({
-  table: {
-    minWidth: 650,
+// MUI v4's small table cells had 24px of right padding (16px on the last
+// cell); MUI 9 uses 16px on both sides. Checkbox cells and the
+// pagination cell (footer) are the same in both versions.
+const cellSelector = [
+  `.${tableCellClasses.sizeSmall}`,
+  `:not(.${tableCellClasses.paddingCheckbox})`,
+  `:not(.${tableCellClasses.footer})`,
+].join("");
+const tableSx: SxProps<Theme> = {
+  minWidth: 650,
+  [`& ${cellSelector}`]: {
+    paddingRight: "24px",
+    "&:last-child": { paddingRight: "16px" },
   },
-  stickyHeaderCell: {
-    background: theme.palette.background.paper,
-  },
-  alert: {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-  },
-  pagination: {
-    border: "none",
-  },
-}));
+};
+
+// MUI v4's range label; MUI 9's default uses an en dash and locale number
+// formatting.
+const labelDisplayedRows = ({ from, to, count }: LabelDisplayedRowsArgs) =>
+  `${from}-${to} of ${count !== -1 ? count : `more than ${to}`}`;
+
+// Sticky header cells default to background.default.
+const headerCellSx: SxProps<Theme> = { bgcolor: "background.paper" };
 
 interface Props {
   queue: string; // name of the queue.
@@ -72,12 +83,11 @@ interface Props {
   cancelTask?: (qname: string, taskId: string) => Promise<void>;
   taskRowsPerPageChange: (n: number) => void;
 
-  renderRow: (rowProps: RowProps) => JSX.Element;
+  renderRow: (rowProps: RowProps) => React.JSX.Element;
 }
 
 export default function TasksTable(props: Props) {
   const { pollInterval, listTasks, queue, pageSize } = props;
-  const classes = useStyles();
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string>("");
@@ -195,7 +205,7 @@ export default function TasksTable(props: Props) {
 
   if (props.error.length > 0) {
     return (
-      <Alert severity="error" className={classes.alert}>
+      <Alert severity="error" sx={flushAlertSx}>
         <AlertTitle>Error</AlertTitle>
         {props.error}
       </Alert>
@@ -203,7 +213,7 @@ export default function TasksTable(props: Props) {
   }
   if (props.tasks.length === 0) {
     return (
-      <Alert severity="info" className={classes.alert}>
+      <Alert severity="info" sx={flushAlertSx}>
         <AlertTitle>Info</AlertTitle>
         {props.taskState === "aggregating" ? (
           <div>Selected group is empty.</div>
@@ -228,24 +238,24 @@ export default function TasksTable(props: Props) {
       <TableContainer component={Paper}>
         <Table
           stickyHeader={true}
-          className={classes.table}
+          sx={tableSx}
           aria-label={`${props.taskState} tasks table`}
           size="small"
         >
           <TableHead>
             <TableRow>
               {!window.READ_ONLY && (
-                <TableCell
-                  padding="checkbox"
-                  classes={{ stickyHeader: classes.stickyHeaderCell }}
-                >
+                <TableCell padding="checkbox" sx={headerCellSx}>
                   <IconButton>
                     <Checkbox
+                      color="secondary"
                       indeterminate={numSelected > 0 && numSelected < rowCount}
                       checked={rowCount > 0 && numSelected === rowCount}
                       onChange={handleSelectAllClick}
-                      inputProps={{
-                        "aria-label": "select all tasks shown in the table",
+                      slotProps={{
+                        input: {
+                          "aria-label": "select all tasks shown in the table",
+                        },
                       }}
                     />
                   </IconButton>
@@ -260,7 +270,7 @@ export default function TasksTable(props: Props) {
                   <TableCell
                     key={col.label}
                     align={col.align}
-                    classes={{ stickyHeader: classes.stickyHeaderCell }}
+                    sx={headerCellSx}
                   >
                     {col.label}
                   </TableCell>
@@ -268,36 +278,41 @@ export default function TasksTable(props: Props) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {props.tasks.map((task) => {
-              return props.renderRow({
-                key: task.id,
-                task: task,
-                allActionPending: props.allActionPending,
-                isSelected: selectedIds.includes(task.id),
-                onSelectChange: (checked: boolean) => {
-                  if (checked) {
-                    setSelectedIds(selectedIds.concat(task.id));
-                  } else {
-                    setSelectedIds(selectedIds.filter((id) => id !== task.id));
-                  }
-                },
-                onRunClick: props.runTask
-                  ? createSingleActionHandler(props.runTask, task.id)
-                  : undefined,
-                onDeleteClick: props.deleteTask
-                  ? createSingleActionHandler(props.deleteTask, task.id)
-                  : undefined,
-                onArchiveClick: props.archiveTask
-                  ? createSingleActionHandler(props.archiveTask, task.id)
-                  : undefined,
-                onCancelClick: props.cancelTask
-                  ? createSingleActionHandler(props.cancelTask, task.id)
-                  : undefined,
-                onActionCellEnter: () => setActiveTaskId(task.id),
-                onActionCellLeave: () => setActiveTaskId(""),
-                showActions: activeTaskId === task.id,
-              });
-            })}
+            {props.tasks.map((task) => (
+              // The key can't travel inside rowProps: React 19 warns when a
+              // props object holding "key" is spread into JSX.
+              <React.Fragment key={task.id}>
+                {props.renderRow({
+                  task: task,
+                  allActionPending: props.allActionPending,
+                  isSelected: selectedIds.includes(task.id),
+                  onSelectChange: (checked: boolean) => {
+                    if (checked) {
+                      setSelectedIds(selectedIds.concat(task.id));
+                    } else {
+                      setSelectedIds(
+                        selectedIds.filter((id) => id !== task.id)
+                      );
+                    }
+                  },
+                  onRunClick: props.runTask
+                    ? createSingleActionHandler(props.runTask, task.id)
+                    : undefined,
+                  onDeleteClick: props.deleteTask
+                    ? createSingleActionHandler(props.deleteTask, task.id)
+                    : undefined,
+                  onArchiveClick: props.archiveTask
+                    ? createSingleActionHandler(props.archiveTask, task.id)
+                    : undefined,
+                  onCancelClick: props.cancelTask
+                    ? createSingleActionHandler(props.cancelTask, task.id)
+                    : undefined,
+                  onActionCellEnter: () => setActiveTaskId(task.id),
+                  onActionCellLeave: () => setActiveTaskId(""),
+                  showActions: activeTaskId === task.id,
+                })}
+              </React.Fragment>
+            ))}
           </TableBody>
           <TableFooter>
             <TableRow>
@@ -307,14 +322,17 @@ export default function TasksTable(props: Props) {
                 count={props.totalTaskCount}
                 rowsPerPage={pageSize}
                 page={page}
-                SelectProps={{
-                  inputProps: { "aria-label": "rows per page" },
-                  native: true,
+                labelDisplayedRows={labelDisplayedRows}
+                slotProps={{
+                  select: {
+                    inputProps: { "aria-label": "rows per page" },
+                    native: true,
+                  },
                 }}
                 onPageChange={handlePageChange}
                 onRowsPerPageChange={handleRowsPerPageChange}
                 ActionsComponent={TablePaginationActions}
-                className={classes.pagination}
+                sx={{ border: "none" }}
               />
             </TableRow>
           </TableFooter>
@@ -324,46 +342,7 @@ export default function TasksTable(props: Props) {
   );
 }
 
-export const useRowStyles = makeStyles((theme) => ({
-  root: {
-    cursor: "pointer",
-    "& #copy-button": {
-      display: "none",
-    },
-    "&:hover": {
-      boxShadow: theme.shadows[2],
-      "& #copy-button": {
-        display: "inline-block",
-      },
-    },
-    "&:hover $copyButton": {
-      display: "inline-block",
-    },
-    "&:hover .MuiTableCell-root": {
-      borderBottomColor: theme.palette.background.paper,
-    },
-  },
-  actionCell: {
-    width: "140px",
-  },
-  actionButton: {
-    marginLeft: 3,
-    marginRight: 3,
-  },
-  idCell: {
-    width: "200px",
-  },
-  copyButton: {
-    display: "none",
-  },
-  IdGroup: {
-    display: "flex",
-    alignItems: "center",
-  },
-}));
-
 export interface RowProps {
-  key: string;
   task: TaskInfoExtended;
   isSelected: boolean;
   onSelectChange: (checked: boolean) => void;

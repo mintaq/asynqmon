@@ -1,7 +1,7 @@
-import { makeStyles } from "@material-ui/core/styles";
-import Alert from "@material-ui/lab/Alert";
-import AlertTitle from "@material-ui/lab/AlertTitle";
-import React, { useCallback, useState } from "react";
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
+import Box from "@mui/material/Box";
+import { useCallback, useState } from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { listGroupsAsync } from "../actions/groupsActions";
 import { GroupInfo } from "../api";
@@ -9,19 +9,7 @@ import { usePolling } from "../hooks";
 import { AppState } from "../store";
 import AggregatingTasksTable from "./AggregatingTasksTable";
 import GroupSelect from "./GroupSelect";
-
-const useStyles = makeStyles((theme) => ({
-  groupSelector: {
-    paddingTop: theme.spacing(1),
-    paddingBottom: theme.spacing(1),
-    paddingLeft: theme.spacing(2),
-    paddingRight: theme.spacing(2),
-  },
-  alert: {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-  },
-}));
+import { flushAlertSx } from "./tableStyles";
 
 function mapStateToProps(state: AppState) {
   return {
@@ -46,7 +34,6 @@ function AggregatingTasksTableContainer(
 ) {
   const [selectedGroup, setSelectedGroup] = useState<GroupInfo | null>(null);
   const { pollInterval, listGroupsAsync, queue } = props;
-  const classes = useStyles();
 
   const fetchGroups = useCallback(() => {
     listGroupsAsync(queue);
@@ -56,7 +43,7 @@ function AggregatingTasksTableContainer(
 
   if (props.groupsError.length > 0) {
     return (
-      <Alert severity="error" className={classes.alert}>
+      <Alert severity="error" sx={flushAlertSx}>
         <AlertTitle>Error</AlertTitle>
         {props.groupsError}
       </Alert>
@@ -64,7 +51,7 @@ function AggregatingTasksTableContainer(
   }
   if (props.groups.length === 0) {
     return (
-      <Alert severity="info" className={classes.alert}>
+      <Alert severity="info" sx={flushAlertSx}>
         <AlertTitle>Info</AlertTitle>
         No aggregating tasks at this time.
       </Alert>
@@ -73,14 +60,14 @@ function AggregatingTasksTableContainer(
 
   return (
     <div>
-      <div className={classes.groupSelector}>
+      <Box sx={{ py: 1, px: 2 }}>
         <GroupSelect
           selected={selectedGroup}
           onSelect={setSelectedGroup}
           groups={props.groups}
           error={props.groupsError}
         />
-      </div>
+      </Box>
       {selectedGroup !== null ? (
         <AggregatingTasksTable
           queue={props.queue}
@@ -88,7 +75,7 @@ function AggregatingTasksTableContainer(
           selectedGroup={selectedGroup.group}
         />
       ) : (
-        <Alert severity="info" className={classes.alert}>
+        <Alert severity="info" sx={flushAlertSx}>
           <AlertTitle>Info</AlertTitle>
           <div>Please select group</div>
         </Alert>

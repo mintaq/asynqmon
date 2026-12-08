@@ -1,11 +1,12 @@
 import React, { useState } from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { makeStyles } from "@material-ui/core/styles";
-import Typography from "@material-ui/core/Typography";
-import Paper from "@material-ui/core/Paper";
-import Chip from "@material-ui/core/Chip";
-import InputBase from "@material-ui/core/InputBase";
-import SearchIcon from "@material-ui/icons/Search";
+import Box from "@mui/material/Box";
+import Typography from "@mui/material/Typography";
+import Paper from "@mui/material/Paper";
+import Chip, { chipClasses } from "@mui/material/Chip";
+import InputBase, { inputBaseClasses } from "@mui/material/InputBase";
+import { SxProps, Theme } from "@mui/material/styles";
+import SearchIcon from "@mui/icons-material/Search";
 import ActiveTasksTable from "./ActiveTasksTable";
 import PendingTasksTable from "./PendingTasksTable";
 import ScheduledTasksTable from "./ScheduledTasksTable";
@@ -13,7 +14,8 @@ import RetryTasksTable from "./RetryTasksTable";
 import ArchivedTasksTable from "./ArchivedTasksTable";
 import CompletedTasksTable from "./CompletedTasksTable";
 import AggregatingTasksTableContainer from "./AggregatingTasksTableContainer";
-import { useHistory } from "react-router-dom";
+import { countBadgeSx } from "./tableStyles";
+import { useNavigate } from "react-router";
 import { queueDetailsPath, taskDetailsPath } from "../paths";
 import { QueueInfo } from "../reducers/queuesReducer";
 import { AppState } from "../store";
@@ -77,78 +79,52 @@ interface Props {
   selected: string;
 }
 
-const useStyles = makeStyles((theme) => ({
-  container: {
-    width: "100%",
-    height: "100%",
-    background: theme.palette.background.paper,
+// MUI v4's outlined Chip had a translucent border (a full-strength one in
+// the primary colour) and 12px of label padding; MUI 9's uses grey[400]
+// or grey[700], primary at 70% and 11px.
+const chipSx: SxProps<Theme> = {
+  ml: 1,
+  [`&.${chipClasses.outlined}`]: {
+    borderColor: "outlinedBorder",
   },
-  header: {
-    display: "flex",
-    alignItems: "center",
-    paddingTop: theme.spacing(1),
+  [`&.${chipClasses.colorPrimary}`]: {
+    borderColor: "primary.main",
   },
-  heading: {
-    paddingTop: theme.spacing(1),
-    paddingBottom: theme.spacing(1),
-    paddingLeft: theme.spacing(2),
-    paddingRight: theme.spacing(2),
+  [`& .${chipClasses.label}`]: {
+    px: "12px",
   },
-  chip: {
-    marginLeft: theme.spacing(1),
+};
+
+// In light mode the search box is grey (darker on hover), in dark mode it
+// has the subtle surface colour.
+const searchSx: SxProps<Theme> = (theme) => ({
+  position: "relative",
+  maxWidth: 400,
+  borderRadius: `${theme.shell.searchRadius}px`,
+  bgcolor: isDarkTheme(theme) ? "background.subtle" : "grey.100",
+  "&:hover, &:focus": {
+    bgcolor: isDarkTheme(theme) ? "background.subtle" : "grey.200",
   },
-  taskcount: {
-    fontSize: "12px",
-    color: theme.palette.text.secondary,
-    background: isDarkTheme(theme)
-      ? "#303030"
-      : theme.palette.background.default,
-    textAlign: "center",
-    padding: "3px 6px",
-    borderRadius: "10px",
-    marginLeft: "2px",
-  },
-  searchbar: {
-    paddingLeft: theme.spacing(1),
-    paddingRight: theme.spacing(1),
-    marginRight: theme.spacing(1),
-    flex: 1,
-  },
-  search: {
-    position: "relative",
-    maxWidth: 400,
-    borderRadius: "18px",
-    backgroundColor: isDarkTheme(theme) ? "#303030" : theme.palette.grey[100],
-    "&:hover, &:focus": {
-      backgroundColor: isDarkTheme(theme) ? "#303030" : theme.palette.grey[200],
-    },
-  },
-  searchIcon: {
-    padding: theme.spacing(0, 2),
-    height: "100%",
-    position: "absolute",
-    pointerEvents: "none",
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  inputRoot: {
-    color: "inherit",
-    width: "100%",
-  },
-  inputInput: {
-    padding: theme.spacing(1, 1, 1, 0),
-    // vertical padding + font size from searchIcon
-    paddingLeft: `calc(1em + ${theme.spacing(4)}px)`,
+});
+
+const searchInputSx: SxProps<Theme> = {
+  color: "inherit",
+  width: "100%",
+  [`& .${inputBaseClasses.input}`]: {
+    py: 1,
+    pr: 1,
+    // vertical padding + font size from the search icon
+    pl: (theme) => `calc(1em + ${theme.spacing(4)})`,
     width: "100%",
     fontSize: "0.85rem",
+    // MUI v4's input height; MUI 9's is 1.4375em.
+    height: "1.1876em",
   },
-}));
+};
 
 function TasksTableContainer(props: Props & ReduxProps) {
   const { currentStats } = props;
-  const classes = useStyles();
-  const history = useHistory();
+  const navigate = useNavigate();
   const chips = [
     { key: "active", label: "Active", count: currentStats.active },
     { key: "pending", label: "Pending", count: currentStats.pending },
@@ -166,38 +142,51 @@ function TasksTableContainer(props: Props & ReduxProps) {
   const [searchQuery, setSearchQuery] = useState<string>("");
 
   return (
-    <Paper variant="outlined" className={classes.container}>
-      <div className={classes.header}>
-        <Typography color="textPrimary" className={classes.heading}>
+    <Paper
+      variant="outlined"
+      sx={{ width: "100%", height: "100%", bgcolor: "background.paper" }}
+    >
+      <Box sx={{ display: "flex", alignItems: "center", pt: 1 }}>
+        <Typography color="textPrimary" sx={{ py: 1, px: 2 }}>
           Tasks
         </Typography>
         <div>
           {chips.map((c) => (
             <Chip
               key={c.key}
-              className={classes.chip}
+              sx={chipSx}
               label={
                 <div>
-                  {c.label} <span className={classes.taskcount}>{c.count}</span>
+                  {c.label}{" "}
+                  <Box component="span" sx={[countBadgeSx, { ml: "2px" }]}>
+                    {c.count}
+                  </Box>
                 </div>
               }
               variant="outlined"
               color={props.selected === c.key ? "primary" : "default"}
-              onClick={() => history.push(queueDetailsPath(props.queue, c.key))}
+              onClick={() => navigate(queueDetailsPath(props.queue, c.key))}
             />
           ))}
         </div>
-        <div className={classes.searchbar}>
-          <div className={classes.search}>
-            <div className={classes.searchIcon}>
+        <Box sx={{ px: 1, mr: 1, flex: 1 }}>
+          <Box sx={searchSx}>
+            <Box
+              sx={{
+                px: 2,
+                height: "100%",
+                position: "absolute",
+                pointerEvents: "none",
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+              }}
+            >
               <SearchIcon />
-            </div>
+            </Box>
             <InputBase
               placeholder="Search by ID"
-              classes={{
-                root: classes.inputRoot,
-                input: classes.inputInput,
-              }}
+              sx={searchInputSx}
               value={searchQuery}
               onChange={(e) => {
                 setSearchQuery(e.target.value);
@@ -206,16 +195,14 @@ function TasksTableContainer(props: Props & ReduxProps) {
                 "aria-label": "search",
                 onKeyDown: (e) => {
                   if (e.key === "Enter") {
-                    history.push(
-                      taskDetailsPath(props.queue, searchQuery.trim())
-                    );
+                    navigate(taskDetailsPath(props.queue, searchQuery.trim()));
                   }
                 },
               }}
             />
-          </div>
-        </div>
-      </div>
+          </Box>
+        </Box>
+      </Box>
       <TabPanel value="active" selected={props.selected}>
         <ActiveTasksTable
           queue={props.queue}

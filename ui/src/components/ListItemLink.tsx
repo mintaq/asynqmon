@@ -1,39 +1,25 @@
-import React, { ReactElement } from "react";
-import clsx from "clsx";
-import ListItem from "@material-ui/core/ListItem";
-import ListItemIcon from "@material-ui/core/ListItemIcon";
-import ListItemText from "@material-ui/core/ListItemText";
-import Tooltip from "@material-ui/core/Tooltip";
-import { makeStyles } from "@material-ui/core/styles";
-import {
-  useRouteMatch,
-  Link as RouterLink,
-  LinkProps as RouterLinkProps,
-} from "react-router-dom";
+import { ReactElement } from "react";
+import ListItemButton from "@mui/material/ListItemButton";
+import ListItemIcon from "@mui/material/ListItemIcon";
+import ListItemText from "@mui/material/ListItemText";
+import Tooltip from "@mui/material/Tooltip";
+import { alpha, Theme } from "@mui/material/styles";
+import { useMatch, Link as RouterLink } from "react-router";
 import { isDarkTheme } from "../theme";
 
-const useStyles = makeStyles((theme) => ({
-  listItem: {
-    borderTopRightRadius: "24px",
-    borderBottomRightRadius: "24px",
-  },
-  selected: {
-    backgroundColor: isDarkTheme(theme)
-      ? `${theme.palette.secondary.main}30`
-      : `${theme.palette.primary.main}30`,
-  },
-  selectedText: {
-    fontWeight: 600,
-    color: isDarkTheme(theme)
-      ? theme.palette.secondary.main
-      : theme.palette.primary.main,
-  },
-  selectedIcon: {
-    color: isDarkTheme(theme)
-      ? theme.palette.secondary.main
-      : theme.palette.primary.main,
-  },
-}));
+// The selected item is drawn in the accent colour: primary in light mode,
+// secondary in dark mode.
+const accent = (theme: Theme) =>
+  isDarkTheme(theme) ? theme.palette.secondary.main : theme.palette.primary.main;
+
+// Styles of every item in the navigation drawer, also used by the external
+// "Send Feedback" link in App.tsx.
+export const navItemSx = (theme: Theme) => ({
+  borderTopRightRadius: theme.shell.navItemRadius,
+  borderBottomRightRadius: theme.shell.navItemRadius,
+});
+// minWidth: MUI v4's default; MUI 9's default is 36px.
+export const navItemIconSx = { minWidth: 56 };
 
 interface Props {
   to: string;
@@ -41,43 +27,37 @@ interface Props {
   icon?: ReactElement;
 }
 
-// Note: See https://material-ui.com/guides/composition/ for details.
 function ListItemLink(props: Props): ReactElement {
-  const classes = useStyles();
   const { icon, primary, to } = props;
-  const isMatch = useRouteMatch({
-    path: to,
-    strict: true,
-    sensitive: true,
-    exact: true,
-  });
-  const renderLink = React.useMemo(
-    () =>
-      React.forwardRef<any, Omit<RouterLinkProps, "to">>((itemProps, ref) => (
-        <RouterLink to={to} ref={ref} {...itemProps} />
-      )),
-    [to]
-  );
+  const isMatch = useMatch({ path: to, caseSensitive: true, end: true });
   return (
     <li>
       <Tooltip title={primary} placement="right">
-        <ListItem
-          button
-          component={renderLink}
-          className={clsx(classes.listItem, isMatch && classes.selected)}
+        <ListItemButton
+          component={RouterLink}
+          to={to}
+          sx={[
+            navItemSx,
+            !!isMatch &&
+              ((theme) => ({
+                backgroundColor: alpha(accent(theme), 0x30 / 0xff),
+              })),
+          ]}
         >
           {icon && (
-            <ListItemIcon className={clsx(isMatch && classes.selectedIcon)}>
+            <ListItemIcon sx={[navItemIconSx, !!isMatch && { color: accent }]}>
               {icon}
             </ListItemIcon>
           )}
           <ListItemText
             primary={primary}
-            classes={{
-              primary: isMatch ? classes.selectedText : undefined,
+            slotProps={{
+              primary: isMatch
+                ? { sx: { fontWeight: 600, color: accent } }
+                : undefined,
             }}
           />
-        </ListItem>
+        </ListItemButton>
       </Tooltip>
     </li>
   );

@@ -1,17 +1,16 @@
-// Must stay first: sets the runtime public path before any asset is imported.
-import "./publicPath";
 import "./fonts";
-import React from "react";
-import ReactDOM from "react-dom";
-import CssBaseline from "@material-ui/core/CssBaseline";
+import { StrictMode } from "react";
+import { createRoot } from "react-dom/client";
 import { Provider } from "react-redux";
 import App from "./App";
 import store from "./store";
 import parseFlagsUnderWindow from "./parseFlags";
+import { canonicalizeRootURL } from "./paths";
 import { saveState } from "./localStorage";
 import { SettingsState } from "./reducers/settingsReducer";
 
 parseFlagsUnderWindow();
+canonicalizeRootURL(window.ROOT_PATH);
 
 let currentSettings: SettingsState | undefined = undefined;
 store.subscribe(() => {
@@ -24,12 +23,10 @@ store.subscribe(() => {
   }
 });
 
-ReactDOM.render(
-  <React.StrictMode>
-    <CssBaseline />
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
     <Provider store={store}>
       <App />
     </Provider>
-  </React.StrictMode>,
-  document.getElementById("root")
+  </StrictMode>
 );

@@ -1,14 +1,12 @@
 // Self-hosted Roboto, bundled with the UI instead of loaded from Google Fonts.
 //
-// The @font-face rules are injected from JS rather than imported as CSS:
-// webpack would write the font URLs into a separate CSS file with the
-// "/[[.RootPath]]/" placeholder baked in, and the server does not template
-// CSS. Font files imported here resolve against the runtime public path set
-// in ./publicPath instead.
+// The @font-face rules are injected from JS rather than imported from
+// @fontsource's CSS, which would also ship a .woff fallback for every file.
+// Font files imported here resolve relative to the JS bundle (see
+// vite.config.mts), so they load under any root path.
 //
 // Only the subsets this UI realistically renders are shipped. Other scripts
 // fall back to the next fonts in MUI's stack (Helvetica, Arial).
-import "./publicPath";
 import latin300 from "@fontsource/roboto/files/roboto-latin-300-normal.woff2";
 import latin400 from "@fontsource/roboto/files/roboto-latin-400-normal.woff2";
 import latin500 from "@fontsource/roboto/files/roboto-latin-500-normal.woff2";

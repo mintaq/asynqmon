@@ -1,13 +1,13 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { connect, ConnectedProps } from "react-redux";
-import Container from "@material-ui/core/Container";
-import { makeStyles } from "@material-ui/core/styles";
-import Grid from "@material-ui/core/Grid";
-import Paper from "@material-ui/core/Paper";
-import Typography from "@material-ui/core/Typography";
-import InfoIcon from "@material-ui/icons/Info";
-import Alert from "@material-ui/lab/Alert";
-import AlertTitle from "@material-ui/lab/AlertTitle";
+import Container from "@mui/material/Container";
+import Box from "@mui/material/Box";
+import Grid from "@mui/material/Grid";
+import Paper from "@mui/material/Paper";
+import Typography from "@mui/material/Typography";
+import InfoIcon from "@mui/icons-material/Info";
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
 import {
   listQueuesAsync,
   pauseQueueAsync,
@@ -25,43 +25,27 @@ import SplitButton from "../components/SplitButton";
 import { usePolling } from "../hooks";
 import DailyStatsChart from "../components/DailyStatsChart";
 
-const useStyles = makeStyles((theme) => ({
-  container: {
-    paddingTop: theme.spacing(4),
-    paddingBottom: theme.spacing(4),
-  },
-  paper: {
-    padding: theme.spacing(2),
-    display: "flex",
-    overflow: "auto",
-    flexDirection: "column",
-  },
-  chartHeader: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "space-between",
-    marginBottom: theme.spacing(2),
-  },
-  chartHeaderTitle: {
-    display: "flex",
-    alignItems: "center",
-  },
-  chartContainer: {
-    width: "100%",
-    height: "300px",
-  },
-  infoIcon: {
-    marginLeft: theme.spacing(1),
-    color: theme.palette.grey[500],
-    cursor: "pointer",
-  },
-  tooltipSection: {
-    marginBottom: "4px",
-  },
-  tableContainer: {
-    marginBottom: theme.spacing(2),
-  },
-}));
+const paperSx = {
+  p: 2,
+  display: "flex",
+  overflow: "auto",
+  flexDirection: "column",
+} as const;
+
+const chartHeaderSx = {
+  display: "flex",
+  alignItems: "center",
+  justifyContent: "space-between",
+  mb: 2,
+} as const;
+
+const chartHeaderTitleSx = { display: "flex", alignItems: "center" } as const;
+
+const chartContainerSx = { width: "100%", height: "300px" } as const;
+
+const infoIconSx = { ml: 1, color: "grey.500", cursor: "pointer" } as const;
+
+const tooltipSectionSx = { mb: "4px" } as const;
 
 function mapStateToProps(state: AppState) {
   return {
@@ -101,7 +85,6 @@ function DashboardView(props: Props) {
     listQueueStatsAsync,
     dailyStatsKey,
   } = props;
-  const classes = useStyles();
 
   usePolling(listQueuesAsync, pollInterval);
 
@@ -122,10 +105,10 @@ function DashboardView(props: Props) {
   }));
 
   return (
-    <Container maxWidth="lg" className={classes.container}>
+    <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
       <Grid container spacing={3}>
         {props.error.length > 0 && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <Alert severity="error">
               <AlertTitle>Error</AlertTitle>
               Could not retrieve queues live data —{" "}
@@ -133,33 +116,33 @@ function DashboardView(props: Props) {
             </Alert>
           </Grid>
         )}
-        <Grid item xs={6}>
-          <Paper className={classes.paper} variant="outlined">
-            <div className={classes.chartHeader}>
-              <div className={classes.chartHeaderTitle}>
+        <Grid size={6}>
+          <Paper sx={paperSx} variant="outlined">
+            <Box sx={chartHeaderSx}>
+              <Box sx={chartHeaderTitleSx}>
                 <Typography variant="h6">Queue Size</Typography>
                 <Tooltip
                   title={
                     <div>
-                      <div className={classes.tooltipSection}>
+                      <Box sx={tooltipSectionSx}>
                         Total number of tasks in the queue
-                      </div>
-                      <div className={classes.tooltipSection}>
+                      </Box>
+                      <Box sx={tooltipSectionSx}>
                         <strong>Active</strong>: number of tasks currently being
                         processed
-                      </div>
-                      <div className={classes.tooltipSection}>
+                      </Box>
+                      <Box sx={tooltipSectionSx}>
                         <strong>Pending</strong>: number of tasks ready to be
                         processed
-                      </div>
-                      <div className={classes.tooltipSection}>
+                      </Box>
+                      <Box sx={tooltipSectionSx}>
                         <strong>Scheduled</strong>: number of tasks scheduled to
                         be processed in the future
-                      </div>
-                      <div className={classes.tooltipSection}>
+                      </Box>
+                      <Box sx={tooltipSectionSx}>
                         <strong>Retry</strong>: number of tasks scheduled to be
                         retried in the future
-                      </div>
+                      </Box>
                       <div>
                         <strong>Archived</strong>: number of tasks exhausted
                         their retries
@@ -167,31 +150,31 @@ function DashboardView(props: Props) {
                     </div>
                   }
                 >
-                  <InfoIcon fontSize="small" className={classes.infoIcon} />
+                  <InfoIcon fontSize="small" sx={infoIconSx} />
                 </Tooltip>
-              </div>
-            </div>
-            <div className={classes.chartContainer}>
+              </Box>
+            </Box>
+            <Box sx={chartContainerSx}>
               <QueueSizeChart data={queues} />
-            </div>
+            </Box>
           </Paper>
         </Grid>
 
-        <Grid item xs={6}>
-          <Paper className={classes.paper} variant="outlined">
-            <div className={classes.chartHeader}>
-              <div className={classes.chartHeaderTitle}>
+        <Grid size={6}>
+          <Paper sx={paperSx} variant="outlined">
+            <Box sx={chartHeaderSx}>
+              <Box sx={chartHeaderTitleSx}>
                 <Typography variant="h6">Tasks Processed</Typography>
                 <Tooltip
                   title={
                     <div>
-                      <div className={classes.tooltipSection}>
+                      <Box sx={tooltipSectionSx}>
                         Total number of tasks processed in a given day (UTC)
-                      </div>
-                      <div className={classes.tooltipSection}>
+                      </Box>
+                      <Box sx={tooltipSectionSx}>
                         <strong>Succeeded</strong>: number of tasks successfully
                         processed
-                      </div>
+                      </Box>
                       <div>
                         <strong>Failed</strong>: number of tasks failed to be
                         processed
@@ -199,9 +182,9 @@ function DashboardView(props: Props) {
                     </div>
                   }
                 >
-                  <InfoIcon fontSize="small" className={classes.infoIcon} />
+                  <InfoIcon fontSize="small" sx={infoIconSx} />
                 </Tooltip>
-              </div>
+              </Box>
               <div>
                 <SplitButton
                   options={[
@@ -216,8 +199,8 @@ function DashboardView(props: Props) {
                   }
                 />
               </div>
-            </div>
-            <div className={classes.chartContainer}>
+            </Box>
+            <Box sx={chartContainerSx}>
               {dailyStatsKey === "today" && (
                 <ProcessedTasksChart data={processedStats} />
               )}
@@ -230,12 +213,12 @@ function DashboardView(props: Props) {
               {dailyStatsKey === "last-90d" && (
                 <DailyStatsChart data={props.queueStats} numDays={90} />
               )}
-            </div>
+            </Box>
           </Paper>
         </Grid>
 
-        <Grid item xs={12} className={classes.tableContainer}>
-          <Paper className={classes.paper} variant="outlined">
+        <Grid size={12} sx={{ mb: 2 }}>
+          <Paper sx={paperSx} variant="outlined">
             {/* TODO: Add loading indicator  */}
             <QueuesOverviewTable
               queues={queues}

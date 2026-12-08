@@ -1,18 +1,20 @@
+import Box from "@mui/material/Box";
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { useHistory } from "react-router-dom";
-import TableRow from "@material-ui/core/TableRow";
-import TableCell from "@material-ui/core/TableCell";
-import Checkbox from "@material-ui/core/Checkbox";
-import IconButton from "@material-ui/core/IconButton";
-import Tooltip from "@material-ui/core/Tooltip";
-import FileCopyOutlinedIcon from "@material-ui/icons/FileCopyOutlined";
-import DeleteIcon from "@material-ui/icons/Delete";
-import ArchiveIcon from "@material-ui/icons/Archive";
-import MoreHorizIcon from "@material-ui/icons/MoreHoriz";
-import PlayArrowIcon from "@material-ui/icons/PlayArrow";
+import { useNavigate } from "react-router";
+import TableRow from "@mui/material/TableRow";
+import TableCell from "@mui/material/TableCell";
+import Checkbox from "@mui/material/Checkbox";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
+import DeleteIcon from "@mui/icons-material/Delete";
+import ArchiveIcon from "@mui/icons-material/Archive";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-import TasksTable, { RowProps, useRowStyles } from "./TasksTable";
+import TasksTable, { RowProps } from "./TasksTable";
+import { copyButtonClass, taskRowSx } from "./tableStyles";
 import {
   batchDeleteScheduledTasksAsync,
   batchRunScheduledTasksAsync,
@@ -76,19 +78,19 @@ const columns: TableColumn[] = [
 
 function Row(props: RowProps) {
   const { task } = props;
-  const classes = useRowStyles();
-  const history = useHistory();
+  const navigate = useNavigate();
   return (
     <TableRow
       key={task.id}
-      className={classes.root}
+      sx={taskRowSx.root}
       selected={props.isSelected}
-      onClick={() => history.push(taskDetailsPath(task.queue, task.id))}
+      onClick={() => navigate(taskDetailsPath(task.queue, task.id))}
     >
       {!window.READ_ONLY && (
         <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
           <IconButton>
             <Checkbox
+              color="secondary"
               onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
                 props.onSelectChange(event.target.checked)
               }
@@ -97,8 +99,8 @@ function Row(props: RowProps) {
           </IconButton>
         </TableCell>
       )}
-      <TableCell component="th" scope="row" className={classes.idCell}>
-        <div className={classes.IdGroup}>
+      <TableCell component="th" scope="row" sx={taskRowSx.idCell}>
+        <Box sx={taskRowSx.idGroup}>
           {uuidPrefix(task.id)}
           <Tooltip title="Copy full ID to clipboard">
             <IconButton
@@ -107,12 +109,12 @@ function Row(props: RowProps) {
                 navigator.clipboard.writeText(task.id);
               }}
               size="small"
-              className={classes.copyButton}
+              className={copyButtonClass}
             >
               <FileCopyOutlinedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-        </div>
+        </Box>
       </TableCell>
       <TableCell>{task.type}</TableCell>
       <TableCell>
@@ -127,7 +129,7 @@ function Row(props: RowProps) {
       {!window.READ_ONLY && (
         <TableCell
           align="center"
-          className={classes.actionCell}
+          sx={taskRowSx.actionCell}
           onMouseEnter={props.onActionCellEnter}
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
@@ -139,7 +141,7 @@ function Row(props: RowProps) {
                   onClick={props.onDeleteClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  className={classes.actionButton}
+                  sx={taskRowSx.actionButton}
                 >
                   <DeleteIcon fontSize="small" />
                 </IconButton>
@@ -149,7 +151,7 @@ function Row(props: RowProps) {
                   onClick={props.onArchiveClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  className={classes.actionButton}
+                  sx={taskRowSx.actionButton}
                 >
                   <ArchiveIcon fontSize="small" />
                 </IconButton>
@@ -159,14 +161,17 @@ function Row(props: RowProps) {
                   onClick={props.onRunClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  className={classes.actionButton}
+                  sx={taskRowSx.actionButton}
                 >
                   <PlayArrowIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
             </React.Fragment>
           ) : (
-            <IconButton size="small" onClick={props.onActionCellEnter}>
+            <IconButton
+              size="small"
+              onClick={props.onActionCellEnter}
+            >
               <MoreHorizIcon fontSize="small" />
             </IconButton>
           )}

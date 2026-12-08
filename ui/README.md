@@ -4,7 +4,7 @@ This file explains how to work with Asynqmon UI.
 
 ## Introduction
 
-The Asynqmon UI was bootstrapped using [Create React App](https://github.com/facebook/create-react-app), a popular toolkit for generating React application setups. You can find general information about Create React App on [their documentation site](https://create-react-app.dev/).
+The Asynqmon UI is a React app built with [Vite](https://vite.dev/). Its configuration is in `vite.config.mts`.
 
 Instead of plain JavaScript, we use [TypeScript](https://www.typescriptlang.org/) to ensure typed code.
 
@@ -14,9 +14,9 @@ To work with the React UI code, you will need to have the following tools instal
 
 - The [Node.js](https://nodejs.org/) JavaScript runtime.
 - The [Yarn](https://yarnpkg.com/) package manager.
-- _Recommended:_ An editor with TypeScript, React, and [ESLint](https://eslint.org/) linting support. See e.g. [Create React App's editor setup instructions](https://create-react-app.dev/docs/setting-up-your-editor/). If you are not sure which editor to use, we recommend using [Visual Studio Code](https://code.visualstudio.com/docs/languages/typescript). Make sure that [the editor uses the project's TypeScript version rather than its own](https://code.visualstudio.com/docs/typescript/typescript-compiling#_using-the-workspace-version-of-typescript).
+- _Recommended:_ An editor with TypeScript and React support. If you are not sure which editor to use, we recommend using [Visual Studio Code](https://code.visualstudio.com/docs/languages/typescript). Make sure that [the editor uses the project's TypeScript version rather than its own](https://code.visualstudio.com/docs/typescript/typescript-compiling#_using-the-workspace-version-of-typescript).
 
-**NOTE**: When using Visual Studio Code, be sure to open the `ui/` directory in the editor instead of the root of the repository. This way, the right ESLint and TypeScript configuration will be picked up from the React workspace.
+**NOTE**: When using Visual Studio Code, be sure to open the `ui/` directory in the editor instead of the root of the repository. This way, the right TypeScript configuration will be picked up from the React workspace.
 
 ## Installing npm dependencies
 
@@ -34,11 +34,11 @@ You can start a development server for the React UI outside of a running Asynqmo
 
     yarn start
 
-This will open a browser window with the React app running on http://localhost:3000/. The page will reload if you make edits to the source code. You will also see any lint errors in the console.
+This serves the React app on http://localhost:3000/ and reloads it when you edit the source code. The dev server proxies `/api` to an Asynqmon server at `http://localhost:8080` (started with an empty root path), so run one alongside. To point it elsewhere, set `ASYNQMON_API_URL`, for example `ASYNQMON_API_URL=http://localhost:9090 yarn start`.
 
 ## Building the app for production
 
-To build a production-optimized version of the React app to a `build` subdirectory, run:
+To type check the code and build a production-optimized version of the React app to a `build` subdirectory, run:
 
     yarn build
 

@@ -1,5 +1,4 @@
-import React from "react";
-import { useTheme, Theme } from "@material-ui/core/styles";
+import { useTheme } from "@mui/material/styles";
 import { Light as ReactSyntaxHighlighter } from "react-syntax-highlighter";
 import json from "react-syntax-highlighter/dist/esm/languages/hljs/json";
 import styleDark from "react-syntax-highlighter/dist/esm/styles/hljs/atom-one-dark";
@@ -16,7 +15,7 @@ ReactSyntaxHighlighter.registerLanguage("json", json);
 
 // Theme aware syntax-highlighter component.
 export default function SyntaxHighlighter(props: Props) {
-  const theme = useTheme<Theme>();
+  const theme = useTheme();
   const style = isDarkTheme(theme) ? styleDark : styleLight;
   return (
     <ReactSyntaxHighlighter

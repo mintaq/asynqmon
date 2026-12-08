@@ -1,11 +1,10 @@
-import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import Button from "@material-ui/core/Button";
-import Dialog from "@material-ui/core/Dialog";
-import DialogActions from "@material-ui/core/DialogActions";
-import DialogContent from "@material-ui/core/DialogContent";
-import DialogContentText from "@material-ui/core/DialogContentText";
-import DialogTitle from "@material-ui/core/DialogTitle";
+import Button from "@mui/material/Button";
+import Dialog from "@mui/material/Dialog";
+import DialogActions from "@mui/material/DialogActions";
+import DialogContent from "@mui/material/DialogContent";
+import DialogContentText from "@mui/material/DialogContentText";
+import DialogTitle from "@mui/material/DialogTitle";
 import { Queue } from "../api";
 import { AppState } from "../store";
 import { deleteQueueAsync } from "../actions/queuesActions";
@@ -32,6 +31,10 @@ const connector = connect(mapStateToProps, { deleteQueueAsync });
 
 type ReduxProps = ConnectedProps<typeof connector>;
 
+// MUI v4 kept 8px between the title and the content; the new DialogContent
+// removes its top padding after a title. The doubled class beats that rule.
+const contentSx = { "&&": { pt: 1 } };
+
 function DeleteQueueConfirmationDialog(props: Props & ReduxProps) {
   const handleDeleteClick = () => {
     if (!props.queue) {
@@ -53,7 +56,7 @@ function DeleteQueueConfirmationDialog(props: Props & ReduxProps) {
             <DialogTitle id="alert-dialog-title">
               Queue is not empty
             </DialogTitle>
-            <DialogContent>
+            <DialogContent sx={contentSx}>
               <DialogContentText id="alert-dialog-description">
                 You are trying to delete a non-emtpy queue "{props.queue.queue}
                 ". Please empty the queue first before deleting.
@@ -70,7 +73,7 @@ function DeleteQueueConfirmationDialog(props: Props & ReduxProps) {
             <DialogTitle id="alert-dialog-title">
               Are you sure you want to delete "{props.queue.queue}"?
             </DialogTitle>
-            <DialogContent>
+            <DialogContent sx={contentSx}>
               <DialogContentText id="alert-dialog-description">
                 You can't undo this action.
               </DialogContentText>

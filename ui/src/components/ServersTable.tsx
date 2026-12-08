@@ -1,40 +1,47 @@
 import React, { useState } from "react";
-import { Link } from "react-router-dom";
-import clsx from "clsx";
-import { makeStyles } from "@material-ui/core/styles";
-import Grid from "@material-ui/core/Grid";
-import Box from "@material-ui/core/Box";
-import Collapse from "@material-ui/core/Collapse";
-import IconButton from "@material-ui/core/IconButton";
-import Table from "@material-ui/core/Table";
-import TableBody from "@material-ui/core/TableBody";
-import TableCell from "@material-ui/core/TableCell";
-import TableContainer from "@material-ui/core/TableContainer";
-import TableHead from "@material-ui/core/TableHead";
-import TableRow from "@material-ui/core/TableRow";
-import TableSortLabel from "@material-ui/core/TableSortLabel";
-import Tooltip from "@material-ui/core/Tooltip";
-import KeyboardArrowDownIcon from "@material-ui/icons/KeyboardArrowDown";
-import KeyboardArrowUpIcon from "@material-ui/icons/KeyboardArrowUp";
-import Alert from "@material-ui/lab/Alert";
-import AlertTitle from "@material-ui/lab/AlertTitle";
+import { Link } from "react-router";
+import { styled } from "@mui/material/styles";
+import Grid from "@mui/material/Grid";
+import Box from "@mui/material/Box";
+import Collapse from "@mui/material/Collapse";
+import IconButton from "@mui/material/IconButton";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell, { tableCellClasses } from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TableSortLabel from "@mui/material/TableSortLabel";
+import Tooltip from "@mui/material/Tooltip";
+import Typography from "@mui/material/Typography";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
 import SyntaxHighlighter from "./SyntaxHighlighter";
 import { ServerInfo } from "../api";
 import { SortDirection, SortableTableColumn } from "../types/table";
 import { timeAgo, uuidPrefix, prettifyPayload } from "../utils";
 import { queueDetailsPath } from "../paths";
-import Typography from "@material-ui/core/Typography";
+import { borderlessRowSx } from "./tableStyles";
 
-const useStyles = makeStyles((theme) => ({
-  table: {
-    minWidth: 650,
+const fixedCellSx = {
+  position: "sticky",
+  zIndex: 1,
+  left: 0,
+  bgcolor: "background.paper",
+} as const;
+
+// MUI v4's small cells had 24px of right padding, except in the last column.
+const smallTableSx = {
+  [`& .${tableCellClasses.sizeSmall}`]: {
+    pr: 3,
+    "&:last-child": { pr: 2 },
   },
-  fixedCell: {
-    position: "sticky",
-    zIndex: 1,
-    left: 0,
-    background: theme.palette.background.paper,
-  },
+} as const;
+
+const QueueLink = styled(Link)(({ theme }) => ({
+  color: theme.palette.text.primary,
 }));
 
 enum SortBy {
@@ -93,7 +100,6 @@ interface Props {
 }
 
 export default function ServersTable(props: Props) {
-  const classes = useStyles();
   const [sortBy, setSortBy] = useState<SortBy>(SortBy.HostPID);
   const [sortDir, setSortDir] = useState<SortDirection>(SortDirection.Asc);
 
@@ -164,14 +170,14 @@ export default function ServersTable(props: Props) {
 
   return (
     <TableContainer>
-      <Table className={classes.table} aria-label="server info table">
+      <Table sx={{ minWidth: 650 }} aria-label="server info table">
         <TableHead>
           <TableRow>
             {colConfigs.map((cfg, i) => (
               <TableCell
                 key={cfg.key}
                 align={cfg.align}
-                className={clsx(i === 0 && classes.fixedCell)}
+                sx={i === 0 ? fixedCellSx : undefined}
               >
                 <TableSortLabel
                   active={cfg.sortBy === sortBy}
@@ -198,28 +204,13 @@ interface RowProps {
   server: ServerInfo;
 }
 
-const useRowStyles = makeStyles((theme) => ({
-  rowRoot: {
-    "& > *": {
-      borderBottom: "unset",
-    },
-  },
-  noBorder: {
-    border: "none",
-  },
-  link: {
-    color: theme.palette.text.primary,
-  },
-}));
-
 function Row(props: RowProps) {
-  const classes = useRowStyles();
   const { server } = props;
   const [open, setOpen] = useState<boolean>(false);
   const qnames = Object.keys(server.queue_priorities);
   return (
     <React.Fragment>
-      <TableRow className={classes.rowRoot}>
+      <TableRow sx={borderlessRowSx}>
         <TableCell>
           {server.host}:{server.pid}
         </TableCell>
@@ -228,9 +219,7 @@ function Row(props: RowProps) {
         <TableCell>
           {qnames.map((qname, idx) => (
             <span key={qname}>
-              <Link to={queueDetailsPath(qname)} className={classes.link}>
-                {qname}
-              </Link>
+              <QueueLink to={queueDetailsPath(qname)}>{qname}</QueueLink>
               {idx === qnames.length - 1 ? "" : ", "}
             </span>
           ))}
@@ -250,11 +239,11 @@ function Row(props: RowProps) {
           </Tooltip>
         </TableCell>
       </TableRow>
-      <TableRow className={classes.rowRoot}>
+      <TableRow sx={borderlessRowSx}>
         <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={6}>
           <Collapse in={open} timeout="auto" unmountOnExit>
             <Grid container spacing={2}>
-              <Grid item xs={9}>
+              <Grid size={9}>
                 <Typography
                   variant="subtitle1"
                   gutterBottom
@@ -262,7 +251,11 @@ function Row(props: RowProps) {
                 >
                   Active Workers
                 </Typography>
-                <Table size="small" aria-label="active workers">
+                <Table
+                  size="small"
+                  sx={smallTableSx}
+                  aria-label="active workers"
+                >
                   <TableHead>
                     <TableRow>
                       <TableCell>Task ID</TableCell>
@@ -292,7 +285,7 @@ function Row(props: RowProps) {
                   </TableBody>
                 </Table>
               </Grid>
-              <Grid item xs={3}>
+              <Grid size={3}>
                 <Typography
                   variant="subtitle1"
                   gutterBottom
@@ -300,7 +293,11 @@ function Row(props: RowProps) {
                 >
                   Queue Priority
                 </Typography>
-                <Table size="small" aria-label="active workers">
+                <Table
+                  size="small"
+                  sx={smallTableSx}
+                  aria-label="active workers"
+                >
                   <TableHead>
                     <TableRow>
                       <TableCell>Queue</TableCell>
@@ -311,12 +308,9 @@ function Row(props: RowProps) {
                     {qnames.map((qname) => (
                       <TableRow key={qname}>
                         <TableCell>
-                          <Link
-                            to={queueDetailsPath(qname)}
-                            className={classes.link}
-                          >
+                          <QueueLink to={queueDetailsPath(qname)}>
                             {qname}
-                          </Link>
+                          </QueueLink>
                         </TableCell>
                         <TableCell align="right">
                           {server.queue_priorities[qname]}
@@ -325,7 +319,7 @@ function Row(props: RowProps) {
                     ))}
                   </TableBody>
                 </Table>
-                <Box margin={2}>
+                <Box sx={{ m: 2 }}>
                   <Typography variant="subtitle2" component="span">
                     Strict Priority:{" "}
                   </Typography>

@@ -1,5 +1,4 @@
-import { useTheme } from "@material-ui/core/styles";
-import React from "react";
+import { useTheme } from "@mui/material/styles";
 import {
   LineChart,
   Line,
@@ -48,17 +47,11 @@ function toChartData(metrics: Metrics[]): ChartData[] {
   return Object.values(byTimestamp);
 }
 
-const lineColors = [
-  "#2085ec",
-  "#72b4eb",
-  "#0a417a",
-  "#8464a0",
-  "#cea9bc",
-  "#323232",
-];
+const defaultTickFormatter = (val: number) => val.toString();
 
 function QueueMetricsChart(props: Props) {
   const theme = useTheme();
+  const lineColors = theme.shell.chart.lines;
 
   const data = toChartData(props.data);
   const keys = props.data.map((x) => x.metric.queue);
@@ -78,7 +71,7 @@ function QueueMetricsChart(props: Props) {
           stroke={theme.palette.text.secondary}
         />
         <YAxis
-          tickFormatter={props.yAxisTickFormatter}
+          tickFormatter={props.yAxisTickFormatter ?? defaultTickFormatter}
           stroke={theme.palette.text.secondary}
         />
         <Tooltip
@@ -100,9 +93,5 @@ function QueueMetricsChart(props: Props) {
     </ResponsiveContainer>
   );
 }
-
-QueueMetricsChart.defaultProps = {
-  yAxisTickFormatter: (val: number) => val.toString(),
-};
 
 export default QueueMetricsChart;

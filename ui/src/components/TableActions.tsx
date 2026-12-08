@@ -1,24 +1,10 @@
 import React, { useState } from "react";
-import { makeStyles } from "@material-ui/core/styles";
-import Tooltip from "@material-ui/core/Tooltip";
-import IconButton from "@material-ui/core/IconButton";
-import Menu from "@material-ui/core/Menu";
-import MenuItem from "@material-ui/core/MenuItem";
-import MoreHorizIcon from "@material-ui/icons/MoreHoriz";
-
-const useStyles = makeStyles((theme) => ({
-  actionsContainer: {
-    display: "flex",
-    padding: "4px",
-  },
-  moreIcon: {
-    marginRight: "8px",
-  },
-  iconGroup: {
-    paddingLeft: theme.spacing(1),
-    borderLeft: `1px solid ${theme.palette.grey[100]}`,
-  },
-}));
+import Box from "@mui/material/Box";
+import Tooltip from "@mui/material/Tooltip";
+import IconButton from "@mui/material/IconButton";
+import Menu from "@mui/material/Menu";
+import MenuItem from "@mui/material/MenuItem";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 
 interface MenuItemAction {
   label: string;
@@ -40,7 +26,6 @@ interface Props {
 }
 
 export default function TableActions(props: Props) {
-  const classes = useStyles();
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
 
   const handleMenuClick = (event: React.MouseEvent<HTMLButtonElement>) => {
@@ -49,12 +34,14 @@ export default function TableActions(props: Props) {
 
   const closeMenu = () => setMenuAnchor(null);
 
+  // size="large" is v4's default IconButton padding (12px).
   return (
-    <div className={classes.actionsContainer}>
+    <Box sx={{ display: "flex", p: "4px" }}>
       <Tooltip title="More Actions">
         <IconButton
+          size="large"
           aria-label="actions"
-          className={classes.moreIcon}
+          sx={{ mr: 1 }}
           onClick={handleMenuClick}
         >
           <MoreHorizIcon />
@@ -66,6 +53,10 @@ export default function TableActions(props: Props) {
         anchorEl={menuAnchor}
         open={Boolean(menuAnchor)}
         onClose={closeMenu}
+        // MUI v4 placed the first item over the button; MUI 9's Menu opens
+        // below it. 26px = list padding (8) + half an item (18).
+        anchorOrigin={{ vertical: "center", horizontal: "left" }}
+        transformOrigin={{ vertical: 26, horizontal: "left" }}
       >
         {props.menuItemActions.map((action) => (
           <MenuItem
@@ -81,16 +72,26 @@ export default function TableActions(props: Props) {
         ))}
       </Menu>
       {props.showIconButtons && (
-        <div className={classes.iconGroup}>
+        <Box
+          sx={{
+            pl: 1,
+            borderLeft: 1,
+            borderColor: "grey.100",
+          }}
+        >
           {props.iconButtonActions.map((action) => (
             <Tooltip key={action.tooltip} title={action.tooltip}>
-              <IconButton onClick={action.onClick} disabled={action.disabled}>
+              <IconButton
+                size="large"
+                onClick={action.onClick}
+                disabled={action.disabled}
+              >
                 {action.icon}
               </IconButton>
             </Tooltip>
           ))}
-        </div>
+        </Box>
       )}
-    </div>
+    </Box>
   );
 }

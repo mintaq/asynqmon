@@ -1,4 +1,3 @@
-import React from "react";
 import {
   BarChart,
   Bar,
@@ -9,7 +8,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { useTheme, Theme } from "@material-ui/core/styles";
+import { useTheme } from "@mui/material/styles";
 
 interface Props {
   data: ProcessedStats[];
@@ -22,7 +21,7 @@ interface ProcessedStats {
 }
 
 function ProcessedTasksChart(props: Props) {
-  const theme = useTheme<Theme>();
+  const theme = useTheme();
   return (
     <ResponsiveContainer>
       <BarChart data={props.data} maxBarSize={120}>

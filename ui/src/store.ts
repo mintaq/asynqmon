@@ -1,4 +1,9 @@
-import { combineReducers, configureStore } from "@reduxjs/toolkit";
+import {
+  combineReducers,
+  configureStore,
+  Reducer,
+  UnknownAction,
+} from "@reduxjs/toolkit";
 import settingsReducer from "./reducers/settingsReducer";
 import queuesReducer from "./reducers/queuesReducer";
 import tasksReducer from "./reducers/tasksReducer";
@@ -30,7 +35,9 @@ const preloadedState = loadState();
 export type AppState = ReturnType<typeof rootReducer>;
 
 const store = configureStore({
-  reducer: rootReducer,
+  // Redux 5 derives the preloaded state type from each reducer's signature,
+  // which fails (gives never) for reducers typed with their own action union.
+  reducer: rootReducer as Reducer<AppState, UnknownAction, Partial<AppState>>,
   preloadedState,
 });
 

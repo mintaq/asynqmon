@@ -46,10 +46,8 @@ jobs:
 
       - run: yarn install --frozen-lockfile
 
+      # Type check (tsc), then the Vite build into ui/build.
       - run: yarn build
-        env:
-          # react-scripts 5's webpack hashes with md4, which modern Node's OpenSSL rejects.
-          NODE_OPTIONS: --openssl-legacy-provider
 
       # ui/build is embedded into the Go package with //go:embed and committed.
       # A UI source change without a rebuild ships the old UI to every consumer.

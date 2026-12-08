@@ -1,13 +1,13 @@
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { useHistory } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router";
 import queryString from "query-string";
-import { makeStyles } from "@material-ui/core/styles";
-import Container from "@material-ui/core/Container";
-import Grid from "@material-ui/core/Grid";
-import Typography from "@material-ui/core/Typography";
-import WarningIcon from "@material-ui/icons/Warning";
-import InfoIcon from "@material-ui/icons/Info";
+import Container from "@mui/material/Container";
+import Grid from "@mui/material/Grid";
+import Typography from "@mui/material/Typography";
+import Box from "@mui/material/Box";
+import WarningIcon from "@mui/icons-material/Warning";
+import InfoIcon from "@mui/icons-material/Info";
 import prettyBytes from "pretty-bytes";
 import { getMetricsAsync } from "../actions/metricsActions";
 import { listQueuesAsync } from "../actions/queuesActions";
@@ -16,46 +16,7 @@ import QueueMetricsChart from "../components/QueueMetricsChart";
 import Tooltip from "../components/Tooltip";
 import { currentUnixtime } from "../utils";
 import MetricsFetchControls from "../components/MetricsFetchControls";
-import { useQuery } from "../hooks";
 import { PrometheusMetricsResponse } from "../api";
-
-const useStyles = makeStyles((theme) => ({
-  container: {
-    marginTop: 30,
-    paddingTop: theme.spacing(4),
-    paddingBottom: theme.spacing(4),
-  },
-  controlsContainer: {
-    display: "flex",
-    justifyContent: "flex-end",
-    position: "fixed",
-    background: theme.palette.background.paper,
-    zIndex: theme.zIndex.appBar,
-    right: 0,
-    top: 64, // app-bar height
-    width: "100%",
-    padding: theme.spacing(2),
-  },
-  chartInfo: {
-    display: "flex",
-    alignItems: "center",
-    marginBottom: theme.spacing(1),
-  },
-  infoIcon: {
-    marginLeft: theme.spacing(1),
-    color: theme.palette.grey[500],
-    cursor: "pointer",
-  },
-  errorMessage: {
-    marginLeft: "auto",
-    display: "flex",
-    alignItems: "center",
-  },
-  warningIcon: {
-    color: "#ff6700",
-    marginRight: 6,
-  },
-}));
 
 function mapStateToProps(state: AppState) {
   return {
@@ -77,14 +38,13 @@ const ENDTIME_URL_PARAM_KEY = "end";
 const DURATION_URL_PARAM_KEY = "duration";
 
 function MetricsView(props: Props) {
-  const classes = useStyles();
-  const history = useHistory();
-  const query = useQuery();
+  const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
-  const endTimeStr = query.get(ENDTIME_URL_PARAM_KEY);
+  const endTimeStr = searchParams.get(ENDTIME_URL_PARAM_KEY);
   const endTime = endTimeStr ? parseFloat(endTimeStr) : currentUnixtime(); // default to now
 
-  const durationStr = query.get(DURATION_URL_PARAM_KEY);
+  const durationStr = searchParams.get(DURATION_URL_PARAM_KEY);
   const duration = durationStr ? parseFloat(durationStr) : 60 * 60; // default to 1h
 
   const { pollInterval, getMetricsAsync, listQueuesAsync, data } = props;
@@ -102,10 +62,7 @@ function MetricsView(props: Props) {
       : {
           [DURATION_URL_PARAM_KEY]: durationSec,
         };
-    history.push({
-      ...history.location,
-      search: queryString.stringify(urlQuery),
-    });
+    navigate({ search: queryString.stringify(urlQuery) });
     setEndTimeSec(endTime);
   };
 
@@ -118,10 +75,7 @@ function MetricsView(props: Props) {
       : {
           [DURATION_URL_PARAM_KEY]: duration,
         };
-    history.push({
-      ...history.location,
-      search: queryString.stringify(urlQuery),
-    });
+    navigate({ search: queryString.stringify(urlQuery) });
     setDurationSec(duration);
   };
 
@@ -154,8 +108,20 @@ function MetricsView(props: Props) {
   }, [pollInterval, getMetricsAsync, durationSec, endTimeSec, selectedQueues]);
 
   return (
-    <Container maxWidth="lg" className={classes.container}>
-      <div className={classes.controlsContainer}>
+    <Container maxWidth="lg" sx={{ mt: "30px", pt: 4, pb: 4 }}>
+      <Box
+        sx={{
+          display: "flex",
+          justifyContent: "flex-end",
+          position: "fixed",
+          bgcolor: "background.paper",
+          zIndex: "appBar",
+          right: 0,
+          top: 64, // app-bar height
+          width: "100%",
+          p: 2,
+        }}
+      >
         <MetricsFetchControls
           endTimeSec={endTimeSec}
           onEndTimeChange={handleEndTimeChange}
@@ -169,10 +135,10 @@ function MetricsView(props: Props) {
           addQueue={handleAddQueue}
           removeQueue={handleRemoveQueue}
         />
-      </div>
+      </Box>
       <Grid container spacing={3}>
         {data?.tasks_processed_per_second && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Tasks Processed"
               description="Number of tasks processed (both succeeded and failed) per second."
@@ -183,7 +149,7 @@ function MetricsView(props: Props) {
           </Grid>
         )}
         {data?.tasks_failed_per_second && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Tasks Failed"
               description="Number of tasks failed per second."
@@ -194,7 +160,7 @@ function MetricsView(props: Props) {
           </Grid>
         )}
         {data?.error_rate && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Error Rate"
               description="Rate of task failures"
@@ -205,7 +171,7 @@ function MetricsView(props: Props) {
           </Grid>
         )}
         {data?.queue_size && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Queue Size"
               description="Total number of tasks in a given queue."
@@ -216,7 +182,7 @@ function MetricsView(props: Props) {
           </Grid>
         )}
         {data?.queue_latency_seconds && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Queue Latency"
               description="Latency of queue, measured by the oldest pending task in the queue."
@@ -228,7 +194,7 @@ function MetricsView(props: Props) {
           </Grid>
         )}
         {data?.queue_size && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Queue Memory Usage (approx)"
               description="Memory usage by queue. Approximate value by sampling a few tasks in a queue."
@@ -246,7 +212,7 @@ function MetricsView(props: Props) {
           </Grid>
         )}
         {data?.pending_tasks_by_queue && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Pending Tasks"
               description="Number of pending tasks in a given queue."
@@ -257,7 +223,7 @@ function MetricsView(props: Props) {
           </Grid>
         )}
         {data?.retry_tasks_by_queue && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Retry Tasks"
               description="Number of retry tasks in a given queue."
@@ -268,7 +234,7 @@ function MetricsView(props: Props) {
           </Grid>
         )}
         {data?.archived_tasks_by_queue && (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <ChartRow
               title="Archived Tasks"
               description="Number of archived tasks in a given queue."
@@ -297,23 +263,28 @@ interface ChartRowProps {
 }
 
 function ChartRow(props: ChartRowProps) {
-  const classes = useStyles();
   return (
     <>
-      <div className={classes.chartInfo}>
+      <Box sx={{ display: "flex", alignItems: "center", mb: 1 }}>
         <Typography color="textPrimary">{props.title}</Typography>
         <Tooltip title={<div>{props.description}</div>}>
-          <InfoIcon fontSize="small" className={classes.infoIcon} />
+          <InfoIcon
+            fontSize="small"
+            sx={{ ml: 1, color: "grey.500", cursor: "pointer" }}
+          />
         </Tooltip>
         {props.metrics.status === "error" && (
-          <div className={classes.errorMessage}>
-            <WarningIcon fontSize="small" className={classes.warningIcon} />
+          <Box sx={{ ml: "auto", display: "flex", alignItems: "center" }}>
+            <WarningIcon
+              fontSize="small"
+              sx={{ color: (theme) => theme.shell.metricsWarning, mr: "6px" }}
+            />
             <Typography color="textSecondary">
               Failed to get metrics data: {props.metrics.error}
             </Typography>
-          </div>
+          </Box>
         )}
-      </div>
+      </Box>
       <QueueMetricsChart
         data={
           props.metrics.status === "error"
