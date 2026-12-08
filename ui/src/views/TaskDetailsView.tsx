@@ -1,15 +1,15 @@
 import React, { useMemo, useEffect } from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useHistory } from "react-router-dom";
-import { makeStyles } from "@material-ui/core/styles";
-import Container from "@material-ui/core/Container";
-import Grid from "@material-ui/core/Grid";
-import Paper from "@material-ui/core/Paper";
-import Typography from "@material-ui/core/Typography";
-import Button from "@material-ui/core/Button";
-import Alert from "@material-ui/lab/Alert";
-import AlertTitle from "@material-ui/lab/AlertTitle";
-import ArrowBackIcon from "@material-ui/icons/ArrowBack";
+import Container from "@mui/material/Container";
+import Grid from "@mui/material/Grid";
+import Paper from "@mui/material/Paper";
+import Typography from "@mui/material/Typography";
+import Button from "@mui/material/Button";
+import Box from "@mui/material/Box";
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
+import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import { useParams } from "react-router-dom";
 import QueueBreadCrumb from "../components/QueueBreadcrumb";
 import { AppState } from "../store";
@@ -18,7 +18,12 @@ import { TaskDetailsRouteParams } from "../paths";
 import { usePolling } from "../hooks";
 import { listQueuesAsync } from "../actions/queuesActions";
 import SyntaxHighlighter from "../components/SyntaxHighlighter";
-import { durationFromSeconds, stringifyDuration, timeAgo, prettifyPayload } from "../utils";
+import {
+  durationFromSeconds,
+  stringifyDuration,
+  timeAgo,
+  prettifyPayload,
+} from "../utils";
 
 function mapStateToProps(state: AppState) {
   return {
@@ -35,42 +40,13 @@ const connector = connect(mapStateToProps, {
   listQueuesAsync,
 });
 
-const useStyles = makeStyles((theme) => ({
-  container: {
-    paddingTop: theme.spacing(2),
-  },
-  alert: {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-  },
-  paper: {
-    padding: theme.spacing(2),
-    marginTop: theme.spacing(2),
-  },
-  breadcrumbs: {
-    marginBottom: theme.spacing(2),
-  },
-  infoRow: {
-    display: "flex",
-    alignItems: "center",
-    paddingTop: theme.spacing(1),
-  },
-  infoKeyCell: {
-    width: "140px",
-  },
-  infoValueCell: {
-    width: "auto",
-  },
-  footer: {
-    paddingTop: theme.spacing(3),
-    paddingBottom: theme.spacing(3),
-  },
-}));
+const infoRowSx = { display: "flex", alignItems: "center", pt: 1 } as const;
+const infoKeyCellSx = { width: "140px" } as const;
+const infoValueCellSx = { width: "auto" } as const;
 
 type Props = ConnectedProps<typeof connector>;
 
 function TaskDetailsView(props: Props) {
-  const classes = useStyles();
   const { qname, taskId } = useParams<TaskDetailsRouteParams>();
   const { getTaskInfoAsync, pollInterval, listQueuesAsync, taskInfo } = props;
   const history = useHistory();
@@ -89,88 +65,69 @@ function TaskDetailsView(props: Props) {
   }, [listQueuesAsync]);
 
   return (
-    <Container maxWidth="lg" className={classes.container}>
+    <Container maxWidth="lg" sx={{ pt: 2 }}>
       <Grid container spacing={0}>
-        <Grid item xs={12} className={classes.breadcrumbs}>
+        <Grid size={12} sx={{ mb: 2 }}>
           <QueueBreadCrumb
             queues={props.queues}
             queueName={qname}
             taskId={taskId}
           />
         </Grid>
-        <Grid item xs={12} md={6}>
+        <Grid size={{ xs: 12, md: 6 }}>
           {props.error ? (
-            <Alert severity="error" className={classes.alert}>
+            <Alert
+              severity="error"
+              sx={{ borderTopLeftRadius: 0, borderTopRightRadius: 0 }}
+            >
               <AlertTitle>Error</AlertTitle>
               {props.error}
             </Alert>
           ) : (
-            <Paper className={classes.paper} variant="outlined">
+            <Paper sx={{ p: 2, mt: 2 }} variant="outlined">
               <Typography variant="h6">Task Info</Typography>
               <div>
-                <div className={classes.infoRow}>
-                  <Typography
-                    variant="subtitle2"
-                    className={classes.infoKeyCell}
-                  >
+                <Box sx={infoRowSx}>
+                  <Typography variant="subtitle2" sx={infoKeyCellSx}>
                     ID:{" "}
                   </Typography>
-                  <Typography className={classes.infoValueCell}>
-                    {taskInfo?.id}
-                  </Typography>
-                </div>
-                <div className={classes.infoRow}>
-                  <Typography
-                    variant="subtitle2"
-                    className={classes.infoKeyCell}
-                  >
+                  <Typography sx={infoValueCellSx}>{taskInfo?.id}</Typography>
+                </Box>
+                <Box sx={infoRowSx}>
+                  <Typography variant="subtitle2" sx={infoKeyCellSx}>
                     Type:{" "}
                   </Typography>
-                  <Typography className={classes.infoValueCell}>
-                    {taskInfo?.type}
-                  </Typography>
-                </div>
-                <div className={classes.infoRow}>
-                  <Typography
-                    variant="subtitle2"
-                    className={classes.infoKeyCell}
-                  >
+                  <Typography sx={infoValueCellSx}>{taskInfo?.type}</Typography>
+                </Box>
+                <Box sx={infoRowSx}>
+                  <Typography variant="subtitle2" sx={infoKeyCellSx}>
                     State:{" "}
                   </Typography>
-                  <Typography className={classes.infoValueCell}>
+                  <Typography sx={infoValueCellSx}>
                     {taskInfo?.state}
                   </Typography>
-                </div>
-                <div className={classes.infoRow}>
-                  <Typography
-                    variant="subtitle2"
-                    className={classes.infoKeyCell}
-                  >
+                </Box>
+                <Box sx={infoRowSx}>
+                  <Typography variant="subtitle2" sx={infoKeyCellSx}>
                     Queue:{" "}
                   </Typography>
-                  <Typography className={classes.infoValueCell}>
+                  <Typography sx={infoValueCellSx}>
                     {taskInfo?.queue}
                   </Typography>
-                </div>
-                <div className={classes.infoRow}>
-                  <Typography
-                    variant="subtitle2"
-                    className={classes.infoKeyCell}
-                  >
+                </Box>
+                <Box sx={infoRowSx}>
+                  <Typography variant="subtitle2" sx={infoKeyCellSx}>
                     Retry:{" "}
                   </Typography>
-                  <Typography className={classes.infoValueCell}>
+                  <Typography sx={infoValueCellSx}>
                     {taskInfo?.retried}/{taskInfo?.max_retry}
                   </Typography>
-                </div>
-                <div className={classes.infoRow}>
-                  <Typography
-                    variant="subtitle2"
-                    className={classes.infoKeyCell}
-                  >
+                </Box>
+                <Box sx={infoRowSx}>
+                  <Typography variant="subtitle2" sx={infoKeyCellSx}>
                     Last Failure:{" "}
                   </Typography>
-                  <Typography className={classes.infoValueCell}>
+                  <Typography component="div" sx={infoValueCellSx}>
                     {taskInfo?.last_failed_at ? (
                       <Typography>
                         {taskInfo?.error_message} ({taskInfo?.last_failed_at})
@@ -179,12 +136,9 @@ function TaskDetailsView(props: Props) {
                       <Typography> - </Typography>
                     )}
                   </Typography>
-                </div>
-                <div className={classes.infoRow}>
-                  <Typography
-                    variant="subtitle2"
-                    className={classes.infoKeyCell}
-                  >
+                </Box>
+                <Box sx={infoRowSx}>
+                  <Typography variant="subtitle2" sx={infoKeyCellSx}>
                     Next Process Time:{" "}
                   </Typography>
                   {taskInfo?.next_process_at ? (
@@ -192,37 +146,37 @@ function TaskDetailsView(props: Props) {
                   ) : (
                     <Typography> - </Typography>
                   )}
-                </div>
+                </Box>
               </div>
-              <div className={classes.infoRow}>
-                <Typography variant="subtitle2" className={classes.infoKeyCell}>
+              <Box sx={infoRowSx}>
+                <Typography variant="subtitle2" sx={infoKeyCellSx}>
                   Timeout:{" "}
                 </Typography>
-                <Typography className={classes.infoValueCell}>
+                <Typography component="div" sx={infoValueCellSx}>
                   {taskInfo?.timeout_seconds ? (
                     <Typography>{taskInfo?.timeout_seconds} seconds</Typography>
                   ) : (
                     <Typography> - </Typography>
                   )}
                 </Typography>
-              </div>
-              <div className={classes.infoRow}>
-                <Typography variant="subtitle2" className={classes.infoKeyCell}>
+              </Box>
+              <Box sx={infoRowSx}>
+                <Typography variant="subtitle2" sx={infoKeyCellSx}>
                   Deadline:{" "}
                 </Typography>
-                <Typography className={classes.infoValueCell}>
+                <Typography component="div" sx={infoValueCellSx}>
                   {taskInfo?.deadline ? (
                     <Typography>{taskInfo?.deadline}</Typography>
                   ) : (
                     <Typography> - </Typography>
                   )}
                 </Typography>
-              </div>
-              <div className={classes.infoRow}>
-                <Typography variant="subtitle2" className={classes.infoKeyCell}>
+              </Box>
+              <Box sx={infoRowSx}>
+                <Typography variant="subtitle2" sx={infoKeyCellSx}>
                   Payload:{" "}
                 </Typography>
-                <div className={classes.infoValueCell}>
+                <Box sx={infoValueCellSx}>
                   {taskInfo?.payload && (
                     <SyntaxHighlighter
                       language="json"
@@ -231,49 +185,40 @@ function TaskDetailsView(props: Props) {
                       {prettifyPayload(taskInfo.payload)}
                     </SyntaxHighlighter>
                   )}
-                </div>
-              </div>
+                </Box>
+              </Box>
               {
                 /* Completed Task Only */ taskInfo?.state === "completed" && (
                   <>
-                    <div className={classes.infoRow}>
-                      <Typography
-                        variant="subtitle2"
-                        className={classes.infoKeyCell}
-                      >
+                    <Box sx={infoRowSx}>
+                      <Typography variant="subtitle2" sx={infoKeyCellSx}>
                         Completed:{" "}
                       </Typography>
-                      <div className={classes.infoValueCell}>
+                      <Box sx={infoValueCellSx}>
                         <Typography>
                           {timeAgo(taskInfo.completed_at)} (
                           {taskInfo.completed_at})
                         </Typography>
-                      </div>
-                    </div>
-                    <div className={classes.infoRow}>
-                      <Typography
-                        variant="subtitle2"
-                        className={classes.infoKeyCell}
-                      >
+                      </Box>
+                    </Box>
+                    <Box sx={infoRowSx}>
+                      <Typography variant="subtitle2" sx={infoKeyCellSx}>
                         Result:{" "}
                       </Typography>
-                      <div className={classes.infoValueCell}>
+                      <Box sx={infoValueCellSx}>
                         <SyntaxHighlighter
                           language="json"
                           customStyle={{ margin: 0, maxWidth: 400 }}
                         >
                           {prettifyPayload(taskInfo.result)}
                         </SyntaxHighlighter>
-                      </div>
-                    </div>
-                    <div className={classes.infoRow}>
-                      <Typography
-                        variant="subtitle2"
-                        className={classes.infoKeyCell}
-                      >
+                      </Box>
+                    </Box>
+                    <Box sx={infoRowSx}>
+                      <Typography variant="subtitle2" sx={infoKeyCellSx}>
                         TTL:{" "}
                       </Typography>
-                      <Typography className={classes.infoValueCell}>
+                      <Typography component="div" sx={infoValueCellSx}>
                         <Typography>
                           {taskInfo.ttl_seconds > 0
                             ? `${stringifyDuration(
@@ -282,20 +227,22 @@ function TaskDetailsView(props: Props) {
                             : "expired"}
                         </Typography>
                       </Typography>
-                    </div>
+                    </Box>
                   </>
                 )
               }
             </Paper>
           )}
-          <div className={classes.footer}>
+          <Box sx={{ pt: 3, pb: 3 }}>
+            {/* inherit: MUI v4's default button colour was the text colour. */}
             <Button
+              color="inherit"
               startIcon={<ArrowBackIcon />}
               onClick={() => history.goBack()}
             >
               Go Back
             </Button>
-          </div>
+          </Box>
         </Grid>
       </Grid>
     </Container>

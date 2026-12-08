@@ -1,20 +1,20 @@
 import React, { useState } from "react";
-import clsx from "clsx";
 import { Link } from "react-router-dom";
-import { makeStyles } from "@material-ui/core/styles";
-import Table from "@material-ui/core/Table";
-import TableBody from "@material-ui/core/TableBody";
-import TableCell from "@material-ui/core/TableCell";
-import TableContainer from "@material-ui/core/TableContainer";
-import TableHead from "@material-ui/core/TableHead";
-import TableRow from "@material-ui/core/TableRow";
-import TableSortLabel from "@material-ui/core/TableSortLabel";
-import IconButton from "@material-ui/core/IconButton";
-import Tooltip from "@material-ui/core/Tooltip";
-import PauseCircleFilledIcon from "@material-ui/icons/PauseCircleFilled";
-import PlayCircleFilledIcon from "@material-ui/icons/PlayCircleFilled";
-import DeleteIcon from "@material-ui/icons/Delete";
-import MoreHorizIcon from "@material-ui/icons/MoreHoriz";
+import { styled } from "@mui/material/styles";
+import Box from "@mui/material/Box";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TableSortLabel from "@mui/material/TableSortLabel";
+import IconButton from "@mui/material/IconButton";
+import Tooltip from "@mui/material/Tooltip";
+import PauseCircleFilledIcon from "@mui/icons-material/PauseCircleFilled";
+import PlayCircleFilledIcon from "@mui/icons-material/PlayCircleFilled";
+import DeleteIcon from "@mui/icons-material/Delete";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import DeleteQueueConfirmationDialog from "./DeleteQueueConfirmationDialog";
 import { Queue } from "../api";
 import { queueDetailsPath } from "../paths";
@@ -22,15 +22,21 @@ import { SortDirection, SortableTableColumn } from "../types/table";
 import prettyBytes from "pretty-bytes";
 import { percentage } from "../utils";
 
-const useStyles = makeStyles((theme) => ({
-  table: {
-    minWidth: 650,
-  },
-  fixedCell: {
-    position: "sticky",
-    zIndex: 1,
-    left: 0,
-    background: theme.palette.background.paper,
+const fixedCellSx = {
+  position: "sticky",
+  zIndex: 1,
+  left: 0,
+  bgcolor: "background.paper",
+} as const;
+
+// MUI v4's small IconButton padding (the new one is 5px).
+const iconButtonSx = { p: "3px" } as const;
+
+const QueueLink = styled(Link)(({ theme }) => ({
+  textDecoration: "none",
+  color: theme.palette.text.primary,
+  "&:hover": {
+    textDecoration: "underline",
   },
 }));
 
@@ -107,7 +113,6 @@ function sortQueues(
 }
 
 export default function QueuesOverviewTable(props: Props) {
-  const classes = useStyles();
   const [sortBy, setSortBy] = useState<SortBy>(SortBy.Queue);
   const [sortDir, setSortDir] = useState<SortDirection>(SortDirection.Asc);
   const [queueToDelete, setQueueToDelete] = useState<QueueWithMetadata | null>(
@@ -180,7 +185,7 @@ export default function QueuesOverviewTable(props: Props) {
   return (
     <React.Fragment>
       <TableContainer>
-        <Table className={classes.table} aria-label="queues overview table">
+        <Table sx={{ minWidth: 650 }} aria-label="queues overview table">
           <TableHead>
             <TableRow>
               {colConfigs
@@ -192,7 +197,7 @@ export default function QueuesOverviewTable(props: Props) {
                   <TableCell
                     key={cfg.key}
                     align={cfg.align}
-                    className={clsx(i === 0 && classes.fixedCell)}
+                    sx={i === 0 ? fixedCellSx : undefined}
                   >
                     {cfg.sortBy !== SortBy.None ? (
                       <TableSortLabel
@@ -230,43 +235,10 @@ export default function QueuesOverviewTable(props: Props) {
   );
 }
 
-const useRowStyles = makeStyles((theme) => ({
-  row: {
-    "&:last-child td": {
-      borderBottomWidth: 0,
-    },
-    "&:last-child th": {
-      borderBottomWidth: 0,
-    },
-  },
-  linkText: {
-    textDecoration: "none",
-    color: theme.palette.text.primary,
-    "&:hover": {
-      textDecoration: "underline",
-    },
-  },
-  textGreen: {
-    color: theme.palette.success.dark,
-  },
-  textRed: {
-    color: theme.palette.error.dark,
-  },
-  boldCell: {
-    fontWeight: 600,
-  },
-  fixedCell: {
-    position: "sticky",
-    zIndex: 1,
-    left: 0,
-    background: theme.palette.background.paper,
-  },
-  actionIconsContainer: {
-    display: "flex",
-    justifyContent: "center",
-    minWidth: "100px",
-  },
-}));
+// The last row has no bottom border.
+const rowSx = {
+  "&:last-child td, &:last-child th": { borderBottomWidth: 0 },
+} as const;
 
 interface RowProps {
   queue: QueueWithMetadata;
@@ -276,25 +248,26 @@ interface RowProps {
 }
 
 function Row(props: RowProps) {
-  const classes = useRowStyles();
   const { queue: q } = props;
   const [showIcons, setShowIcons] = useState<boolean>(false);
   return (
-    <TableRow key={q.queue} className={classes.row}>
+    <TableRow key={q.queue} sx={rowSx}>
       <TableCell
         component="th"
         scope="row"
-        className={clsx(classes.boldCell, classes.fixedCell)}
+        sx={{ ...fixedCellSx, fontWeight: 600 }}
       >
-        <Link to={queueDetailsPath(q.queue)} className={classes.linkText}>
-          {q.queue}
-        </Link>
+        <QueueLink to={queueDetailsPath(q.queue)}>{q.queue}</QueueLink>
       </TableCell>
       <TableCell>
         {q.paused ? (
-          <span className={classes.textRed}>paused</span>
+          <Box component="span" sx={{ color: "error.dark" }}>
+            paused
+          </Box>
         ) : (
-          <span className={classes.textGreen}>run</span>
+          <Box component="span" sx={{ color: "success.dark" }}>
+            run
+          </Box>
         )}
       </TableCell>
       <TableCell align="right">{q.size}</TableCell>
@@ -309,7 +282,13 @@ function Row(props: RowProps) {
           onMouseEnter={() => setShowIcons(true)}
           onMouseLeave={() => setShowIcons(false)}
         >
-          <div className={classes.actionIconsContainer}>
+          <Box
+            sx={{
+              display: "flex",
+              justifyContent: "center",
+              minWidth: "100px",
+            }}
+          >
             {showIcons ? (
               <React.Fragment>
                 {q.paused ? (
@@ -319,6 +298,7 @@ function Row(props: RowProps) {
                       onClick={props.onResumeClick}
                       disabled={q.requestPending}
                       size="small"
+                      sx={iconButtonSx}
                     >
                       <PlayCircleFilledIcon fontSize="small" />
                     </IconButton>
@@ -330,23 +310,28 @@ function Row(props: RowProps) {
                       onClick={props.onPauseClick}
                       disabled={q.requestPending}
                       size="small"
+                      sx={iconButtonSx}
                     >
                       <PauseCircleFilledIcon fontSize="small" />
                     </IconButton>
                   </Tooltip>
                 )}
                 <Tooltip title="Delete">
-                  <IconButton onClick={props.onDeleteClick} size="small">
+                  <IconButton
+                    onClick={props.onDeleteClick}
+                    size="small"
+                    sx={iconButtonSx}
+                  >
                     <DeleteIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </React.Fragment>
             ) : (
-              <IconButton size="small">
+              <IconButton size="small" sx={iconButtonSx}>
                 <MoreHorizIcon fontSize="small" />
               </IconButton>
             )}
-          </div>
+          </Box>
         </TableCell>
       )}
     </TableRow>
