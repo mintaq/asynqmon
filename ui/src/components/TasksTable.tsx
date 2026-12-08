@@ -12,6 +12,7 @@ import TablePagination, {
 import Paper from "@mui/material/Paper";
 import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
+import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import { SxProps, Theme } from "@mui/material/styles";
@@ -149,6 +150,7 @@ export default function TasksTable(props: Props) {
     tooltip: actionLabels[kind].tooltip,
     icon: actionLabels[kind].icon,
     disabled: batchAction.isPending,
+    pending: batchAction.isPending && batchAction.variables.kind === kind,
     onClick: () =>
       batchAction.mutate(
         { kind, taskIds: selectedIds },
@@ -163,6 +165,10 @@ export default function TasksTable(props: Props) {
         {toErrorString(query.error)}
       </Alert>
     );
+  }
+  // The list's first page is loading: it isn't known to be empty yet.
+  if (query.isPending) {
+    return null;
   }
   if (tasks.length === 0) {
     return (
@@ -184,6 +190,7 @@ export default function TasksTable(props: Props) {
       {!window.READ_ONLY && (
         <TableActions
           showIconButtons={numSelected > 0}
+          menuPending={allAction.isPending}
           iconButtonActions={batchActions}
           menuItemActions={allActions}
         />
@@ -311,6 +318,20 @@ function TaskRow({ scope, inBulkAction, renderRow, ...rest }: TaskRowProps) {
   });
 }
 
+// RowActionProgress is what a row's action cell shows while an action on the
+// task runs (#24), in place of its buttons and of the ⋯ button. 20px plus 3px
+// of margin on each side is the size of a small IconButton, so the row keeps
+// its height.
+export function RowActionProgress() {
+  return (
+    <CircularProgress
+      size={20}
+      aria-label="Action in progress"
+      sx={{ m: "3px", verticalAlign: "middle" }}
+    />
+  );
+}
+
 export interface RowProps {
   task: TaskInfo;
   isSelected: boolean;
@@ -320,8 +341,9 @@ export interface RowProps {
   onArchiveClick?: () => void;
   onCancelClick?: () => void;
   // An action on this task is running, from the request until the list has
-  // refetched: its action buttons are disabled. For an active task, whose
-  // only action is cancel, the status reads "Canceling".
+  // refetched: the row shows RowActionProgress in place of its action
+  // buttons. For an active task, whose only action is cancel, the status
+  // reads "Canceling".
   actionPending: boolean;
   showActions: boolean;
   onActionCellEnter: () => void;

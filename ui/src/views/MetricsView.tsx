@@ -13,7 +13,8 @@ import QueueMetricsChart from "../components/QueueMetricsChart";
 import Tooltip from "../components/Tooltip";
 import { currentUnixtime } from "../utils";
 import MetricsFetchControls from "../components/MetricsFetchControls";
-import { getMetrics, listQueues, PrometheusMetricsResponse } from "../api";
+import { getMetrics, PrometheusMetricsResponse } from "../api";
+import { useQueueNames } from "../hooks/queueQueries";
 import { queryKeys } from "../queryKeys";
 
 const ENDTIME_URL_PARAM_KEY = "end";
@@ -34,20 +35,22 @@ export default function MetricsView() {
   const [selectedQueues, setSelectedQueues] = React.useState<string[]>([]);
 
   // Only feeds the queue filter, so it isn't polled.
-  const { data: queues = [] } = useQuery({
-    queryKey: queryKeys.queues(),
-    queryFn: listQueues,
-    select: (resp) => resp.queues.map((q) => q.queue),
-  });
+  const { data: queues = [] } = useQueueNames({ poll: false });
 
   // The window and the queue filter are the key, so changing either fetches
   // anew; in real time, MetricsFetchControls moves the end time every poll
   // interval. keepPreviousData keeps the last charts on screen until the new
   // window arrives, as in v0.7.2, instead of a blank page.
+  // MetricsFetchControls moves the window when the tab comes back, so the
+  // focus refetch is off (it would fetch the old window too). gcTime 0 drops
+  // each old window once the next one is on screen, instead of keeping one
+  // cache entry per tick.
   const { data } = useQuery({
     queryKey: queryKeys.metrics(endTimeSec, durationSec, selectedQueues),
     queryFn: () => getMetrics(endTimeSec, durationSec, selectedQueues),
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
   });
 
   const handleEndTimeChange = (endTime: number, isEndTimeFixed: boolean) => {

@@ -231,6 +231,57 @@ describe("TasksView", () => {
     expect(client.getQueryData(queryKeys.groups("default"))).toBeDefined();
   });
 
+  it("drops the old group's rows and selection when the user switches group", async () => {
+    mocked.listGroups.mockResolvedValue({
+      stats: queue(),
+      groups: [
+        { group: "groupa", size: 1 },
+        { group: "groupb", size: 1 },
+      ],
+    });
+    const groupb = deferred<api.ListAggregatingTasksResponse>();
+    mocked.listAggregatingTasks.mockImplementation(async (_q, group) =>
+      group === "groupa"
+        ? {
+            tasks: [task("taska", { state: "aggregating", group })],
+            stats: queue(),
+            groups: [],
+          }
+        : groupb.promise
+    );
+    renderQueuePage("/queues/default?status=aggregating");
+
+    await selectGroup("groupa");
+    expect(await screen.findByText("taska")).toBeInTheDocument();
+    selectRow("taska");
+    expect(screen.getByRole("button", { name: "Delete" })).toBeInTheDocument();
+
+    await selectGroup("groupb");
+    await waitFor(() =>
+      expect(mocked.listAggregatingTasks).toHaveBeenCalledWith(
+        "default",
+        "groupb",
+        { page: 1, size: 20 }
+      )
+    );
+    // groupb is still loading: groupa's row and its selection are gone, so
+    // no batch action can reach groupb with groupa's task IDs.
+    expect(screen.queryByText("taska")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete" })
+    ).not.toBeInTheDocument();
+
+    groupb.resolve({
+      tasks: [task("taskb", { state: "aggregating", group: "groupb" })],
+      stats: queue(),
+      groups: [],
+    });
+    expect(await screen.findByText("taskb")).toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: "Delete" })
+    ).not.toBeInTheDocument();
+  });
+
   it("refetches the list and the counts after a task action", async () => {
     mocked.listQueues
       .mockResolvedValueOnce({ queues: [queue({ size: 2, pending: 2 })] })
@@ -266,6 +317,24 @@ describe("TasksView", () => {
     expect(screen.getByText("Pending task deleted")).toBeInTheDocument();
   });
 });
+
+// selectGroup picks a group in the aggregating tab's group select.
+async function selectGroup(name: string) {
+  fireEvent.keyDown(
+    await screen.findByRole("combobox", { name: "Select group" }),
+    { key: "ArrowDown" }
+  );
+  fireEvent.click(
+    await screen.findByRole("option", { name: new RegExp(name) })
+  );
+}
+
+// A promise the test settles by hand, to look at the page mid-request.
+function deferred<T>() {
+  let resolve!: (v: T) => void;
+  const promise = new Promise<T>((r) => (resolve = r));
+  return { promise, resolve };
+}
 
 // clickRowAction hovers the row's action cell, which shows its buttons, and
 // clicks the one named name.
@@ -436,7 +505,7 @@ describe("task actions", () => {
     expect(screen.getByText("pending02")).toBeInTheDocument();
   });
 
-  it("disables a row's actions while one of them runs", async () => {
+  it("shows a row's running action in place of its buttons", async () => {
     let finish: () => void = () => {};
     mocked.deleteRetryTask.mockReturnValue(
       new Promise<void>((resolve) => (finish = resolve))
@@ -446,29 +515,30 @@ describe("task actions", () => {
 
     clickRowAction("retry01", "Delete");
 
-    await waitFor(() =>
-      expect(within(row).getByRole("button", { name: "Delete" })).toBeDisabled()
-    );
-    for (const name of ["Archive", "Run"]) {
-      expect(within(row).getByRole("button", { name })).toBeDisabled();
+    expect(
+      await within(row).findByRole("progressbar", { name: "Action in progress" })
+    ).toBeInTheDocument();
+    // Hovering the running row offers no action to start alongside it.
+    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
+    for (const name of ["Delete", "Archive", "Run"]) {
+      expect(within(row).queryByRole("button", { name })).not.toBeInTheDocument();
     }
-    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
-    fireEvent.click(within(row).getByRole("button", { name: "Run" }));
     expect(mocked.deleteRetryTask).toHaveBeenCalledTimes(1);
-    expect(mocked.runRetryTask).not.toHaveBeenCalled();
     // The other rows keep theirs.
     const other = screen.getByText("retry02").closest("tr")!;
+    expect(within(other).queryByRole("progressbar")).not.toBeInTheDocument();
     fireEvent.mouseEnter(within(other).getAllByRole("cell").at(-1)!);
     expect(within(other).getByRole("button", { name: "Run" })).toBeEnabled();
 
     finish();
-    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
     await waitFor(() =>
-      expect(within(row).getByRole("button", { name: "Delete" })).toBeEnabled()
+      expect(within(row).queryByRole("progressbar")).not.toBeInTheDocument()
     );
+    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
+    expect(within(row).getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
-  it("disables a batch action and its rows while it runs", async () => {
+  it("shows a running batch action on its button and its rows", async () => {
     let finish: (r: api.BatchArchiveTasksResponse) => void = () => {};
     mocked.batchArchiveScheduledTasks.mockReturnValue(
       new Promise((resolve) => (finish = resolve))
@@ -478,15 +548,17 @@ describe("task actions", () => {
     selectRow("scheduled01");
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Archive" })).toBeDisabled()
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const button = screen.getByRole("button", { name: "Archive" });
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(within(button).getByRole("progressbar")).toBeInTheDocument();
+    fireEvent.click(button);
     expect(mocked.batchArchiveScheduledTasks).toHaveBeenCalledTimes(1);
     const row = screen.getByText("scheduled01").closest("tr")!;
-    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
-    expect(within(row).getByRole("button", { name: "Run" })).toBeDisabled();
+    expect(
+      within(row).getByRole("progressbar", { name: "Action in progress" })
+    ).toBeInTheDocument();
     const other = screen.getByText("scheduled02").closest("tr")!;
+    expect(within(other).queryByRole("progressbar")).not.toBeInTheDocument();
     fireEvent.mouseEnter(within(other).getAllByRole("cell").at(-1)!);
     expect(within(other).getByRole("button", { name: "Run" })).toBeEnabled();
 
@@ -500,7 +572,7 @@ describe("task actions", () => {
     );
   });
 
-  it("disables an all action and every row while it runs", async () => {
+  it("shows a running all action on the actions button and every row", async () => {
     let finish: () => void = () => {};
     mocked.deleteAllCompletedTasks.mockReturnValue(
       new Promise((resolve) => (finish = () => resolve({ deleted: 2 })))
@@ -510,15 +582,20 @@ describe("task actions", () => {
     openAllMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete All" }));
 
+    const actions = screen.getByRole("button", { name: "actions" });
+    expect(await within(actions).findByRole("progressbar")).toBeInTheDocument();
     openAllMenu();
     const item = screen.getByRole("menuitem", { name: "Delete All" });
-    await waitFor(() => expect(item).toHaveAttribute("aria-disabled", "true"));
+    expect(item).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(item);
     expect(mocked.deleteAllCompletedTasks).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    const row = screen.getByText("completed02").closest("tr")!;
-    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
-    expect(within(row).getByRole("button", { name: "Delete" })).toBeDisabled();
+    for (const id of ["completed01", "completed02"]) {
+      const row = screen.getByText(id).closest("tr")!;
+      expect(
+        within(row).getByRole("progressbar", { name: "Action in progress" })
+      ).toBeInTheDocument();
+    }
 
     finish();
     expect(

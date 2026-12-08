@@ -1,6 +1,12 @@
 import { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import {
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@mui/material/styles";
 import { AxiosError } from "axios";
@@ -81,5 +87,53 @@ describe("SchedulersView", () => {
       .map((row) => within(row).getAllByRole("cell").at(-1)?.textContent);
     expect(taskIds).toEqual(["newer", "older"]);
     expect(api.listSchedulerEnqueueEvents).toHaveBeenCalledWith("entry1");
+  });
+
+  // As in v0.7.2: the server returns only its latest events, and the history
+  // keeps every event seen since the page loaded.
+  it("adds newly fetched events to the ones already shown", async () => {
+    vi.mocked(api.listSchedulerEntries).mockResolvedValue({ entries: [entry] });
+    vi.mocked(api.listSchedulerEnqueueEvents)
+      .mockResolvedValueOnce({
+        events: [
+          { task_id: "first", enqueued_at: "2026-12-08T10:00:00Z" },
+          { task_id: "second", enqueued_at: "2026-12-08T10:00:30Z" },
+        ],
+      })
+      .mockResolvedValueOnce({
+        events: [
+          { task_id: "second", enqueued_at: "2026-12-08T10:00:30Z" },
+          { task_id: "third", enqueued_at: "2026-12-08T10:01:00Z" },
+        ],
+      });
+    const historyIds = async () => {
+      const history = await screen.findByRole("table", {
+        name: "scheduler enqueue events table",
+      });
+      await within(history).findByText("second");
+      return within(history)
+        .getAllByRole("row")
+        .slice(1) // header
+        .map((row) => within(row).getAllByRole("cell").at(-1)?.textContent);
+    };
+
+    renderView(<SchedulersView />);
+    fireEvent.click(await screen.findByLabelText("expand row"));
+    expect(await historyIds()).toEqual(["second", "first"]);
+
+    fireEvent.keyDown(screen.getByRole("presentation"), { key: "Escape" });
+    await waitFor(() =>
+      expect(
+        screen.queryByRole("table", { name: "scheduler enqueue events table" })
+      ).not.toBeInTheDocument()
+    );
+    fireEvent.click(screen.getByLabelText("expand row"));
+
+    await waitFor(() =>
+      expect(api.listSchedulerEnqueueEvents).toHaveBeenCalledTimes(2)
+    );
+    await waitFor(async () =>
+      expect(await historyIds()).toEqual(["third", "second", "first"])
+    );
   });
 });

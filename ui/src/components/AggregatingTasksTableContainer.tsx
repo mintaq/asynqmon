@@ -52,7 +52,10 @@ export default function AggregatingTasksTableContainer(props: Props) {
         />
       </Box>
       {currentGroup !== null ? (
+        // Keyed by group: a new group starts on its first page with nothing
+        // selected, so no batch action reaches it with the old group's IDs.
         <AggregatingTasksTable
+          key={currentGroup.group}
           queue={props.queue}
           totalTaskCount={currentGroup.size}
           selectedGroup={currentGroup.group}

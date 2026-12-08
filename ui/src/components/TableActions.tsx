@@ -2,6 +2,7 @@ import React, { useState } from "react";
 import Box from "@mui/material/Box";
 import Tooltip from "@mui/material/Tooltip";
 import IconButton from "@mui/material/IconButton";
+import CircularProgress from "@mui/material/CircularProgress";
 import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
@@ -17,13 +18,20 @@ interface IconButtonAction {
   tooltip: string;
   onClick: () => void;
   disabled: boolean;
+  pending: boolean; // this action is running: a spinner replaces its icon.
 }
 
 interface Props {
   menuItemActions: MenuItemAction[];
+  // One of the menu's actions is running: a spinner replaces the ⋯ icon.
+  menuPending: boolean;
   iconButtonActions: IconButtonAction[];
   showIconButtons: boolean;
 }
+
+// A spinner the size of a default (24px) icon, in the button's colour, so a
+// disabled button greys it like its icon.
+const buttonProgress = <CircularProgress size={24} color="inherit" />;
 
 export default function TableActions(props: Props) {
   const [menuAnchor, setMenuAnchor] = useState<null | HTMLElement>(null);
@@ -44,7 +52,7 @@ export default function TableActions(props: Props) {
           sx={{ mr: 1 }}
           onClick={handleMenuClick}
         >
-          <MoreHorizIcon />
+          {props.menuPending ? buttonProgress : <MoreHorizIcon />}
         </IconButton>
       </Tooltip>
       <Menu
@@ -86,7 +94,7 @@ export default function TableActions(props: Props) {
                 onClick={action.onClick}
                 disabled={action.disabled}
               >
-                {action.icon}
+                {action.pending ? buttonProgress : action.icon}
               </IconButton>
             </Tooltip>
           ))}
