@@ -5,7 +5,7 @@ import QueueInfoBanner from "../components/QueueInfoBanner";
 import QueueBreadCrumb from "../components/QueueBreadcrumb";
 import { useParams, useSearchParams } from "react-router";
 import { QueueDetailsRouteParams } from "../paths";
-import { useQueues } from "../hooks/queueQueries";
+import { useQueueNames } from "../hooks/queueQueries";
 
 const validStatus = [
   "active",
@@ -26,7 +26,8 @@ export default function TasksView() {
   if (!selected || !validStatus.includes(selected)) {
     selected = defaultStatus;
   }
-  const queues = useQueues().data?.queues.map((q) => q.queue) ?? [];
+  // Not polled, as in v0.7.2; the banner polls the same list.
+  const queues = useQueueNames({ poll: false }).data ?? [];
 
   return (
     <Container maxWidth="lg">

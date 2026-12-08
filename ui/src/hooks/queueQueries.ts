@@ -1,6 +1,6 @@
-// Queries of the queue page (#23): the queue list (banner, tab counts,
-// breadcrumb), one page of a state's task list, and the aggregation groups.
-// Every one polls at the Settings interval.
+// Queries of the queue list (every screen that reads it) and of the queue page
+// (#23): one page of a state's task list, and the aggregation groups. The
+// queue page's queries poll at the Settings interval.
 //
 // Task actions refresh these through invalidateQueue(qname) (queryClient.ts),
 // which reaches every key here: the task pages and groups sit under
@@ -15,6 +15,7 @@ import {
   listGroups,
   listPendingTasks,
   listQueues,
+  ListQueuesResponse,
   listRetryTasks,
   listScheduledTasks,
   ListTasksResponse,
@@ -24,28 +25,47 @@ import { queryKeys } from "../queryKeys";
 import { TaskState } from "../types/taskState";
 import { usePollIntervalMs } from ".";
 
-// useQueues is the queue list. The banner, the tab counts and the breadcrumb
-// share it (one request per poll), and invalidateQueue refetches it after
-// every task action, so the counts follow the list.
-export function useQueues() {
+// useQueueList is the one query of the queue list; the hooks below only
+// reshape it with select. Every screen shares the cache entry (one request
+// per poll, however many read it), and invalidateQueue refetches it after
+// every task and queue action, so the counts follow.
+function useQueueList<T>(
+  poll: boolean,
+  select: (data: ListQueuesResponse) => T
+) {
   const pollIntervalMs = usePollIntervalMs();
   return useQuery({
     queryKey: queryKeys.queues(),
     queryFn: listQueues,
-    refetchInterval: pollIntervalMs,
+    refetchInterval: poll ? pollIntervalMs : false,
+    select,
   });
 }
 
-// useQueueInfo is one queue's current stats from the queue list, or
-// undefined until the list arrives (or if the queue is not in it).
+const whole = (data: ListQueuesResponse) => data;
+const names = (data: ListQueuesResponse) => data.queues.map((q) => q.queue);
+
+// useQueues is the polled queue list: the Dashboard's table and charts.
+export function useQueues() {
+  return useQueueList(true, whole);
+}
+
+// useQueueInfo is one queue's current stats from the polled queue list (the
+// queue page's banner and tab counts), or undefined until the list arrives
+// (or if the queue is not in it).
 export function useQueueInfo(qname: string) {
-  const pollIntervalMs = usePollIntervalMs();
-  return useQuery({
-    queryKey: queryKeys.queues(),
-    queryFn: listQueues,
-    refetchInterval: pollIntervalMs,
-    select: (data) => data.queues.find((q) => q.queue === qname),
-  });
+  return useQueueList(true, (data) =>
+    data.queues.find((q) => q.queue === qname)
+  );
+}
+
+// useQueueNames is the queue names, for a breadcrumb menu or a queue filter.
+// With poll false it is fetched once on mount, as v0.7.2 did for the queue
+// page and task page breadcrumbs and the metrics filter; it still follows
+// any refetch of the list made elsewhere (another observer's poll, an
+// invalidateQueue).
+export function useQueueNames({ poll }: { poll: boolean }) {
+  return useQueueList(poll, names);
 }
 
 const listFns: Record<

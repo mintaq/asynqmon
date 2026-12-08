@@ -11,7 +11,8 @@ import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import QueueBreadCrumb from "../components/QueueBreadcrumb";
-import { getTaskInfo, listQueues } from "../api";
+import { getTaskInfo } from "../api";
+import { useQueueNames } from "../hooks/queueQueries";
 import { queryKeys } from "../queryKeys";
 import { TaskDetailsRouteParams } from "../paths";
 import { usePollIntervalMs } from "../hooks";
@@ -53,11 +54,7 @@ export default function TaskDetailsView() {
 
   // Queue names for the breadcrumb's menu. Not polled: v0.7.2 fetched them
   // once on mount.
-  const { data: queues } = useQuery({
-    queryKey: queryKeys.queues(),
-    queryFn: listQueues,
-    select: (resp) => resp.queues.map((q) => q.queue),
-  });
+  const { data: queues } = useQueueNames({ poll: false });
 
   return (
     <Container maxWidth="lg" sx={{ pt: 2 }}>
