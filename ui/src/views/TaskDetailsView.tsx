@@ -17,6 +17,7 @@ import { TaskDetailsRouteParams } from "../paths";
 import { usePolling } from "../hooks";
 import { listQueuesAsync } from "../actions/queuesActions";
 import SyntaxHighlighter from "../components/SyntaxHighlighter";
+import { flushAlertSx } from "../components/tableStyles";
 import {
   durationFromSeconds,
   stringifyDuration,
@@ -76,10 +77,7 @@ function TaskDetailsView(props: Props) {
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
           {props.error ? (
-            <Alert
-              severity="error"
-              sx={{ borderTopLeftRadius: 0, borderTopRightRadius: 0 }}
-            >
+            <Alert severity="error" sx={flushAlertSx}>
               <AlertTitle>Error</AlertTitle>
               {props.error}
             </Alert>

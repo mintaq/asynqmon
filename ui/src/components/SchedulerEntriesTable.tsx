@@ -19,10 +19,7 @@ import SyntaxHighlighter from "./SyntaxHighlighter";
 import { SchedulerEntry } from "../api";
 import { timeAgo, durationBefore, prettifyPayload } from "../utils";
 import SchedulerEnqueueEventsTable from "./SchedulerEnqueueEventsTable";
-
-// Rows have no bottom border. Naming the cell elements makes the rule more
-// specific than TableCell's own border.
-const rowSx = { "& > td, & > th": { borderBottom: "unset" } } as const;
+import { borderlessRowSx } from "./tableStyles";
 
 const fixedCellSx = {
   position: "sticky",
@@ -252,7 +249,7 @@ function Row(props: RowProps) {
   const { entry, isLastRow } = props;
   const cellSx = isLastRow ? { border: "none" } : undefined;
   return (
-    <TableRow sx={rowSx}>
+    <TableRow sx={borderlessRowSx}>
       <TableCell component="th" scope="row" sx={cellSx}>
         {entry.id}
       </TableCell>
@@ -277,7 +274,6 @@ function Row(props: RowProps) {
           <IconButton
             aria-label="expand row"
             size="small"
-            sx={{ p: "3px" }} // MUI v4's small padding
             onClick={props.onShowHistoryClick}
           >
             <HistoryIcon />

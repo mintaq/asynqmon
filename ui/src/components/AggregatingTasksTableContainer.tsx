@@ -9,7 +9,7 @@ import { usePolling } from "../hooks";
 import { AppState } from "../store";
 import AggregatingTasksTable from "./AggregatingTasksTable";
 import GroupSelect from "./GroupSelect";
-import { alertSx } from "./TasksTable";
+import { flushAlertSx } from "./tableStyles";
 
 function mapStateToProps(state: AppState) {
   return {
@@ -43,7 +43,7 @@ function AggregatingTasksTableContainer(
 
   if (props.groupsError.length > 0) {
     return (
-      <Alert severity="error" sx={alertSx("error")}>
+      <Alert severity="error" sx={flushAlertSx}>
         <AlertTitle>Error</AlertTitle>
         {props.groupsError}
       </Alert>
@@ -51,7 +51,7 @@ function AggregatingTasksTableContainer(
   }
   if (props.groups.length === 0) {
     return (
-      <Alert severity="info" sx={alertSx("info")}>
+      <Alert severity="info" sx={flushAlertSx}>
         <AlertTitle>Info</AlertTitle>
         No aggregating tasks at this time.
       </Alert>
@@ -75,7 +75,7 @@ function AggregatingTasksTableContainer(
           selectedGroup={selectedGroup.group}
         />
       ) : (
-        <Alert severity="info" sx={alertSx("info")}>
+        <Alert severity="info" sx={flushAlertSx}>
           <AlertTitle>Info</AlertTitle>
           <div>Please select group</div>
         </Alert>

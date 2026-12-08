@@ -1,6 +1,6 @@
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { useNavigate } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import queryString from "query-string";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
@@ -16,7 +16,6 @@ import QueueMetricsChart from "../components/QueueMetricsChart";
 import Tooltip from "../components/Tooltip";
 import { currentUnixtime } from "../utils";
 import MetricsFetchControls from "../components/MetricsFetchControls";
-import { useQuery } from "../hooks";
 import { PrometheusMetricsResponse } from "../api";
 
 function mapStateToProps(state: AppState) {
@@ -40,12 +39,12 @@ const DURATION_URL_PARAM_KEY = "duration";
 
 function MetricsView(props: Props) {
   const navigate = useNavigate();
-  const query = useQuery();
+  const [searchParams] = useSearchParams();
 
-  const endTimeStr = query.get(ENDTIME_URL_PARAM_KEY);
+  const endTimeStr = searchParams.get(ENDTIME_URL_PARAM_KEY);
   const endTime = endTimeStr ? parseFloat(endTimeStr) : currentUnixtime(); // default to now
 
-  const durationStr = query.get(DURATION_URL_PARAM_KEY);
+  const durationStr = searchParams.get(DURATION_URL_PARAM_KEY);
   const duration = durationStr ? parseFloat(durationStr) : 60 * 60; // default to 1h
 
   const { pollInterval, getMetricsAsync, listQueuesAsync, data } = props;
@@ -278,7 +277,7 @@ function ChartRow(props: ChartRowProps) {
           <Box sx={{ ml: "auto", display: "flex", alignItems: "center" }}>
             <WarningIcon
               fontSize="small"
-              sx={{ color: "#ff6700", mr: "6px" }}
+              sx={{ color: (theme) => theme.shell.metricsWarning, mr: "6px" }}
             />
             <Typography color="textSecondary">
               Failed to get metrics data: {props.metrics.error}

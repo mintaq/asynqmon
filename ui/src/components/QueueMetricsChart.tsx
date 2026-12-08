@@ -47,19 +47,11 @@ function toChartData(metrics: Metrics[]): ChartData[] {
   return Object.values(byTimestamp);
 }
 
-const lineColors = [
-  "#2085ec",
-  "#72b4eb",
-  "#0a417a",
-  "#8464a0",
-  "#cea9bc",
-  "#323232",
-];
-
 const defaultTickFormatter = (val: number) => val.toString();
 
 function QueueMetricsChart(props: Props) {
   const theme = useTheme();
+  const lineColors = theme.shell.chart.lines;
 
   const data = toChartData(props.data);
   const keys = props.data.map((x) => x.metric.queue);

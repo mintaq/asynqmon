@@ -53,7 +53,7 @@ export default function TableActions(props: Props) {
         anchorEl={menuAnchor}
         open={Boolean(menuAnchor)}
         onClose={closeMenu}
-        // MUI v4 placed the first item over the button; the new Menu opens
+        // MUI v4 placed the first item over the button; MUI 9's Menu opens
         // below it. 26px = list padding (8) + half an item (18).
         anchorOrigin={{ vertical: "center", horizontal: "left" }}
         transformOrigin={{ vertical: 26, horizontal: "left" }}

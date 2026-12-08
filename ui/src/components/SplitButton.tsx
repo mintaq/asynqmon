@@ -9,7 +9,6 @@ import MenuItem, { menuItemClasses } from "@mui/material/MenuItem";
 import MenuList from "@mui/material/MenuList";
 import { SxProps, Theme } from "@mui/material/styles";
 import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
-import { isDarkTheme } from "../theme";
 
 interface Option {
   label: string;
@@ -22,16 +21,16 @@ interface Props {
   onSelect: (key: string) => void;
 }
 
-const buttonSx: SxProps<Theme> = (theme) => ({
-  bgcolor: isDarkTheme(theme) ? "grey.A400" : "background.default",
+const buttonSx: SxProps<Theme> = {
+  bgcolor: "background.subtle",
   color: "text.primary",
   "&:hover": {
     bgcolor: "action.hover",
   },
-});
+};
 
-// MUI v4 shaded the selected item grey (action.selected), the new MUI tints
-// it with the primary colour.
+// MUI v4 shaded the selected item grey (action.selected), MUI 9 tints it
+// with the primary colour.
 const menuItemSx: SxProps<Theme> = {
   [`&.${menuItemClasses.selected}, &.${menuItemClasses.selected}:hover`]: {
     bgcolor: "action.selected",
@@ -71,7 +70,7 @@ export default function SplitButton(props: Props) {
   const selectedOpt = props.options.find((opt) => opt.key === selectedKey);
 
   // color="inherit" keeps the grey divider between the two buttons (MUI v4's
-  // default); the new MUI's default colour, primary, draws it in primary.dark.
+  // default); MUI 9's default colour, primary, draws it in primary.dark.
   return (
     <>
       <ButtonGroup

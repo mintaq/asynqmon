@@ -13,7 +13,8 @@ import ArchiveIcon from "@mui/icons-material/Archive";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-import TasksTable, { copyButtonClass, RowProps, rowSx } from "./TasksTable";
+import TasksTable, { RowProps } from "./TasksTable";
+import { copyButtonClass, taskRowSx } from "./tableStyles";
 import {
   batchDeleteScheduledTasksAsync,
   batchRunScheduledTasksAsync,
@@ -81,7 +82,7 @@ function Row(props: RowProps) {
   return (
     <TableRow
       key={task.id}
-      sx={rowSx.root}
+      sx={taskRowSx.root}
       selected={props.isSelected}
       onClick={() => navigate(taskDetailsPath(task.queue, task.id))}
     >
@@ -98,8 +99,8 @@ function Row(props: RowProps) {
           </IconButton>
         </TableCell>
       )}
-      <TableCell component="th" scope="row" sx={rowSx.idCell}>
-        <Box sx={rowSx.idGroup}>
+      <TableCell component="th" scope="row" sx={taskRowSx.idCell}>
+        <Box sx={taskRowSx.idGroup}>
           {uuidPrefix(task.id)}
           <Tooltip title="Copy full ID to clipboard">
             <IconButton
@@ -109,7 +110,6 @@ function Row(props: RowProps) {
               }}
               size="small"
               className={copyButtonClass}
-              sx={rowSx.smallButton}
             >
               <FileCopyOutlinedIcon fontSize="small" />
             </IconButton>
@@ -129,7 +129,7 @@ function Row(props: RowProps) {
       {!window.READ_ONLY && (
         <TableCell
           align="center"
-          sx={rowSx.actionCell}
+          sx={taskRowSx.actionCell}
           onMouseEnter={props.onActionCellEnter}
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
@@ -141,7 +141,7 @@ function Row(props: RowProps) {
                   onClick={props.onDeleteClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  sx={rowSx.actionButton}
+                  sx={taskRowSx.actionButton}
                 >
                   <DeleteIcon fontSize="small" />
                 </IconButton>
@@ -151,7 +151,7 @@ function Row(props: RowProps) {
                   onClick={props.onArchiveClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  sx={rowSx.actionButton}
+                  sx={taskRowSx.actionButton}
                 >
                   <ArchiveIcon fontSize="small" />
                 </IconButton>
@@ -161,7 +161,7 @@ function Row(props: RowProps) {
                   onClick={props.onRunClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  sx={rowSx.actionButton}
+                  sx={taskRowSx.actionButton}
                 >
                   <PlayArrowIcon fontSize="small" />
                 </IconButton>
@@ -170,7 +170,6 @@ function Row(props: RowProps) {
           ) : (
             <IconButton
               size="small"
-              sx={rowSx.smallButton}
               onClick={props.onActionCellEnter}
             >
               <MoreHorizIcon fontSize="small" />

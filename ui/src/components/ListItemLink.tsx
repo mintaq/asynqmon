@@ -12,6 +12,15 @@ import { isDarkTheme } from "../theme";
 const accent = (theme: Theme) =>
   isDarkTheme(theme) ? theme.palette.secondary.main : theme.palette.primary.main;
 
+// Styles of every item in the navigation drawer, also used by the external
+// "Send Feedback" link in App.tsx.
+export const navItemSx = (theme: Theme) => ({
+  borderTopRightRadius: theme.shell.navItemRadius,
+  borderBottomRightRadius: theme.shell.navItemRadius,
+});
+// minWidth: MUI v4's default; MUI 9's default is 36px.
+export const navItemIconSx = { minWidth: 56 };
+
 interface Props {
   to: string;
   primary: string;
@@ -28,10 +37,7 @@ function ListItemLink(props: Props): ReactElement {
           component={RouterLink}
           to={to}
           sx={[
-            (theme) => ({
-              borderTopRightRadius: theme.shell.navItemRadius,
-              borderBottomRightRadius: theme.shell.navItemRadius,
-            }),
+            navItemSx,
             !!isMatch &&
               ((theme) => ({
                 backgroundColor: alpha(accent(theme), 0x30 / 0xff),
@@ -39,8 +45,7 @@ function ListItemLink(props: Props): ReactElement {
           ]}
         >
           {icon && (
-            // minWidth: MUI v4's default; the new default is 36px.
-            <ListItemIcon sx={[{ minWidth: 56 }, !!isMatch && { color: accent }]}>
+            <ListItemIcon sx={[navItemIconSx, !!isMatch && { color: accent }]}>
               {icon}
             </ListItemIcon>
           )}

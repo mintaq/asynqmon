@@ -14,7 +14,7 @@ import RetryTasksTable from "./RetryTasksTable";
 import ArchivedTasksTable from "./ArchivedTasksTable";
 import CompletedTasksTable from "./CompletedTasksTable";
 import AggregatingTasksTableContainer from "./AggregatingTasksTableContainer";
-import { countBadgeSx } from "./TasksTable";
+import { countBadgeSx } from "./tableStyles";
 import { useNavigate } from "react-router";
 import { queueDetailsPath, taskDetailsPath } from "../paths";
 import { QueueInfo } from "../reducers/queuesReducer";
@@ -80,30 +80,30 @@ interface Props {
 }
 
 // MUI v4's outlined Chip had a translucent border (a full-strength one in
-// the primary colour) and 12px of label padding; the new one uses grey[400]
+// the primary colour) and 12px of label padding; MUI 9's uses grey[400]
 // or grey[700], primary at 70% and 11px.
-const chipSx: SxProps<Theme> = (theme) => ({
+const chipSx: SxProps<Theme> = {
   ml: 1,
   [`&.${chipClasses.outlined}`]: {
-    borderColor: isDarkTheme(theme)
-      ? "rgba(255, 255, 255, 0.23)"
-      : "rgba(0, 0, 0, 0.23)",
+    borderColor: "outlinedBorder",
   },
   [`&.${chipClasses.colorPrimary}`]: {
-    borderColor: theme.palette.primary.main,
+    borderColor: "primary.main",
   },
   [`& .${chipClasses.label}`]: {
     px: "12px",
   },
-});
+};
 
+// In light mode the search box is grey (darker on hover), in dark mode it
+// has the subtle surface colour.
 const searchSx: SxProps<Theme> = (theme) => ({
   position: "relative",
   maxWidth: 400,
-  borderRadius: "18px",
-  bgcolor: isDarkTheme(theme) ? "grey.A400" : "grey.100",
+  borderRadius: `${theme.shell.searchRadius}px`,
+  bgcolor: isDarkTheme(theme) ? "background.subtle" : "grey.100",
   "&:hover, &:focus": {
-    bgcolor: isDarkTheme(theme) ? "grey.A400" : "grey.200",
+    bgcolor: isDarkTheme(theme) ? "background.subtle" : "grey.200",
   },
 });
 
@@ -117,7 +117,7 @@ const searchInputSx: SxProps<Theme> = {
     pl: (theme) => `calc(1em + ${theme.spacing(4)})`,
     width: "100%",
     fontSize: "0.85rem",
-    // MUI v4's input height; the new MUI's is 1.4375em.
+    // MUI v4's input height; MUI 9's is 1.4375em.
     height: "1.1876em",
   },
 };

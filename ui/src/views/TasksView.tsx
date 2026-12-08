@@ -5,11 +5,10 @@ import Grid from "@mui/material/Grid";
 import TasksTableContainer from "../components/TasksTableContainer";
 import QueueInfoBanner from "../components/QueueInfoBanner";
 import QueueBreadCrumb from "../components/QueueBreadcrumb";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { listQueuesAsync } from "../actions/queuesActions";
 import { AppState } from "../store";
 import { QueueDetailsRouteParams } from "../paths";
-import { useQuery } from "../hooks";
 
 function mapStateToProps(state: AppState) {
   return {
@@ -33,8 +32,8 @@ const defaultStatus = "active";
 function TasksView(props: ConnectedProps<typeof connector>) {
   // Rendered only by the QUEUE_DETAILS route, so qname is present.
   const { qname } = useParams() as QueueDetailsRouteParams;
-  const query = useQuery();
-  let selected = query.get("status");
+  const [searchParams] = useSearchParams();
+  let selected = searchParams.get("status");
   if (!selected || !validStatus.includes(selected)) {
     selected = defaultStatus;
   }

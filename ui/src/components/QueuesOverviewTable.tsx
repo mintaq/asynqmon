@@ -29,9 +29,6 @@ const fixedCellSx = {
   bgcolor: "background.paper",
 } as const;
 
-// MUI v4's small IconButton padding (the new one is 5px).
-const iconButtonSx = { p: "3px" } as const;
-
 const QueueLink = styled(Link)(({ theme }) => ({
   textDecoration: "none",
   color: theme.palette.text.primary,
@@ -298,7 +295,6 @@ function Row(props: RowProps) {
                       onClick={props.onResumeClick}
                       disabled={q.requestPending}
                       size="small"
-                      sx={iconButtonSx}
                     >
                       <PlayCircleFilledIcon fontSize="small" />
                     </IconButton>
@@ -310,7 +306,6 @@ function Row(props: RowProps) {
                       onClick={props.onPauseClick}
                       disabled={q.requestPending}
                       size="small"
-                      sx={iconButtonSx}
                     >
                       <PauseCircleFilledIcon fontSize="small" />
                     </IconButton>
@@ -320,14 +315,13 @@ function Row(props: RowProps) {
                   <IconButton
                     onClick={props.onDeleteClick}
                     size="small"
-                    sx={iconButtonSx}
                   >
                     <DeleteIcon fontSize="small" />
                   </IconButton>
                 </Tooltip>
               </React.Fragment>
             ) : (
-              <IconButton size="small" sx={iconButtonSx}>
+              <IconButton size="small">
                 <MoreHorizIcon fontSize="small" />
               </IconButton>
             )}

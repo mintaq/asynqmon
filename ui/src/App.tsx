@@ -29,7 +29,10 @@ import { paths, routerBasename } from "./paths";
 import { createAppTheme, isDarkTheme, useThemeMode } from "./theme";
 import { closeSnackbar } from "./actions/snackbarActions";
 import { toggleDrawer } from "./actions/settingsActions";
-import ListItemLink from "./components/ListItemLink";
+import ListItemLink, {
+  navItemIconSx,
+  navItemSx,
+} from "./components/ListItemLink";
 import SchedulersView from "./views/SchedulersView";
 import DashboardView from "./views/DashboardView";
 import TasksView from "./views/TasksView";
@@ -154,7 +157,6 @@ function App(props: ConnectedProps<typeof connector>) {
                       aria-label="close"
                       color="inherit"
                       onClick={props.closeSnackbar}
-                      sx={{ p: "3px" }} // MUI v4's small padding
                     >
                       <CloseIcon fontSize="small" sx={{ color: "grey.400" }} />
                     </IconButton>
@@ -212,14 +214,9 @@ function App(props: ConnectedProps<typeof connector>) {
                       component="a"
                       href="https://github.com/hibiken/asynqmon/issues"
                       target="_blank"
-                      sx={{
-                        borderTopRightRadius: (theme) =>
-                          theme.shell.navItemRadius,
-                        borderBottomRightRadius: (theme) =>
-                          theme.shell.navItemRadius,
-                      }}
+                      sx={navItemSx}
                     >
-                      <ListItemIcon sx={{ minWidth: 56 }}>
+                      <ListItemIcon sx={navItemIconSx}>
                         <FeedbackIcon />
                       </ListItemIcon>
                       <ListItemText primary="Send Feedback" />

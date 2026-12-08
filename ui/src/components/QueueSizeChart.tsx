@@ -27,6 +27,17 @@ interface TaskBreakdown {
   completed: number; // number of completed tasks in the queue.
 }
 
+// Bar segments, bottom to top.
+const stateKeys = [
+  "active",
+  "pending",
+  "aggregating",
+  "scheduled",
+  "retry",
+  "archived",
+  "completed",
+] as const;
+
 function QueueSizeChart(props: Props) {
   const theme = useTheme();
   const handleClick = (params: { activeLabel?: string } | null) => {
@@ -53,13 +64,14 @@ function QueueSizeChart(props: Props) {
         <YAxis stroke={theme.palette.text.secondary} />
         <Tooltip />
         <Legend />
-        <Bar dataKey="active" stackId="a" fill="#1967d2" />
-        <Bar dataKey="pending" stackId="a" fill="#669df6" />
-        <Bar dataKey="aggregating" stackId="a" fill="#e69138" />
-        <Bar dataKey="scheduled" stackId="a" fill="#fdd663" />
-        <Bar dataKey="retry" stackId="a" fill="#f666a9" />
-        <Bar dataKey="archived" stackId="a" fill="#ac4776" />
-        <Bar dataKey="completed" stackId="a" fill="#4bb543" />
+        {stateKeys.map((state) => (
+          <Bar
+            key={state}
+            dataKey={state}
+            stackId="a"
+            fill={theme.shell.chart.taskStates[state]}
+          />
+        ))}
       </BarChart>
     </ResponsiveContainer>
   );
