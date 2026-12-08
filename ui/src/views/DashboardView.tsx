@@ -19,7 +19,7 @@ import {
 import { queryKeys } from "../queryKeys";
 import { invalidateQueue } from "../queryClient";
 import { useNotify } from "../notifications";
-import { toErrorString } from "../utils";
+import { logRequestError, toErrorString } from "../utils";
 import { DailyStatsKey, useSettings, useUpdateSettings } from "../settings";
 import QueueSizeChart from "../components/QueueSizeChart";
 import ProcessedTasksChart from "../components/ProcessedTasksChart";
@@ -122,7 +122,7 @@ function useQueueActions() {
       return invalidateQueue(qname);
     },
     onError: (error, { action, qname }) => {
-      console.error(`${action} queue ${qname}: ${toErrorString(error)}`);
+      logRequestError(`${action} queue ${qname}`, error);
       notify(`Could not ${action} queue "${qname}": ${toErrorString(error)}`);
     },
     onSettled: (_data, _error, { qname }) => {

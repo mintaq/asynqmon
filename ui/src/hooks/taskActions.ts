@@ -12,7 +12,7 @@ import * as api from "../api";
 import { useNotify } from "../notifications";
 import { invalidateQueue } from "../queryClient";
 import { TaskState } from "../types/taskState";
-import { toErrorString, toErrorStringWithHttpStatus } from "../utils";
+import { logRequestError, toErrorString } from "../utils";
 
 export type TaskActionKind = "delete" | "archive" | "run" | "cancel";
 export type TaskActionForm = "single" | "batch" | "all";
@@ -264,7 +264,7 @@ function useTaskActionMutation<V extends { kind: TaskActionKind }, R>(
         error,
         count(vars)
       );
-      console.error(`${message} (${toErrorStringWithHttpStatus(error)})`);
+      logRequestError(message, error);
       notify(message);
     },
   });

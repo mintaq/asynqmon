@@ -1,6 +1,6 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
-import { toErrorStringWithHttpStatus } from "./utils";
+import { logRequestError } from "./utils";
 import { queryKeys } from "./queryKeys";
 
 // Every queryFn is a function from api.ts, so every query error is an axios
@@ -15,9 +15,7 @@ export const queryClient = new QueryClient({
   queryCache: new QueryCache({
     // Log every failed request, as v0.7.2 did.
     onError: (error, query) => {
-      console.error(
-        `${JSON.stringify(query.queryKey)}: ${toErrorStringWithHttpStatus(error)}`
-      );
+      logRequestError(JSON.stringify(query.queryKey), error);
     },
   }),
   defaultOptions: {
