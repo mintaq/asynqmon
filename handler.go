@@ -3,6 +3,7 @@ package asynqmon
 import (
 	"embed"
 	"fmt"
+	"io/fs"
 	"net/http"
 	"strings"
 
@@ -57,6 +58,11 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // New creates a HTTPHandler with the given options.
 func New(opts Options) *HTTPHandler {
+	return newHTTPHandler(opts, uiBuild)
+}
+
+// newHTTPHandler is New with the UI bundle injected, so tests can serve a fake one.
+func newHTTPHandler(opts Options, ui fs.FS) *HTTPHandler {
 	if opts.RedisConnOpt == nil {
 		panic("asynqmon.New: RedisConnOpt field is required")
 	}
@@ -74,7 +80,7 @@ func New(opts Options) *HTTPHandler {
 	opts.RootPath = strings.TrimSuffix(opts.RootPath, "/")
 
 	return &HTTPHandler{
-		router:   muxRouter(opts, rc, i),
+		router:   muxRouter(opts, rc, i, ui),
 		closers:  []func() error{rc.Close, i.Close},
 		rootPath: opts.RootPath,
 	}
@@ -99,7 +105,16 @@ func (h *HTTPHandler) RootPath() string {
 //go:embed ui/build/*
 var staticContents embed.FS
 
-func muxRouter(opts Options, rc redis.UniversalClient, inspector *asynq.Inspector) *mux.Router {
+// uiBuild is the built UI bundle, rooted at ui/build.
+var uiBuild = func() fs.FS {
+	sub, err := fs.Sub(staticContents, "ui/build")
+	if err != nil {
+		panic(err)
+	}
+	return sub
+}()
+
+func muxRouter(opts Options, rc redis.UniversalClient, inspector *asynq.Inspector, ui fs.FS) *mux.Router {
 	router := mux.NewRouter().PathPrefix(opts.RootPath).Subrouter()
 
 	var payloadFmt PayloadFormatter = DefaultPayloadFormatter
@@ -215,8 +230,7 @@ func muxRouter(opts Options, rc redis.UniversalClient, inspector *asynq.Inspecto
 	// Everything else, route to uiAssetsHandler.
 	router.NotFoundHandler = &uiAssetsHandler{
 		rootPath:       opts.RootPath,
-		contents:       staticContents,
-		staticDirPath:  "ui/build",
+		contents:       ui,
 		indexFileName:  "index.html",
 		prometheusAddr: opts.PrometheusAddress,
 		readOnly:       opts.ReadOnly,
