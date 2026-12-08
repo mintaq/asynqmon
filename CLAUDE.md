@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. Runtime behaviour is still identical to v0.7.2. The only changes are the module rename and docs. Upstream history uses `(ui):` for UI-only commits.
+A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. The Go code still behaves exactly like v0.7.2; beyond the module rename and docs, the only change so far is that `ui/build` was rebuilt with react-scripts 5, the version upstream's `package.json` already named but its lockfile and committed build never caught up with. ADR 0001 (`docs/adr/`) records that `ui/` is being rewritten and will diverge from upstream. Upstream history uses `(ui):` for UI-only commits.
 
 - **The module path is `github.com/mintaq/asynqmon`** (`go.mod`, every internal import, the README examples). Upstream code or snippets pasted in still say `hibiken/asynqmon` and need renaming.
 - **Releases are Go module tags only**, starting at `v0.8.0`. The README says this fork publishes no binaries or Docker images. Once `proxy.golang.org` has cached a tag, its content is fixed: never delete and re-push a tag, release a new patch version instead. `gh release create --target` needs the full 40-character SHA or a branch name.
 - **No app uses the fork yet.** Every Revotekk app (`spf-edd`, `shopify-app-base`, etc.) still requires upstream `github.com/hibiken/asynqmon v0.7.2`. To switch an app, change its import (`internal/core/queue_server.go`, or `internal/queue/monitoring_server.go` in the older repos) and run `go get github.com/mintaq/asynqmon@<tag>` from its `backend/`. The apps embed asynqmon as a library (`asynqmon.New(...)` mounted at `/monitoring`), not as the standalone binary.
-- `.github/workflows/` are inherited from upstream. They build release binaries and push Docker images to `hibiken/asynqmon` with Docker Hub secrets this fork doesn't have, and they did not run for `v0.8.0`.
+- **CI is one workflow, `.github/workflows/ci.yml`**, run on every PR and on push to `master`. The `go` job builds and tests with the latest stable Go (not `go.mod`'s stale `go 1.16`). The `ui` job runs `yarn install --frozen-lockfile` and `yarn build`, then fails if `ui/build` differs from the committed copy. The Node version lives only in `.nvmrc` at the repo root; CI reads it with `node-version-file`, so change it there.
 
 ## Commands
 
@@ -34,9 +34,7 @@ yarn build        # production bundle into ui/build
 yarn test         # jest via react-scripts
 ```
 
-`ui/node_modules` is not installed by default. The Dockerfile sets `NODE_OPTIONS=--openssl-legacy-provider` because react-scripts' webpack fails on modern Node without it; set it locally too if `yarn build` fails with `ERR_OSSL_EVP_UNSUPPORTED`.
-
-**Known failure:** `TestMakeRedisConnOpt` (sentinel case) fails on a clean checkout. asynq v0.24's `ParseRedisURI` puts the sentinel URL's password in `SentinelPassword`, but the test expects it in `Password`.
+`ui/node_modules` is not installed by default. Use the Node version in `.nvmrc`. `yarn build` needs `NODE_OPTIONS=--openssl-legacy-provider` (CI and the Dockerfile set it) because react-scripts 5's webpack hashes with md4, which modern Node's OpenSSL rejects with `ERR_OSSL_EVP_UNSUPPORTED`. The build is reproducible: rebuilding unchanged sources gives byte-identical `ui/build`, which is what lets CI compare it.
 
 ## Architecture
 
@@ -46,7 +44,7 @@ yarn test         # jest via react-scripts
 - `ReadOnly` is enforced server-side by middleware that rejects every non-GET request under `/api`. The UI only hides the buttons.
 - `/api/redis_info` is registered only for `*redis.Client` or `*redis.ClusterClient`, so other `RedisConnOpt` types get no route.
 
-**UI embedding and runtime config.** `//go:embed ui/build/*` bakes the built bundle into the Go package, so `ui/build/` is **committed** and must be rebuilt and committed together with any UI source change. Otherwise the binary and library consumers serve the old UI. Everything outside `/api` falls through to `uiAssetsHandler` (`static.go`). It serves files from the embed FS and renders `index.html` for any unknown path (SPA fallback).
+**UI embedding and runtime config.** `//go:embed ui/build/*` bakes the built bundle into the Go package, so `ui/build/` is **committed** and must be rebuilt and committed together with any UI source change. Otherwise the binary and library consumers serve the old UI. CI fails a PR that forgets. Everything outside `/api` falls through to `uiAssetsHandler` (`static.go`). It serves files from the embed FS and renders `index.html` for any unknown path (SPA fallback).
 
 `index.html` is rendered as a Go `html/template` with custom delimiters `/[[ ... ]]`, because webpack escapes `{`. `package.json`'s `"homepage": "/[[.RootPath]]"` makes CRA write that placeholder into every asset URL. The template sets `window.FLAG_ROOT_PATH`, `FLAG_PROMETHEUS_SERVER_ADDRESS` and `FLAG_READ_ONLY`, and `ui/src/parseFlags.ts` turns them into `window.ROOT_PATH` etc. To pass a new server option to the UI, add it to the template data in `static.go`, to `ui/public/index.html`, to `parseFlags.ts` and to `global.d.ts`.
 
