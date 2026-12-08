@@ -1,4 +1,3 @@
-import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";

@@ -1,4 +1,3 @@
-import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";

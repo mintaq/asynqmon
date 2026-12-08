@@ -1,7 +1,7 @@
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
-import React, { useCallback, useState } from "react";
+import { useCallback, useState } from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { listGroupsAsync } from "../actions/groupsActions";
 import { GroupInfo } from "../api";
