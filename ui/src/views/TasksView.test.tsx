@@ -239,7 +239,7 @@ describe("TasksView", () => {
         { group: "groupb", size: 1 },
       ],
     });
-    const groupb = deferred<api.ListTasksResponse>();
+    const groupb = deferred<api.ListAggregatingTasksResponse>();
     mocked.listAggregatingTasks.mockImplementation(async (_q, group) =>
       group === "groupa"
         ? {
@@ -505,7 +505,7 @@ describe("task actions", () => {
     expect(screen.getByText("pending02")).toBeInTheDocument();
   });
 
-  it("disables a row's actions while one of them runs", async () => {
+  it("shows a row's running action in place of its buttons", async () => {
     let finish: () => void = () => {};
     mocked.deleteRetryTask.mockReturnValue(
       new Promise<void>((resolve) => (finish = resolve))
@@ -515,29 +515,30 @@ describe("task actions", () => {
 
     clickRowAction("retry01", "Delete");
 
-    await waitFor(() =>
-      expect(within(row).getByRole("button", { name: "Delete" })).toBeDisabled()
-    );
-    for (const name of ["Archive", "Run"]) {
-      expect(within(row).getByRole("button", { name })).toBeDisabled();
+    expect(
+      await within(row).findByRole("progressbar", { name: "Action in progress" })
+    ).toBeInTheDocument();
+    // Hovering the running row offers no action to start alongside it.
+    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
+    for (const name of ["Delete", "Archive", "Run"]) {
+      expect(within(row).queryByRole("button", { name })).not.toBeInTheDocument();
     }
-    fireEvent.click(within(row).getByRole("button", { name: "Delete" }));
-    fireEvent.click(within(row).getByRole("button", { name: "Run" }));
     expect(mocked.deleteRetryTask).toHaveBeenCalledTimes(1);
-    expect(mocked.runRetryTask).not.toHaveBeenCalled();
     // The other rows keep theirs.
     const other = screen.getByText("retry02").closest("tr")!;
+    expect(within(other).queryByRole("progressbar")).not.toBeInTheDocument();
     fireEvent.mouseEnter(within(other).getAllByRole("cell").at(-1)!);
     expect(within(other).getByRole("button", { name: "Run" })).toBeEnabled();
 
     finish();
-    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
     await waitFor(() =>
-      expect(within(row).getByRole("button", { name: "Delete" })).toBeEnabled()
+      expect(within(row).queryByRole("progressbar")).not.toBeInTheDocument()
     );
+    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
+    expect(within(row).getByRole("button", { name: "Delete" })).toBeEnabled();
   });
 
-  it("disables a batch action and its rows while it runs", async () => {
+  it("shows a running batch action on its button and its rows", async () => {
     let finish: (r: api.BatchArchiveTasksResponse) => void = () => {};
     mocked.batchArchiveScheduledTasks.mockReturnValue(
       new Promise((resolve) => (finish = resolve))
@@ -547,15 +548,17 @@ describe("task actions", () => {
     selectRow("scheduled01");
     fireEvent.click(screen.getByRole("button", { name: "Archive" }));
 
-    await waitFor(() =>
-      expect(screen.getByRole("button", { name: "Archive" })).toBeDisabled()
-    );
-    fireEvent.click(screen.getByRole("button", { name: "Archive" }));
+    const button = screen.getByRole("button", { name: "Archive" });
+    await waitFor(() => expect(button).toBeDisabled());
+    expect(within(button).getByRole("progressbar")).toBeInTheDocument();
+    fireEvent.click(button);
     expect(mocked.batchArchiveScheduledTasks).toHaveBeenCalledTimes(1);
     const row = screen.getByText("scheduled01").closest("tr")!;
-    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
-    expect(within(row).getByRole("button", { name: "Run" })).toBeDisabled();
+    expect(
+      within(row).getByRole("progressbar", { name: "Action in progress" })
+    ).toBeInTheDocument();
     const other = screen.getByText("scheduled02").closest("tr")!;
+    expect(within(other).queryByRole("progressbar")).not.toBeInTheDocument();
     fireEvent.mouseEnter(within(other).getAllByRole("cell").at(-1)!);
     expect(within(other).getByRole("button", { name: "Run" })).toBeEnabled();
 
@@ -569,7 +572,7 @@ describe("task actions", () => {
     );
   });
 
-  it("disables an all action and every row while it runs", async () => {
+  it("shows a running all action on the actions button and every row", async () => {
     let finish: () => void = () => {};
     mocked.deleteAllCompletedTasks.mockReturnValue(
       new Promise((resolve) => (finish = () => resolve({ deleted: 2 })))
@@ -579,15 +582,20 @@ describe("task actions", () => {
     openAllMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Delete All" }));
 
+    const actions = screen.getByRole("button", { name: "actions" });
+    expect(await within(actions).findByRole("progressbar")).toBeInTheDocument();
     openAllMenu();
     const item = screen.getByRole("menuitem", { name: "Delete All" });
-    await waitFor(() => expect(item).toHaveAttribute("aria-disabled", "true"));
+    expect(item).toHaveAttribute("aria-disabled", "true");
     fireEvent.click(item);
     expect(mocked.deleteAllCompletedTasks).toHaveBeenCalledTimes(1);
     fireEvent.keyDown(screen.getByRole("menu"), { key: "Escape" });
-    const row = screen.getByText("completed02").closest("tr")!;
-    fireEvent.mouseEnter(within(row).getAllByRole("cell").at(-1)!);
-    expect(within(row).getByRole("button", { name: "Delete" })).toBeDisabled();
+    for (const id of ["completed01", "completed02"]) {
+      const row = screen.getByText(id).closest("tr")!;
+      expect(
+        within(row).getByRole("progressbar", { name: "Action in progress" })
+      ).toBeInTheDocument();
+    }
 
     finish();
     expect(

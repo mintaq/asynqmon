@@ -14,7 +14,7 @@ import { taskDetailsPath } from "../paths";
 import { TableColumn } from "../types/table";
 import { prettifyPayload, timeAgo, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-import TasksTable, { RowProps } from "./TasksTable";
+import TasksTable, { RowActionProgress, RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
 
 interface Props {
@@ -90,13 +90,14 @@ function Row(props: RowProps) {
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
         >
-          {props.showActions ? (
+          {props.actionPending ? (
+            <RowActionProgress />
+          ) : props.showActions ? (
             <React.Fragment>
               <Tooltip title="Delete">
                 <IconButton
                   sx={taskRowSx.actionButton}
                   onClick={props.onDeleteClick}
-                  disabled={props.actionPending}
                   size="small"
                 >
                   <DeleteIcon fontSize="small" />
@@ -106,7 +107,6 @@ function Row(props: RowProps) {
                 <IconButton
                   sx={taskRowSx.actionButton}
                   onClick={props.onRunClick}
-                  disabled={props.actionPending}
                   size="small"
                 >
                   <PlayArrowIcon fontSize="small" />

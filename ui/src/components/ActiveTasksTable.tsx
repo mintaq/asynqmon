@@ -13,7 +13,7 @@ import { taskDetailsPath } from "../paths";
 import { TableColumn } from "../types/table";
 import { durationBefore, prettifyPayload, timeAgo, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-import TasksTable, { RowProps } from "./TasksTable";
+import TasksTable, { RowActionProgress, RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
 
 const columns: TableColumn[] = [
@@ -105,12 +105,14 @@ function Row(props: RowProps) {
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
         >
-          {props.showActions ? (
+          {props.actionPending ? (
+            <RowActionProgress />
+          ) : props.showActions ? (
             <React.Fragment>
               <Tooltip title="Cancel">
                 <IconButton
                   onClick={props.onCancelClick}
-                  disabled={props.actionPending || task.is_orphaned}
+                  disabled={task.is_orphaned}
                   size="small"
                 >
                   <CancelIcon fontSize="small" />

@@ -11,7 +11,7 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import React from "react";
 import { useNavigate } from "react-router";
-import TasksTable, { RowProps } from "./TasksTable";
+import TasksTable, { RowActionProgress, RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
 import { taskDetailsPath } from "../paths";
 import { TableColumn } from "../types/table";
@@ -96,12 +96,13 @@ function Row(props: RowProps) {
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
         >
-          {props.showActions ? (
+          {props.actionPending ? (
+            <RowActionProgress />
+          ) : props.showActions ? (
             <React.Fragment>
               <Tooltip title="Delete">
                 <IconButton
                   onClick={props.onDeleteClick}
-                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -111,7 +112,6 @@ function Row(props: RowProps) {
               <Tooltip title="Archive">
                 <IconButton
                   onClick={props.onArchiveClick}
-                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -121,7 +121,6 @@ function Row(props: RowProps) {
               <Tooltip title="Run">
                 <IconButton
                   onClick={props.onRunClick}
-                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
