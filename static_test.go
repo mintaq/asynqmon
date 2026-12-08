@@ -1,0 +1,146 @@
+package asynqmon
+
+import (
+	"io/fs"
+	"mime"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/hibiken/asynq"
+)
+
+// fakeIndexHTML mirrors the shape of the built index.html: asset URLs and
+// runtime flags carry the "/[[ ... ]]" placeholders that static.go renders.
+const fakeIndexHTML = `<!DOCTYPE html>
+<html>
+  <head>
+    <link rel="stylesheet" href="/[[.RootPath]]/assets/index.css">
+    <script>
+      window.FLAG_ROOT_PATH="/[[.RootPath]]";
+      window.FLAG_PROMETHEUS_SERVER_ADDRESS="/[[.PrometheusAddr]]";
+      window.FLAG_READ_ONLY="/[[.ReadOnly]]";
+    </script>
+  </head>
+  <body><script type="module" src="/[[.RootPath]]/assets/index.js"></script></body>
+</html>
+`
+
+// newTestUI returns a handler serving ui from rootPath, without touching Redis.
+func newTestUI(t *testing.T, rootPath string, ui fs.FS) http.Handler {
+	t.Helper()
+	h := newHTTPHandler(Options{
+		RootPath:          rootPath,
+		RedisConnOpt:      asynq.RedisClientOpt{Addr: "127.0.0.1:0"},
+		PrometheusAddress: "http://prometheus:9090",
+		ReadOnly:          true,
+	}, ui)
+	t.Cleanup(func() { h.Close() })
+	return h
+}
+
+func get(t *testing.T, h http.Handler, path string) *httptest.ResponseRecorder {
+	t.Helper()
+	rec := httptest.NewRecorder()
+	h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+	return rec
+}
+
+// Every UI path that is not a file in the bundle, including SPA deep links,
+// gets the rendered index.html, and so does index.html itself.
+func TestUIIndexRendersUnderRootPath(t *testing.T) {
+	ui := fstest.MapFS{"index.html": {Data: []byte(fakeIndexHTML)}}
+
+	tests := []struct {
+		rootPath string
+		paths    []string
+		want     []string
+	}{
+		{
+			rootPath: "",
+			paths:    []string{"/", "/queues/default/pending", "/index.html"},
+			want: []string{
+				`href="/assets/index.css"`,
+				`src="/assets/index.js"`,
+				`window.FLAG_ROOT_PATH="";`,
+				`window.FLAG_PROMETHEUS_SERVER_ADDRESS="http:\/\/prometheus:9090";`,
+				`window.FLAG_READ_ONLY="true";`,
+			},
+		},
+		{
+			rootPath: "/monitoring",
+			paths:    []string{"/monitoring", "/monitoring/", "/monitoring/queues/default/pending", "/monitoring/index.html"},
+			want: []string{
+				`href="/monitoring/assets/index.css"`,
+				`src="/monitoring/assets/index.js"`,
+				`window.FLAG_ROOT_PATH="\/monitoring";`,
+				`window.FLAG_PROMETHEUS_SERVER_ADDRESS="http:\/\/prometheus:9090";`,
+				`window.FLAG_READ_ONLY="true";`,
+			},
+		},
+	}
+
+	for _, tc := range tests {
+		h := newTestUI(t, tc.rootPath, ui)
+		for _, path := range tc.paths {
+			t.Run("GET "+path, func(t *testing.T) {
+				rec := get(t, h, path)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status = %d, want 200; body: %s", rec.Code, rec.Body)
+				}
+				if got := rec.Header().Get("Content-Type"); got != "text/html; charset=utf-8" {
+					t.Errorf("Content-Type = %q, want text/html; charset=utf-8", got)
+				}
+				body := rec.Body.String()
+				for _, w := range tc.want {
+					if !strings.Contains(body, w) {
+						t.Errorf("body missing %s\nbody:\n%s", w, body)
+					}
+				}
+			})
+		}
+	}
+}
+
+// Assets get their Content-Type from the file extension. Each fake file's bytes
+// would sniff as something else, so only an extension lookup gets them right.
+func TestUIAssetContentTypeByExtension(t *testing.T) {
+	tests := []struct {
+		file      string
+		data      string
+		mediaType string // the standard type, without parameters
+	}{
+		{"assets/index.css", "body { margin: 0 }", "text/css"},                            // sniffs as text/plain
+		{"assets/index.js", "<!DOCTYPE html>", "text/javascript"},                         // RFC 9239; sniffs as text/html
+		{"assets/inter.woff2", "not really a font", "font/woff2"},                         // RFC 8081; sniffs as text/plain
+		{"assets/logo.svg", `<svg xmlns="http://www.w3.org/2000/svg"/>`, "image/svg+xml"}, // sniffs as text/xml or text/plain
+		{"manifest.json", `{"name": "asynqmon"}`, "application/json"},                     // sniffs as text/plain
+	}
+
+	ui := fstest.MapFS{"index.html": {Data: []byte(fakeIndexHTML)}}
+	for _, tc := range tests {
+		ui[tc.file] = &fstest.MapFile{Data: []byte(tc.data)}
+	}
+
+	for _, rootPath := range []string{"", "/monitoring"} {
+		h := newTestUI(t, rootPath, ui)
+		for _, tc := range tests {
+			path := rootPath + "/" + tc.file
+			t.Run("GET "+path, func(t *testing.T) {
+				rec := get(t, h, path)
+				if rec.Code != http.StatusOK {
+					t.Fatalf("status = %d, want 200", rec.Code)
+				}
+				ct := rec.Header().Get("Content-Type")
+				if got, _, err := mime.ParseMediaType(ct); err != nil || got != tc.mediaType {
+					t.Errorf("Content-Type = %q, want media type %s", ct, tc.mediaType)
+				}
+				if got := rec.Body.String(); got != tc.data {
+					t.Errorf("body = %q, want the file's bytes %q", got, tc.data)
+				}
+			})
+		}
+	}
+}
