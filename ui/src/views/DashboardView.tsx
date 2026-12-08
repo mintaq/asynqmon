@@ -15,7 +15,7 @@ import {
   deleteQueueAsync,
 } from "../actions/queuesActions";
 import { listQueueStatsAsync } from "../actions/queueStatsActions";
-import { dailyStatsKeyChange } from "../actions/settingsActions";
+import { DailyStatsKey, useSettings, useUpdateSettings } from "../settings";
 import { AppState } from "../store";
 import QueueSizeChart from "../components/QueueSizeChart";
 import ProcessedTasksChart from "../components/ProcessedTasksChart";
@@ -55,9 +55,7 @@ function mapStateToProps(state: AppState) {
       requestPending: q.requestPending,
     })),
     error: state.queues.error,
-    pollInterval: state.settings.pollInterval,
     queueStats: state.queueStats.data,
-    dailyStatsKey: state.settings.dailyStatsChartType,
   };
 }
 
@@ -67,24 +65,16 @@ const mapDispatchToProps = {
   resumeQueueAsync,
   deleteQueueAsync,
   listQueueStatsAsync,
-  dailyStatsKeyChange,
 };
 
 const connector = connect(mapStateToProps, mapDispatchToProps);
 
 type Props = ConnectedProps<typeof connector>;
 
-export type DailyStatsKey = "today" | "last-7d" | "last-30d" | "last-90d";
-export const defaultDailyStatsKey = "last-7d";
-
 function DashboardView(props: Props) {
-  const {
-    pollInterval,
-    listQueuesAsync,
-    queues,
-    listQueueStatsAsync,
-    dailyStatsKey,
-  } = props;
+  const { listQueuesAsync, queues, listQueueStatsAsync } = props;
+  const { pollInterval, dailyStatsChartType: dailyStatsKey } = useSettings();
+  const updateSettings = useUpdateSettings();
 
   usePolling(listQueuesAsync, pollInterval);
 
@@ -195,7 +185,9 @@ function DashboardView(props: Props) {
                   ]}
                   initialSelectedKey={dailyStatsKey}
                   onSelect={(key) =>
-                    props.dailyStatsKeyChange(key as DailyStatsKey)
+                    updateSettings({
+                      dailyStatsChartType: key as DailyStatsKey,
+                    })
                   }
                 />
               </div>

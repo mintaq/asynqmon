@@ -12,7 +12,6 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
 import {
   archiveAllRetryTasksAsync,
   archiveRetryTaskAsync,
@@ -36,7 +35,6 @@ function mapStateToProps(state: AppState) {
   return {
     batchActionPending: state.tasks.retryTasks.batchActionPending,
     allActionPending: state.tasks.retryTasks.allActionPending,
-    pageSize: state.settings.taskRowsPerPage,
   };
 }
 
@@ -50,7 +48,6 @@ const mapDispatchToProps = {
   deleteTask: deleteRetryTaskAsync,
   runTask: runRetryTaskAsync,
   archiveTask: archiveRetryTaskAsync,
-  taskRowsPerPageChange,
 };
 
 const connector = connect(mapStateToProps, mapDispatchToProps);

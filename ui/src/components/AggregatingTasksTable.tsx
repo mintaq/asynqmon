@@ -12,7 +12,6 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
 import {
   archiveAggregatingTaskAsync,
   archiveAllAggregatingTasksAsync,
@@ -36,7 +35,6 @@ function mapStateToProps(state: AppState) {
   return {
     allActionPending: state.tasks.aggregatingTasks.allActionPending,
     batchActionPending: state.tasks.aggregatingTasks.batchActionPending,
-    pageSize: state.settings.taskRowsPerPage,
   };
 }
 
@@ -50,7 +48,6 @@ const mapDispatchToProps = {
   deleteAggregatingTaskAsync,
   runAggregatingTaskAsync,
   archiveAggregatingTaskAsync,
-  taskRowsPerPageChange,
 };
 
 const connector = connect(mapStateToProps, mapDispatchToProps);
@@ -214,7 +211,6 @@ function AggregatingTasksTable(props: Props & ReduxProps) {
       taskState="aggregating"
       batchActionPending={props.batchActionPending}
       allActionPending={props.allActionPending}
-      pageSize={props.pageSize}
       group={props.selectedGroup}
       deleteAllTasks={deleteAllTasks}
       archiveAllTasks={archiveAllTasks}
@@ -225,7 +221,6 @@ function AggregatingTasksTable(props: Props & ReduxProps) {
       deleteTask={deleteTask}
       archiveTask={archiveTask}
       runTask={runTask}
-      taskRowsPerPageChange={props.taskRowsPerPageChange}
       columns={columns}
       renderRow={(rowProps: RowProps) => <Row {...rowProps} />}
     />

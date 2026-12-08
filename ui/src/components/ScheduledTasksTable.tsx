@@ -26,7 +26,6 @@ import {
   runScheduledTaskAsync,
   archiveScheduledTaskAsync,
 } from "../actions/tasksActions";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
 import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { durationBefore, prettifyPayload, uuidPrefix } from "../utils";
@@ -36,7 +35,6 @@ function mapStateToProps(state: AppState) {
   return {
     batchActionPending: state.tasks.scheduledTasks.batchActionPending,
     allActionPending: state.tasks.scheduledTasks.allActionPending,
-    pageSize: state.settings.taskRowsPerPage,
   };
 }
 
@@ -50,7 +48,6 @@ const mapDispatchToProps = {
   deleteTask: deleteScheduledTaskAsync,
   runTask: runScheduledTaskAsync,
   archiveTask: archiveScheduledTaskAsync,
-  taskRowsPerPageChange,
 };
 
 const connector = connect(mapStateToProps, mapDispatchToProps);

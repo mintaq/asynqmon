@@ -25,6 +25,7 @@ import TablePaginationActions, {
 import TableActions from "./TableActions";
 import { useTasksPage } from "../hooks/queueQueries";
 import { invalidateQueue } from "../queryClient";
+import { useSettings, useUpdateSettings } from "../settings";
 import { TaskInfoExtended } from "../reducers/tasksReducer";
 import { TableColumn } from "../types/table";
 import { TaskState } from "../types/taskState";
@@ -62,7 +63,6 @@ interface Props {
   group?: string; // the selected group, for taskState "aggregating" only.
   batchActionPending: boolean;
   allActionPending: boolean;
-  pageSize: number;
   columns: TableColumn[];
 
   // Actions. They still run as Redux thunks (until #24); once one resolves,
@@ -79,13 +79,14 @@ interface Props {
   runTask?: (qname: string, taskId: string) => Promise<void>;
   archiveTask?: (qname: string, taskId: string) => Promise<void>;
   cancelTask?: (qname: string, taskId: string) => Promise<void>;
-  taskRowsPerPageChange: (n: number) => void;
 
   renderRow: (rowProps: RowProps) => React.JSX.Element;
 }
 
 export default function TasksTable(props: Props) {
-  const { queue, pageSize } = props;
+  const { queue } = props;
+  const { taskRowsPerPage: pageSize } = useSettings();
+  const updateSettings = useUpdateSettings();
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string>("");
@@ -114,7 +115,7 @@ export default function TasksTable(props: Props) {
   const handleRowsPerPageChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    props.taskRowsPerPageChange(parseInt(event.target.value, 10));
+    updateSettings({ taskRowsPerPage: parseInt(event.target.value, 10) });
     setPage(0);
   };
 

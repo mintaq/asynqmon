@@ -8,7 +8,6 @@ import {
 } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Provider } from "react-redux";
-import { combineReducers, configureStore, Reducer } from "@reduxjs/toolkit";
 import { MemoryRouter, Route, Routes } from "react-router";
 import { ThemeProvider } from "@mui/material/styles";
 import * as api from "../api";
@@ -17,8 +16,10 @@ import { createAppTheme } from "../theme";
 import { paths } from "../paths";
 import { queryKeys } from "../queryKeys";
 import { queryClient } from "../queryClient";
-import settingsReducer from "../reducers/settingsReducer";
-import tasksReducer from "../reducers/tasksReducer";
+import store from "../store";
+import { SettingsProvider } from "../settings";
+import { NotificationsProvider } from "../notifications";
+import { ReduxNotifications } from "../reduxNotifications";
 import TasksView from "./TasksView";
 
 vi.mock("../api");
@@ -78,38 +79,36 @@ function renderQueuePage(url: string, pollIntervalSec = 8) {
   // The app's shared client, because invalidateQueue works on it; it is
   // emptied before every test, so each test starts with a fresh cache.
   const client = queryClient;
-  // The slices the queue page still reads from Redux (page size, action
-  // flags). The cast is the one store.ts needs too: these reducers take
-  // their own action unions.
-  const store = configureStore({
-    reducer: combineReducers({
-      settings: settingsReducer,
-      tasks: tasksReducer,
-    }) as Reducer,
-    preloadedState: {
-      settings: {
-        ...settingsReducer(undefined, { type: "@@INIT" } as never),
-        pollInterval: pollIntervalSec,
-      },
-    },
-  });
+  // SettingsProvider reads the saved settings (key and format in
+  // settings.tsx); the rows per page stay at the default, 20.
+  localStorage.setItem(
+    "asynqmon:state",
+    JSON.stringify({ settings: { pollInterval: pollIntervalSec } })
+  );
+  // The app's store, for the task action thunks and their notifications.
   render(
     <QueryClientProvider client={client}>
       <Provider store={store}>
-        <ThemeProvider theme={createAppTheme("light")}>
-          <MemoryRouter initialEntries={[url]}>
-            <Routes>
-              <Route path={paths.QUEUE_DETAILS} element={<TasksView />} />
-            </Routes>
-          </MemoryRouter>
-        </ThemeProvider>
+        <SettingsProvider>
+          <NotificationsProvider>
+            <ReduxNotifications />
+            <ThemeProvider theme={createAppTheme("light")}>
+              <MemoryRouter initialEntries={[url]}>
+                <Routes>
+                  <Route path={paths.QUEUE_DETAILS} element={<TasksView />} />
+                </Routes>
+              </MemoryRouter>
+            </ThemeProvider>
+          </NotificationsProvider>
+        </SettingsProvider>
       </Provider>
     </QueryClientProvider>
   );
-  return { client, store };
+  return { client };
 }
 
 beforeEach(() => {
+  localStorage.clear();
   queryClient.clear();
   vi.resetAllMocks();
   mocked.listQueues.mockResolvedValue({ queues: [queue()] });
@@ -271,5 +270,6 @@ describe("TasksView", () => {
     expect(
       await screen.findByRole("button", { name: "Pending 1" })
     ).toBeInTheDocument();
+    expect(screen.getByText("Pending task deleted")).toBeInTheDocument();
   });
 });

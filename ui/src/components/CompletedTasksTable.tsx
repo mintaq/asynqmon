@@ -10,7 +10,6 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
 import {
   batchDeleteCompletedTasksAsync,
   deleteAllCompletedTasksAsync,
@@ -34,7 +33,6 @@ function mapStateToProps(state: AppState) {
   return {
     batchActionPending: state.tasks.completedTasks.batchActionPending,
     allActionPending: state.tasks.completedTasks.allActionPending,
-    pageSize: state.settings.taskRowsPerPage,
   };
 }
 
@@ -42,7 +40,6 @@ const mapDispatchToProps = {
   deleteTask: deleteCompletedTaskAsync,
   deleteAllTasks: deleteAllCompletedTasksAsync,
   batchDeleteTasks: batchDeleteCompletedTasksAsync,
-  taskRowsPerPageChange,
 };
 
 const connector = connect(mapStateToProps, mapDispatchToProps);

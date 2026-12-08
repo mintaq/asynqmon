@@ -7,7 +7,7 @@ import {
   ThemeOptions,
 } from "@mui/material/styles";
 import useMediaQuery from "@mui/material/useMediaQuery";
-import { ThemePreference } from "../reducers/settingsReducer";
+import { ThemePreference } from "../settings";
 import { ThemeMode, tokens } from "./tokens";
 
 declare module "@mui/material/styles" {

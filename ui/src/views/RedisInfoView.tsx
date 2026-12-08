@@ -1,4 +1,4 @@
-import { connect, ConnectedProps } from "react-redux";
+import { useQuery } from "@tanstack/react-query";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Typography from "@mui/material/Typography";
@@ -7,43 +7,30 @@ import CardContent from "@mui/material/CardContent";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import SyntaxHighlighter from "../components/SyntaxHighlighter";
-import { getRedisInfoAsync } from "../actions/redisInfoActions";
-import { usePolling } from "../hooks";
-import { AppState } from "../store";
+import { usePollIntervalMs } from "../hooks";
 import { timeAgoUnix } from "../utils";
-import { RedisInfo } from "../api";
+import { getRedisInfo, RedisInfo } from "../api";
+import { queryKeys } from "../queryKeys";
 import QueueLocationTable from "../components/QueueLocationTable";
 import Link from "@mui/material/Link";
 
-function mapStateToProps(state: AppState) {
-  return {
-    loading: state.redis.loading,
-    error: state.redis.error,
-    redisInfo: state.redis.data,
-    redisAddress: state.redis.address,
-    redisInfoRaw: state.redis.rawData,
-    redisClusterEnabled: state.redis.cluster,
-    redisClusterNodesRaw: state.redis.rawClusterNodes,
-    queueLocations: state.redis.queueLocations,
-    pollInterval: state.settings.pollInterval,
-    themePreference: state.settings.themePreference,
-  };
-}
-
-const connector = connect(mapStateToProps, { getRedisInfoAsync });
-type Props = ConnectedProps<typeof connector>;
-
-function RedisInfoView(props: Props) {
-  const {
-    pollInterval,
-    getRedisInfoAsync,
-    redisInfo,
-    redisInfoRaw,
-    redisClusterEnabled,
-    redisClusterNodesRaw,
-    queueLocations,
-  } = props;
-  usePolling(getRedisInfoAsync, pollInterval);
+export default function RedisInfoView() {
+  const pollIntervalMs = usePollIntervalMs();
+  const { data, isError } = useQuery({
+    queryKey: queryKeys.redis(),
+    queryFn: getRedisInfo,
+    refetchInterval: pollIntervalMs,
+  });
+  // handler.go registers /api/redis_info only for *redis.Client and
+  // *redis.ClusterClient. With any other connection type the request falls
+  // through to the SPA fallback, which answers 200 with index.html: data is
+  // then a string, every field below is undefined, and the page shows only
+  // its title, as v0.7.2 did.
+  const redisInfo = data?.info;
+  const redisInfoRaw = data?.raw_info;
+  const redisClusterEnabled = data?.cluster;
+  const redisClusterNodesRaw = data?.raw_cluster_nodes;
+  const queueLocations = data?.queue_locations;
 
   // Metrics to show
   // - Used Memory
@@ -56,7 +43,7 @@ function RedisInfoView(props: Props) {
   return (
     <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
       <Grid container spacing={3}>
-        {props.error === "" ? (
+        {!isError ? (
           <>
             <Grid size={12}>
               <Typography variant="h5" color="textPrimary">
@@ -64,7 +51,7 @@ function RedisInfoView(props: Props) {
               </Typography>
               {!redisClusterEnabled && (
                 <Typography variant="subtitle1" color="textSecondary">
-                  Connected to: {props.redisAddress}
+                  Connected to: {data?.address}
                 </Typography>
               )}
             </Grid>
@@ -246,5 +233,3 @@ function MetricCard(props: MetricCardProps) {
     </Card>
   );
 }
-
-export default connector(RedisInfoView);
