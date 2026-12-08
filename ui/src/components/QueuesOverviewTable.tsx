@@ -42,10 +42,14 @@ interface QueueWithMetadata extends Queue {
 }
 
 interface Props {
-  queues: QueueWithMetadata[];
-  onPauseClick: (qname: string) => Promise<void>;
-  onResumeClick: (qname: string) => Promise<void>;
-  onDeleteClick: (qname: string) => Promise<void>;
+  queues: Queue[];
+  // Queues with a pause, resume or delete request in flight; their buttons
+  // are disabled until it settles.
+  pendingQueues: string[];
+  onPauseClick: (qname: string) => void;
+  onResumeClick: (qname: string) => void;
+  // Called once the user confirms the delete in the dialog.
+  onDeleteClick: (qname: string) => void;
 }
 
 enum SortBy {
@@ -212,7 +216,13 @@ export default function QueuesOverviewTable(props: Props) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {sortQueues(props.queues, cmpFunc).map((q) => (
+            {sortQueues(
+              props.queues.map((q) => ({
+                ...q,
+                requestPending: props.pendingQueues.includes(q.queue),
+              })),
+              cmpFunc
+            ).map((q) => (
               <Row
                 key={q.queue}
                 queue={q}
@@ -227,6 +237,11 @@ export default function QueuesOverviewTable(props: Props) {
       <DeleteQueueConfirmationDialog
         onClose={handleDialogClose}
         queue={queueToDelete}
+        requestPending={
+          queueToDelete !== null &&
+          props.pendingQueues.includes(queueToDelete.queue)
+        }
+        onDeleteClick={props.onDeleteClick}
       />
     </React.Fragment>
   );
