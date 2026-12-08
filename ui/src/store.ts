@@ -8,11 +8,8 @@ import settingsReducer from "./reducers/settingsReducer";
 import queuesReducer from "./reducers/queuesReducer";
 import tasksReducer from "./reducers/tasksReducer";
 import groupsReducer from "./reducers/groupsReducer";
-import schedulerEntriesReducer from "./reducers/schedulerEntriesReducer";
 import snackbarReducer from "./reducers/snackbarReducer";
 import queueStatsReducer from "./reducers/queueStatsReducer";
-import redisInfoReducer from "./reducers/redisInfoReducer";
-import metricsReducer from "./reducers/metricsReducer";
 import { loadState } from "./localStorage";
 
 const rootReducer = combineReducers({
@@ -20,11 +17,8 @@ const rootReducer = combineReducers({
   queues: queuesReducer,
   tasks: tasksReducer,
   groups: groupsReducer,
-  schedulerEntries: schedulerEntriesReducer,
   snackbar: snackbarReducer,
   queueStats: queueStatsReducer,
-  redis: redisInfoReducer,
-  metrics: metricsReducer,
 });
 
 const preloadedState = loadState();

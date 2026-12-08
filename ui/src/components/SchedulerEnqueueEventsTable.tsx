@@ -1,14 +1,16 @@
-import { useEffect } from "react";
-import { connect, ConnectedProps } from "react-redux";
+import { useQuery } from "@tanstack/react-query";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell, { tableCellClasses } from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import { AppState } from "../store";
-import { getEnqueueEventsEntry } from "../reducers/schedulerEntriesReducer";
-import { listSchedulerEnqueueEventsAsync } from "../actions/schedulerEntriesActions";
+import {
+  listSchedulerEnqueueEvents,
+  ListSchedulerEnqueueEventsResponse,
+  SchedulerEnqueueEvent,
+} from "../api";
+import { queryKeys } from "../queryKeys";
 import { timeAgo } from "../utils";
 
 // Sticky header cells use background.default; the table sits on a paper.
@@ -22,26 +24,27 @@ const tableSx = {
   },
 } as const;
 
-function mapStateToProps(state: AppState, ownProps: Props) {
-  return {
-    events: getEnqueueEventsEntry(state.schedulerEntries, ownProps.entryId),
-  };
+// Newest first, whatever order the server sends.
+function newestFirst(
+  resp: ListSchedulerEnqueueEventsResponse
+): SchedulerEnqueueEvent[] {
+  return [...resp.events].sort(
+    (e1, e2) => Date.parse(e2.enqueued_at) - Date.parse(e1.enqueued_at)
+  );
 }
-
-const connector = connect(mapStateToProps, { listSchedulerEnqueueEventsAsync });
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   entryId: string; // Scheduler Entry ID
 }
 
-function SchedulerEnqueueEventsTable(props: Props & ReduxProps) {
-  const { listSchedulerEnqueueEventsAsync, entryId, events } = props;
-
-  useEffect(() => {
-    listSchedulerEnqueueEventsAsync(entryId);
-  }, [entryId, listSchedulerEnqueueEventsAsync]);
+// Fetched each time the history modal opens (staleTime 0), not polled.
+export default function SchedulerEnqueueEventsTable(props: Props) {
+  const { entryId } = props;
+  const { data: events = [] } = useQuery({
+    queryKey: queryKeys.schedulerEnqueueEvents(entryId),
+    queryFn: () => listSchedulerEnqueueEvents(entryId),
+    select: newestFirst,
+  });
 
   // TODO: loading state UI
 
@@ -62,7 +65,7 @@ function SchedulerEnqueueEventsTable(props: Props & ReduxProps) {
           </TableRow>
         </TableHead>
         <TableBody>
-          {events.data.map((e) => (
+          {events.map((e) => (
             <TableRow key={e.task_id}>
               <TableCell component="th" scope="row">
                 {timeAgo(e.enqueued_at)}
@@ -75,5 +78,3 @@ function SchedulerEnqueueEventsTable(props: Props & ReduxProps) {
     </TableContainer>
   );
 }
-
-export default connector(SchedulerEnqueueEventsTable);
