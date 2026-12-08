@@ -23,7 +23,6 @@ import { paths, routerBasename } from "./paths";
 import { createAppTheme, isDarkTheme, useThemeMode } from "./theme";
 import { useSettings, useUpdateSettings } from "./settings";
 import { NotificationsProvider } from "./notifications";
-import { ReduxNotifications } from "./reduxNotifications";
 import ListItemLink, {
   navItemIconSx,
   navItemSx,
@@ -77,7 +76,6 @@ export default function App() {
       <CssBaseline />
       {/* Inside ThemeProvider, so the snackbar follows the theme. */}
       <NotificationsProvider>
-        <ReduxNotifications />
         <BrowserRouter basename={routerBasename(window.ROOT_PATH)}>
           <Box sx={{ display: "flex" }}>
             <AppBar

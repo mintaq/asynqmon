@@ -10,48 +10,13 @@ import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import {
-  archiveAggregatingTaskAsync,
-  archiveAllAggregatingTasksAsync,
-  batchArchiveAggregatingTasksAsync,
-  batchDeleteAggregatingTasksAsync,
-  batchRunAggregatingTasksAsync,
-  deleteAggregatingTaskAsync,
-  deleteAllAggregatingTasksAsync,
-  runAggregatingTaskAsync,
-  runAllAggregatingTasksAsync,
-} from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { prettifyPayload, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
 import TasksTable, { RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
-
-function mapStateToProps(state: AppState) {
-  return {
-    allActionPending: state.tasks.aggregatingTasks.allActionPending,
-    batchActionPending: state.tasks.aggregatingTasks.batchActionPending,
-  };
-}
-
-const mapDispatchToProps = {
-  deleteAllAggregatingTasksAsync,
-  archiveAllAggregatingTasksAsync,
-  runAllAggregatingTasksAsync,
-  batchDeleteAggregatingTasksAsync,
-  batchRunAggregatingTasksAsync,
-  batchArchiveAggregatingTasksAsync,
-  deleteAggregatingTaskAsync,
-  runAggregatingTaskAsync,
-  archiveAggregatingTaskAsync,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string;
@@ -130,7 +95,7 @@ function Row(props: RowProps) {
               <Tooltip title="Delete">
                 <IconButton
                   onClick={props.onDeleteClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -140,7 +105,7 @@ function Row(props: RowProps) {
               <Tooltip title="Archive">
                 <IconButton
                   onClick={props.onArchiveClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -150,7 +115,7 @@ function Row(props: RowProps) {
               <Tooltip title="Run">
                 <IconButton
                   onClick={props.onRunClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -172,59 +137,15 @@ function Row(props: RowProps) {
   );
 }
 
-function AggregatingTasksTable(props: Props & ReduxProps) {
-  const deleteAllTasks = (qname: string) =>
-    props.deleteAllAggregatingTasksAsync(qname, props.selectedGroup);
-
-  const archiveAllTasks = (qname: string) =>
-    props.archiveAllAggregatingTasksAsync(qname, props.selectedGroup);
-
-  const runAllTasks = (qname: string) =>
-    props.runAllAggregatingTasksAsync(qname, props.selectedGroup);
-
-  const batchDeleteTasks = (qname: string, taskIds: string[]) =>
-    props.batchDeleteAggregatingTasksAsync(qname, props.selectedGroup, taskIds);
-
-  const batchArchiveTasks = (qname: string, taskIds: string[]) =>
-    props.batchArchiveAggregatingTasksAsync(
-      qname,
-      props.selectedGroup,
-      taskIds
-    );
-
-  const batchRunTasks = (qname: string, taskIds: string[]) =>
-    props.batchRunAggregatingTasksAsync(qname, props.selectedGroup, taskIds);
-
-  const deleteTask = (qname: string, taskId: string) =>
-    props.deleteAggregatingTaskAsync(qname, props.selectedGroup, taskId);
-
-  const archiveTask = (qname: string, taskId: string) =>
-    props.archiveAggregatingTaskAsync(qname, props.selectedGroup, taskId);
-
-  const runTask = (qname: string, taskId: string) =>
-    props.runAggregatingTaskAsync(qname, props.selectedGroup, taskId);
-
+export default function AggregatingTasksTable(props: Props) {
   return (
     <TasksTable
       queue={props.queue}
       totalTaskCount={props.totalTaskCount}
       taskState="aggregating"
-      batchActionPending={props.batchActionPending}
-      allActionPending={props.allActionPending}
       group={props.selectedGroup}
-      deleteAllTasks={deleteAllTasks}
-      archiveAllTasks={archiveAllTasks}
-      runAllTasks={runAllTasks}
-      batchDeleteTasks={batchDeleteTasks}
-      batchArchiveTasks={batchArchiveTasks}
-      batchRunTasks={batchRunTasks}
-      deleteTask={deleteTask}
-      archiveTask={archiveTask}
-      runTask={runTask}
       columns={columns}
       renderRow={(rowProps: RowProps) => <Row {...rowProps} />}
     />
   );
 }
-
-export default connector(AggregatingTasksTable);

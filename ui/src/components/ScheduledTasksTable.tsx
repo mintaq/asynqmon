@@ -1,6 +1,5 @@
 import Box from "@mui/material/Box";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
 import TableRow from "@mui/material/TableRow";
 import TableCell from "@mui/material/TableCell";
@@ -15,44 +14,9 @@ import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SyntaxHighlighter from "./SyntaxHighlighter";
 import TasksTable, { RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
-import {
-  batchDeleteScheduledTasksAsync,
-  batchRunScheduledTasksAsync,
-  batchArchiveScheduledTasksAsync,
-  deleteAllScheduledTasksAsync,
-  runAllScheduledTasksAsync,
-  archiveAllScheduledTasksAsync,
-  deleteScheduledTaskAsync,
-  runScheduledTaskAsync,
-  archiveScheduledTaskAsync,
-} from "../actions/tasksActions";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { durationBefore, prettifyPayload, uuidPrefix } from "../utils";
 import { taskDetailsPath } from "../paths";
-
-function mapStateToProps(state: AppState) {
-  return {
-    batchActionPending: state.tasks.scheduledTasks.batchActionPending,
-    allActionPending: state.tasks.scheduledTasks.allActionPending,
-  };
-}
-
-const mapDispatchToProps = {
-  batchDeleteTasks: batchDeleteScheduledTasksAsync,
-  batchRunTasks: batchRunScheduledTasksAsync,
-  batchArchiveTasks: batchArchiveScheduledTasksAsync,
-  deleteAllTasks: deleteAllScheduledTasksAsync,
-  runAllTasks: runAllScheduledTasksAsync,
-  archiveAllTasks: archiveAllScheduledTasksAsync,
-  deleteTask: deleteScheduledTaskAsync,
-  runTask: runScheduledTaskAsync,
-  archiveTask: archiveScheduledTaskAsync,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string; // name of the queue.
@@ -130,7 +94,7 @@ function Row(props: RowProps) {
               <Tooltip title="Delete">
                 <IconButton
                   onClick={props.onDeleteClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -140,7 +104,7 @@ function Row(props: RowProps) {
               <Tooltip title="Archive">
                 <IconButton
                   onClick={props.onArchiveClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -150,7 +114,7 @@ function Row(props: RowProps) {
               <Tooltip title="Run">
                 <IconButton
                   onClick={props.onRunClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -172,7 +136,7 @@ function Row(props: RowProps) {
   );
 }
 
-function ScheduledTasksTable(props: Props & ReduxProps) {
+export default function ScheduledTasksTable(props: Props) {
   return (
     <TasksTable
       taskState="scheduled"
@@ -182,5 +146,3 @@ function ScheduledTasksTable(props: Props & ReduxProps) {
     />
   );
 }
-
-export default connector(ScheduledTasksTable);

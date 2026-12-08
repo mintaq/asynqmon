@@ -8,33 +8,13 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import {
-  batchCancelActiveTasksAsync,
-  cancelActiveTaskAsync,
-  cancelAllActiveTasksAsync,
-} from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { durationBefore, prettifyPayload, timeAgo, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
 import TasksTable, { RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
-
-function mapStateToProps(state: AppState) {
-  return {
-    batchActionPending: state.tasks.activeTasks.batchActionPending,
-    allActionPending: state.tasks.activeTasks.allActionPending,
-  };
-}
-
-const mapDispatchToProps = {
-  cancelTask: cancelActiveTaskAsync,
-  batchCancelTasks: batchCancelActiveTasksAsync,
-  cancelAllTasks: cancelAllActiveTasksAsync,
-};
 
 const columns: TableColumn[] = [
   { key: "id", label: "ID", align: "left" },
@@ -45,10 +25,6 @@ const columns: TableColumn[] = [
   { key: "deadline", label: "Deadline", align: "left" },
   { key: "actions", label: "Actions", align: "center" },
 ];
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string; // name of the queue
@@ -105,7 +81,8 @@ function Row(props: RowProps) {
         </SyntaxHighlighter>
       </TableCell>
       <TableCell>
-        {task.canceling
+        {/* Cancel is the only action on an active task. */}
+        {props.actionPending
           ? "Canceling"
           : task.is_orphaned
           ? "Orphaned"
@@ -133,9 +110,7 @@ function Row(props: RowProps) {
               <Tooltip title="Cancel">
                 <IconButton
                   onClick={props.onCancelClick}
-                  disabled={
-                    task.requestPending || task.canceling || task.is_orphaned
-                  }
+                  disabled={props.actionPending || task.is_orphaned}
                   size="small"
                 >
                   <CancelIcon fontSize="small" />
@@ -156,7 +131,7 @@ function Row(props: RowProps) {
   );
 }
 
-function ActiveTasksTable(props: Props & ReduxProps) {
+export default function ActiveTasksTable(props: Props) {
   return (
     <TasksTable
       taskState="active"
@@ -166,5 +141,3 @@ function ActiveTasksTable(props: Props & ReduxProps) {
     />
   );
 }
-
-export default connector(ActiveTasksTable);

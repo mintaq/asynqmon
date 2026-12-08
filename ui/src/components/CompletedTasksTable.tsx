@@ -8,15 +8,8 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import {
-  batchDeleteCompletedTasksAsync,
-  deleteAllCompletedTasksAsync,
-  deleteCompletedTaskAsync,
-} from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import {
   durationFromSeconds,
@@ -28,23 +21,6 @@ import {
 import SyntaxHighlighter from "./SyntaxHighlighter";
 import TasksTable, { RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
-
-function mapStateToProps(state: AppState) {
-  return {
-    batchActionPending: state.tasks.completedTasks.batchActionPending,
-    allActionPending: state.tasks.completedTasks.allActionPending,
-  };
-}
-
-const mapDispatchToProps = {
-  deleteTask: deleteCompletedTaskAsync,
-  deleteAllTasks: deleteAllCompletedTasksAsync,
-  batchDeleteTasks: batchDeleteCompletedTasksAsync,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string; // name of the queue.
@@ -138,7 +114,7 @@ function Row(props: RowProps) {
                 <IconButton
                   sx={taskRowSx.actionButton}
                   onClick={props.onDeleteClick}
-                  disabled={task.requestPending || props.allActionPending}
+                  disabled={props.actionPending}
                   size="small"
                 >
                   <DeleteIcon fontSize="small" />
@@ -159,7 +135,7 @@ function Row(props: RowProps) {
   );
 }
 
-function CompletedTasksTable(props: Props & ReduxProps) {
+export default function CompletedTasksTable(props: Props) {
   return (
     <TasksTable
       taskState="completed"
@@ -169,4 +145,3 @@ function CompletedTasksTable(props: Props & ReduxProps) {
     />
   );
 }
-export default connector(CompletedTasksTable);

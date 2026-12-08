@@ -1,27 +1,11 @@
-import {
-  combineReducers,
-  configureStore,
-  createListenerMiddleware,
-} from "@reduxjs/toolkit";
-import tasksReducer from "./reducers/tasksReducer";
+import { configureStore } from "@reduxjs/toolkit";
 
-const rootReducer = combineReducers({
-  tasks: tasksReducer,
-});
-
-// AppState is the top-level application state maintained by redux store.
-export type AppState = ReturnType<typeof rootReducer>;
-
-// listenerMiddleware lets ReduxNotifications (reduxNotifications.tsx) show a
-// notification for each task action the thunks dispatch.
-export const listenerMiddleware = createListenerMiddleware();
-
+// Every screen has moved to TanStack Query and React context, so the store
+// holds no state any more. It stays, with its Provider in index.tsx and the
+// Redux dependencies, until #27 removes them. The reducer is a no-op because
+// combineReducers({}) warns on every dispatch that it has no reducer.
 const store = configureStore({
-  reducer: rootReducer,
-  // Listener entries carry functions, so the middleware goes before the
-  // serializability check.
-  middleware: (getDefaultMiddleware) =>
-    getDefaultMiddleware().prepend(listenerMiddleware.middleware),
+  reducer: (state: Record<string, never> = {}) => state,
 });
 
 export default store;
