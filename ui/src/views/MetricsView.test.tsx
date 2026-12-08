@@ -62,7 +62,19 @@ function deferred<T>() {
   return { promise, resolve };
 }
 
+// setVisibility makes the tab hidden or visible, as the browser does, and
+// fires the event Query's focusManager listens to.
+function setVisibility(state: DocumentVisibilityState) {
+  Object.defineProperty(document, "visibilityState", {
+    configurable: true,
+    get: () => state,
+  });
+  window.dispatchEvent(new Event("visibilitychange"));
+}
+
 afterEach(() => {
+  setVisibility("visible");
+  vi.useRealTimers();
   vi.resetAllMocks();
 });
 
@@ -142,5 +154,35 @@ describe("MetricsView", () => {
 
     filtered.resolve(processedAndFailed);
     expect(await screen.findByText("Tasks Failed")).toBeInTheDocument();
+  });
+
+  it("doesn't move the real-time window while the tab is hidden, and catches up once on return", async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+    vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
+    const pollMs = 8000; // the default Settings poll interval
+    const calls = () => vi.mocked(api.getMetrics).mock.calls;
+
+    renderView(<MetricsView />);
+    await screen.findByText("Tasks Processed");
+
+    // Visible: every poll interval moves the window and fetches it.
+    let before = calls().length;
+    await vi.advanceTimersByTimeAsync(pollMs);
+    await vi.waitFor(() => expect(calls().length).toBe(before + 1));
+
+    // Hidden: no requests, however long the tab stays hidden.
+    setVisibility("hidden");
+    before = calls().length;
+    await vi.advanceTimersByTimeAsync(5 * pollMs);
+    expect(calls().length).toBe(before);
+
+    // Back: one request, for a window that ends now.
+    const returnedAt = Math.floor(Date.now() / 1000);
+    setVisibility("visible");
+    await vi.waitFor(() => expect(calls().length).toBe(before + 1));
+    expect(calls()[before][0]).toBe(returnedAt);
+    await vi.advanceTimersByTimeAsync(pollMs / 2);
+    expect(calls().length).toBe(before + 1);
   });
 });

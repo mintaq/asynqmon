@@ -44,10 +44,16 @@ export default function MetricsView() {
   // anew; in real time, MetricsFetchControls moves the end time every poll
   // interval. keepPreviousData keeps the last charts on screen until the new
   // window arrives, as in v0.7.2, instead of a blank page.
+  // MetricsFetchControls moves the window when the tab comes back, so the
+  // focus refetch is off (it would fetch the old window too). gcTime 0 drops
+  // each old window once the next one is on screen, instead of keeping one
+  // cache entry per tick.
   const { data } = useQuery({
     queryKey: queryKeys.metrics(endTimeSec, durationSec, selectedQueues),
     queryFn: () => getMetrics(endTimeSec, durationSec, selectedQueues),
     placeholderData: keepPreviousData,
+    refetchOnWindowFocus: false,
+    gcTime: 0,
   });
 
   const handleEndTimeChange = (endTime: number, isEndTimeFixed: boolean) => {
