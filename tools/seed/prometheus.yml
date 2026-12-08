@@ -1,0 +1,17 @@
+# Prometheus config for the "With Prometheus" pass of docs/manual-testing.md.
+# It scrapes the exporter of an asynqmon started with --enable-metrics-exporter
+# on :8080.
+#
+#   prometheus --config.file=tools/seed/prometheus.yml
+#
+# With Docker, scrape host.docker.internal:8080 instead of localhost:8080:
+#
+#   docker run --rm -p 9090:9090 \
+#     -v "$PWD/tools/seed/prometheus.yml:/etc/prometheus/prometheus.yml" prom/prometheus
+global:
+  scrape_interval: 10s
+
+scrape_configs:
+  - job_name: asynqmon
+    static_configs:
+      - targets: ["localhost:8080"]
