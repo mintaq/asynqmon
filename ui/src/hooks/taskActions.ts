@@ -32,10 +32,14 @@ interface ActionFns {
   all: (s: TaskActionScope) => Promise<unknown>;
 }
 
-const deleted = (r: api.BatchDeleteTasksResponse) => r.deleted_ids.length;
-const archived = (r: api.BatchArchiveTasksResponse) => r.archived_ids.length;
-const pending = (r: api.BatchRunTasksResponse) => r.pending_ids.length;
-const canceled = (r: api.BatchCancelTasksResponse) => r.canceled_ids.length;
+// The number of tasks a batch response says the action reached.
+const deletedCount = (r: api.BatchDeleteTasksResponse) =>
+  r.deleted_ids.length;
+const archivedCount = (r: api.BatchArchiveTasksResponse) =>
+  r.archived_ids.length;
+const pendingCount = (r: api.BatchRunTasksResponse) => r.pending_ids.length;
+const canceledCount = (r: api.BatchCancelTasksResponse) =>
+  r.canceled_ids.length;
 
 // The api.ts functions behind each action a state offers.
 const actionFns: Record<
@@ -45,20 +49,20 @@ const actionFns: Record<
   active: {
     cancel: {
       single: (s, id) => api.cancelActiveTask(s.qname, id),
-      batch: (s, ids) => api.batchCancelActiveTasks(s.qname, ids).then(canceled),
+      batch: (s, ids) => api.batchCancelActiveTasks(s.qname, ids).then(canceledCount),
       all: (s) => api.cancelAllActiveTasks(s.qname),
     },
   },
   pending: {
     delete: {
       single: (s, id) => api.deletePendingTask(s.qname, id),
-      batch: (s, ids) => api.batchDeletePendingTasks(s.qname, ids).then(deleted),
+      batch: (s, ids) => api.batchDeletePendingTasks(s.qname, ids).then(deletedCount),
       all: (s) => api.deleteAllPendingTasks(s.qname),
     },
     archive: {
       single: (s, id) => api.archivePendingTask(s.qname, id),
       batch: (s, ids) =>
-        api.batchArchivePendingTasks(s.qname, ids).then(archived),
+        api.batchArchivePendingTasks(s.qname, ids).then(archivedCount),
       all: (s) => api.archiveAllPendingTasks(s.qname),
     },
   },
@@ -66,19 +70,19 @@ const actionFns: Record<
     delete: {
       single: (s, id) => api.deleteAggregatingTask(s.qname, s.group, id),
       batch: (s, ids) =>
-        api.batchDeleteAggregatingTasks(s.qname, s.group, ids).then(deleted),
+        api.batchDeleteAggregatingTasks(s.qname, s.group, ids).then(deletedCount),
       all: (s) => api.deleteAllAggregatingTasks(s.qname, s.group),
     },
     archive: {
       single: (s, id) => api.archiveAggregatingTask(s.qname, s.group, id),
       batch: (s, ids) =>
-        api.batchArchiveAggregatingTasks(s.qname, s.group, ids).then(archived),
+        api.batchArchiveAggregatingTasks(s.qname, s.group, ids).then(archivedCount),
       all: (s) => api.archiveAllAggregatingTasks(s.qname, s.group),
     },
     run: {
       single: (s, id) => api.runAggregatingTask(s.qname, s.group, id),
       batch: (s, ids) =>
-        api.batchRunAggregatingTasks(s.qname, s.group, ids).then(pending),
+        api.batchRunAggregatingTasks(s.qname, s.group, ids).then(pendingCount),
       all: (s) => api.runAllAggregatingTasks(s.qname, s.group),
     },
   },
@@ -86,36 +90,36 @@ const actionFns: Record<
     delete: {
       single: (s, id) => api.deleteScheduledTask(s.qname, id),
       batch: (s, ids) =>
-        api.batchDeleteScheduledTasks(s.qname, ids).then(deleted),
+        api.batchDeleteScheduledTasks(s.qname, ids).then(deletedCount),
       all: (s) => api.deleteAllScheduledTasks(s.qname),
     },
     archive: {
       single: (s, id) => api.archiveScheduledTask(s.qname, id),
       batch: (s, ids) =>
-        api.batchArchiveScheduledTasks(s.qname, ids).then(archived),
+        api.batchArchiveScheduledTasks(s.qname, ids).then(archivedCount),
       all: (s) => api.archiveAllScheduledTasks(s.qname),
     },
     run: {
       single: (s, id) => api.runScheduledTask(s.qname, id),
-      batch: (s, ids) => api.batchRunScheduledTasks(s.qname, ids).then(pending),
+      batch: (s, ids) => api.batchRunScheduledTasks(s.qname, ids).then(pendingCount),
       all: (s) => api.runAllScheduledTasks(s.qname),
     },
   },
   retry: {
     delete: {
       single: (s, id) => api.deleteRetryTask(s.qname, id),
-      batch: (s, ids) => api.batchDeleteRetryTasks(s.qname, ids).then(deleted),
+      batch: (s, ids) => api.batchDeleteRetryTasks(s.qname, ids).then(deletedCount),
       all: (s) => api.deleteAllRetryTasks(s.qname),
     },
     archive: {
       single: (s, id) => api.archiveRetryTask(s.qname, id),
       batch: (s, ids) =>
-        api.batchArchiveRetryTasks(s.qname, ids).then(archived),
+        api.batchArchiveRetryTasks(s.qname, ids).then(archivedCount),
       all: (s) => api.archiveAllRetryTasks(s.qname),
     },
     run: {
       single: (s, id) => api.runRetryTask(s.qname, id),
-      batch: (s, ids) => api.batchRunRetryTasks(s.qname, ids).then(pending),
+      batch: (s, ids) => api.batchRunRetryTasks(s.qname, ids).then(pendingCount),
       all: (s) => api.runAllRetryTasks(s.qname),
     },
   },
@@ -123,12 +127,12 @@ const actionFns: Record<
     delete: {
       single: (s, id) => api.deleteArchivedTask(s.qname, id),
       batch: (s, ids) =>
-        api.batchDeleteArchivedTasks(s.qname, ids).then(deleted),
+        api.batchDeleteArchivedTasks(s.qname, ids).then(deletedCount),
       all: (s) => api.deleteAllArchivedTasks(s.qname),
     },
     run: {
       single: (s, id) => api.runArchivedTask(s.qname, id),
-      batch: (s, ids) => api.batchRunArchivedTasks(s.qname, ids).then(pending),
+      batch: (s, ids) => api.batchRunArchivedTasks(s.qname, ids).then(pendingCount),
       all: (s) => api.runAllArchivedTasks(s.qname),
     },
   },
@@ -136,7 +140,7 @@ const actionFns: Record<
     delete: {
       single: (s, id) => api.deleteCompletedTask(s.qname, id),
       batch: (s, ids) =>
-        api.batchDeleteCompletedTasks(s.qname, ids).then(deleted),
+        api.batchDeleteCompletedTasks(s.qname, ids).then(deletedCount),
       all: (s) => api.deleteAllCompletedTasks(s.qname),
     },
   },
