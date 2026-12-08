@@ -39,8 +39,8 @@ import ServersView from "./views/ServersView";
 import RedisInfoView from "./views/RedisInfoView";
 import MetricsView from "./views/MetricsView";
 import PageNotFoundView from "./views/PageNotFoundView";
-import { ReactComponent as Logo } from "./images/logo-color.svg";
-import { ReactComponent as LogoDarkTheme } from "./images/logo-white.svg";
+import logoUrl from "./images/logo-color.svg";
+import logoDarkThemeUrl from "./images/logo-white.svg";
 
 const drawerWidth = 220;
 
@@ -174,11 +174,12 @@ function App(props: ConnectedProps<typeof connector>) {
               >
                 <MenuIcon />
               </IconButton>
-              {isDarkTheme(theme) ? (
-                <LogoDarkTheme width={200} height={48} />
-              ) : (
-                <Logo width={200} height={48} />
-              )}
+              <img
+                src={isDarkTheme(theme) ? logoDarkThemeUrl : logoUrl}
+                alt="Asynqmon"
+                width={200}
+                height={48}
+              />
             </Toolbar>
           </AppBar>
           <div className={classes.mainContainer}>

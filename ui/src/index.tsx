@@ -1,5 +1,3 @@
-// Must stay first: sets the runtime public path before any asset is imported.
-import "./publicPath";
 import "./fonts";
 import React from "react";
 import ReactDOM from "react-dom";

@@ -4,12 +4,12 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. The Go code still behaves exactly like v0.7.2. The UI still looks the same, but its dependencies have been cleaned up (#12): axios 1.x, Roboto bundled instead of loaded from Google Fonts, CRA test scaffolding removed. Upstream history uses `(ui):` for UI-only commits.
+A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. The Go code still behaves exactly like v0.7.2. The UI still looks the same, but its dependencies have been cleaned up (#12): axios 1.x, Roboto bundled instead of loaded from Google Fonts, CRA test scaffolding removed, and Vite instead of Create React App (#13). Upstream history uses `(ui):` for UI-only commits.
 
 - **The module path is `github.com/mintaq/asynqmon`** (`go.mod`, every internal import, the README examples). Upstream code or snippets pasted in still say `hibiken/asynqmon` and need renaming.
 - **Releases are Go module tags only**, starting at `v0.8.0`. The README says this fork publishes no binaries or Docker images. Once `proxy.golang.org` has cached a tag, its content is fixed: never delete and re-push a tag, release a new patch version instead. `gh release create --target` needs the full 40-character SHA or a branch name.
 - **No app uses the fork yet.** Every Revotekk app (`spf-edd`, `shopify-app-base`, etc.) still requires upstream `github.com/hibiken/asynqmon v0.7.2`. To switch an app, change its import (`internal/core/queue_server.go`, or `internal/queue/monitoring_server.go` in the older repos) and run `go get github.com/mintaq/asynqmon@<tag>` from its `backend/`. The apps embed asynqmon as a library (`asynqmon.New(...)` mounted at `/monitoring`), not as the standalone binary.
-- **CI is one workflow, `.github/workflows/ci.yml`**, run on every PR and on push to `master`. The `go` job builds and tests with the latest stable Go (not `go.mod`'s stale `go 1.16`). The `ui` job runs `yarn install --frozen-lockfile` and `yarn build`, then fails if `ui/build` differs from the committed copy. The Node version for CI and local work is in `.nvmrc` at the repo root, which CI reads with `node-version-file`. The Dockerfile ignores it and installs Alpine's `nodejs`.
+- **CI is one workflow, `.github/workflows/ci.yml`**, run on every PR and on push to `master`. The `go` job builds and tests with the latest stable Go (not `go.mod`'s stale `go 1.16`). The `ui` job runs `yarn install --frozen-lockfile` and `yarn build`, then fails if `ui/build` differs from the committed copy. The Node version for CI and local work is in `.nvmrc` at the repo root, which CI reads with `node-version-file`. The Dockerfile's frontend stage uses the `node:24-alpine` image instead: keep its major in step with `.nvmrc`.
 
 ## Commands
 
@@ -25,15 +25,16 @@ make docker                          # build image and run it against host.docke
 ./asynqmon --redis-addr=localhost:6379 --port=8080   # flags also read from env: REDIS_URL, PORT, READ_ONLY, ...
 ```
 
-UI, from `ui/` (Create React App, React 16, Redux Toolkit, Material-UI v4, TypeScript 4.2):
+UI, from `ui/` (Vite 8, React 16, Redux Toolkit, Material-UI v4, TypeScript 4.2):
 
 ```bash
 yarn install
-yarn start        # dev server on :3000; calls the API at http://localhost:8080 (run the Go binary alongside)
-yarn build        # production bundle into ui/build (there is no UI test suite yet)
+yarn start        # Vite dev server on :3000; proxies /api to the Go server (run it alongside)
+ASYNQMON_API_URL=http://localhost:8113 yarn start --port 3113   # other ports
+yarn build        # tsc type check, then vite build into ui/build (there is no UI test suite yet)
 ```
 
-`ui/node_modules` is not installed by default. Use the Node version in `.nvmrc`. `yarn build` needs `NODE_OPTIONS=--openssl-legacy-provider` (CI and the Dockerfile set it) because react-scripts 5's webpack hashes with md4, which modern Node's OpenSSL rejects with `ERR_OSSL_EVP_UNSUPPORTED`. Rebuilding unchanged sources gives a byte-identical `ui/build`.
+`ui/node_modules` is not installed by default. Use the Node version in `.nvmrc` (Vite 8 needs Node 20.19+ or 22.12+). The dev proxy target is `ASYNQMON_API_URL`, default `http://localhost:8080`, and expects the Go server at an empty root path. The Vite config is `ui/vite.config.mts` (`.mts` so it loads as ESM). Rebuilding unchanged sources gives a byte-identical `ui/build`, on macOS and Linux alike.
 
 ## Manual testing
 
@@ -61,9 +62,9 @@ tools/screenshots/capture.sh http://localhost:8080 docs/screenshots/<name>   # h
 
 **UI embedding and runtime config.** `//go:embed ui/build/*` bakes the built bundle into the Go package, so `ui/build/` is **committed** and must be rebuilt and committed together with any UI source change. Otherwise the binary and library consumers serve the old UI. CI fails a PR that forgets. Everything outside `/api` falls through to `uiAssetsHandler` (`static.go`). It serves files from the embed FS and renders `index.html` for any unknown path (SPA fallback).
 
-`index.html` is rendered as a Go `html/template` with custom delimiters `/[[ ... ]]`, because webpack escapes `{`. `package.json`'s `"homepage": "/[[.RootPath]]"` makes CRA write that placeholder into every asset URL. The template sets `window.FLAG_ROOT_PATH`, `FLAG_PROMETHEUS_SERVER_ADDRESS` and `FLAG_READ_ONLY`, and `ui/src/parseFlags.ts` turns them into `window.ROOT_PATH` etc. To pass a new server option to the UI, add it to the template data in `static.go`, to `ui/public/index.html`, to `parseFlags.ts` and to `global.d.ts`. `FLAG_ROOT_PATH` has a second reader, `publicPath.ts`, which runs before `parseFlags.ts`.
+`index.html` (the source is `ui/index.html`, not `ui/public/`) is rendered as a Go `html/template` with custom delimiters `/[[ ... ]]`. Vite's build `base` is `"/[[.RootPath]]/"`, so every URL Vite writes into `index.html` (the script, favicons, manifest) carries that placeholder. Write those URLs in the source as plain root paths (`/favicon.ico`) and Vite adds the base. The template also sets `window.FLAG_ROOT_PATH`, `FLAG_PROMETHEUS_SERVER_ADDRESS` and `FLAG_READ_ONLY`, and `ui/src/parseFlags.ts` turns them into `window.ROOT_PATH` etc. To pass a new server option to the UI, add it to the template data in `static.go`, to `ui/index.html`, to `parseFlags.ts` and to `global.d.ts`. The dev server serves `index.html` unrendered, so `parseFlags.ts` treats any flag still starting with `/[[` as unset (root path `""`).
 
-Only `index.html` gets the real root path. Any URL webpack writes into the JS or CSS bundle keeps the literal `/[[.RootPath]]/`, so `ui/src/publicPath.ts` (imported first in `index.tsx`) sets `__webpack_public_path__` from `window.FLAG_ROOT_PATH` at runtime. Asset files imported from JS therefore resolve correctly. Don't import a CSS file that references assets (for example `@fontsource/*/400.css`): CRA extracts it with the placeholder baked into `url()`. That is why `ui/src/fonts.ts` imports the Roboto woff2 files and injects the `@font-face` rules itself. The UI must make no requests outside its own origin.
+Only `index.html` gets the real root path. URLs inside the JS or CSS bundle are never rendered, so `experimental.renderBuiltUrl` in `vite.config.mts` makes them relative to the file that holds them (`new URL("x.woff2", import.meta.url)` in JS). Asset files imported from JS or CSS therefore load under any root path. For the same reason the build is one JS file (`codeSplitting: false`): don't add lazy routes or dynamic `import()` without first deriving chunk URLs from `window.ROOT_PATH`. `TestEmbeddedUIBundle` in `static_test.go` checks the committed `ui/build` for both rules. `ui/src/fonts.ts` imports the Roboto woff2 files and injects the `@font-face` rules itself, because `@fontsource`'s CSS would also ship a `.woff` fallback for every file. The UI must make no requests outside its own origin.
 
 **UI state.** Redux Toolkit with hand-written thunks: `ui/src/api.ts` (axios calls, one per route) → `actions/*Actions.ts` (thunks that dispatch BEGIN/SUCCESS/ERROR action types) → `reducers/*Reducer.ts` → `views/*View.tsx` and `components/`. Task tables for every state share `components/TasksTable.tsx` and differ only through `renderRow` and the optional action props.
 

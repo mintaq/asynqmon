@@ -17,11 +17,12 @@ interface Window {
   READ_ONLY: boolean;
 }
 
-// webpack's runtime public path. Set in publicPath.ts.
-declare var __webpack_public_path__: string;
-
-// Font files imported from JS resolve to their URL (see fonts.ts).
+// Asset files imported from JS resolve to their URL (see vite.config.mts).
 declare module "*.woff2" {
+  const src: string;
+  export default src;
+}
+declare module "*.svg" {
   const src: string;
   export default src;
 }

@@ -1,13 +1,9 @@
 import axios from "axios";
 import queryString from "query-string";
 
-// In production build, API server is on listening on the same port as
-// the static file server.
-// In developement, we assume that the API server is listening on port 8080.
-const getBaseUrl = () =>
-  process.env.NODE_ENV === "production"
-    ? `${window.ROOT_PATH}/api`
-    : `http://localhost:8080${window.ROOT_PATH}/api`;
+// The API is served by the same server as the UI, under the same root path.
+// In development, the Vite dev server proxies /api to the Go server.
+const getBaseUrl = () => `${window.ROOT_PATH}/api`;
 
 export interface ListQueuesResponse {
   queues: Queue[];
