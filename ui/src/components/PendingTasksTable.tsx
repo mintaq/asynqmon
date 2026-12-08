@@ -11,7 +11,6 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
 import {
   archiveAllPendingTasksAsync,
   archivePendingTaskAsync,
@@ -36,8 +35,6 @@ function mapStateToProps(state: AppState) {
     tasks: state.tasks.pendingTasks.data,
     batchActionPending: state.tasks.pendingTasks.batchActionPending,
     allActionPending: state.tasks.pendingTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
-    pageSize: state.settings.taskRowsPerPage,
   };
 }
 
@@ -49,7 +46,6 @@ const mapDispatchToProps = {
   archiveTask: archivePendingTaskAsync,
   batchArchiveTasks: batchArchivePendingTasksAsync,
   archiveAllTasks: archiveAllPendingTasksAsync,
-  taskRowsPerPageChange,
 };
 
 const connector = connect(mapStateToProps, mapDispatchToProps);

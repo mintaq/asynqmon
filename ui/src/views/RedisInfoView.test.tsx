@@ -2,30 +2,25 @@ import { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { Provider } from "react-redux";
-import { combineReducers, configureStore } from "@reduxjs/toolkit";
 import { ThemeProvider } from "@mui/material/styles";
 import { AxiosError, AxiosResponse } from "axios";
-import settingsReducer from "../reducers/settingsReducer";
+import { SettingsProvider } from "../settings";
 import { createAppTheme } from "../theme";
 import * as api from "../api";
 import RedisInfoView from "./RedisInfoView";
 
 vi.mock("../api");
 
-// Only the settings slice: the view must not read any other Redux state.
+// No Redux Provider: the view must not read Redux at all.
 function renderView(ui: ReactNode) {
-  const store = configureStore({
-    reducer: combineReducers({ settings: settingsReducer }),
-  });
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
   return render(
     <QueryClientProvider client={client}>
-      <Provider store={store}>
+      <SettingsProvider>
         <ThemeProvider theme={createAppTheme("light")}>{ui}</ThemeProvider>
-      </Provider>
+      </SettingsProvider>
     </QueryClientProvider>
   );
 }

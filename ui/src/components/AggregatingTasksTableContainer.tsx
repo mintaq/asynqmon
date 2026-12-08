@@ -6,6 +6,7 @@ import { connect, ConnectedProps } from "react-redux";
 import { listGroupsAsync } from "../actions/groupsActions";
 import { GroupInfo } from "../api";
 import { usePolling } from "../hooks";
+import { useSettings } from "../settings";
 import { AppState } from "../store";
 import AggregatingTasksTable from "./AggregatingTasksTable";
 import GroupSelect from "./GroupSelect";
@@ -15,7 +16,6 @@ function mapStateToProps(state: AppState) {
   return {
     groups: state.groups.data,
     groupsError: state.groups.error,
-    pollInterval: state.settings.pollInterval,
   };
 }
 
@@ -33,7 +33,8 @@ function AggregatingTasksTableContainer(
   props: Props & ConnectedProps<typeof connector>
 ) {
   const [selectedGroup, setSelectedGroup] = useState<GroupInfo | null>(null);
-  const { pollInterval, listGroupsAsync, queue } = props;
+  const { listGroupsAsync, queue } = props;
+  const { pollInterval } = useSettings();
 
   const fetchGroups = useCallback(() => {
     listGroupsAsync(queue);
