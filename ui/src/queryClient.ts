@@ -1,6 +1,7 @@
 import { QueryCache, QueryClient } from "@tanstack/react-query";
 import { AxiosError } from "axios";
 import { toErrorStringWithHttpStatus } from "./utils";
+import { queryKeys } from "./queryKeys";
 
 // Every queryFn is a function from api.ts, so every query error is an axios
 // error. Registering it types `error` in useQuery and in the cache callbacks.
@@ -35,3 +36,19 @@ export const queryClient = new QueryClient({
     },
   },
 });
+
+// invalidateQueue is what a mutation on qname calls once it succeeds (#5:
+// invalidate, no optimistic updates). It refetches the queue's own keys (task
+// pages, task details, groups) and the queue list, because the queue page's
+// banner reads its counts from that list; the Redux reducers update those
+// counts after each action today. queueStats is left alone: acting on a task
+// doesn't change the daily processed/failed counts.
+export function invalidateQueue(qname: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: queryKeys.queue(qname) }),
+    queryClient.invalidateQueries({
+      queryKey: queryKeys.queues(),
+      exact: true,
+    }),
+  ]);
+}

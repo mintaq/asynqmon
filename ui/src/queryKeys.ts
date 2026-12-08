@@ -8,7 +8,8 @@
 //
 //   queues                     the queue list (dashboard)
 //   └─ queue (qname)           one queue; a mutation on it invalidates this
-//      │                       prefix, ["queues", qname], and nothing wider
+//      │                       prefix plus the queue list (invalidateQueue
+//      │                       in queryClient.ts), and nothing else
 //      ├─ tasks (state, page)  one page of one state's task list
 //      │                       (pending, active, scheduled, retry, archived,
 //      │                       completed, aggregating)
