@@ -82,7 +82,7 @@ type OptionRow = [OptionProps, GroupInfo];
 const LISTBOX_PADDING = 8; // px
 
 const ListRefContext =
-  React.createContext<React.RefObject<FixedSizeList> | null>(null);
+  React.createContext<React.RefObject<FixedSizeList | null> | null>(null);
 
 function Row(props: ListChildComponentProps<OptionRow[]>) {
   const { data, index, style } = props;

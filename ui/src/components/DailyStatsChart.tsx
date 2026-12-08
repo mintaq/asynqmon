@@ -1,4 +1,3 @@
-import React from "react";
 import {
   LineChart,
   Line,
@@ -38,15 +37,19 @@ export default function DailyStatsChart(props: Props) {
         <YAxis stroke={theme.palette.text.secondary} />
         <Tooltip />
         <Legend />
+        {/* recharts 2.1 never drew these dots on the dashboard (its line
+            animation hid them); 2.15 does. Off to keep the old look. */}
         <Line
           type="monotone"
           dataKey="succeeded"
           stroke={theme.palette.success.main}
+          dot={false}
         />
         <Line
           type="monotone"
           dataKey="failed"
           stroke={theme.palette.error.main}
+          dot={false}
         />
       </LineChart>
     </ResponsiveContainer>

@@ -67,11 +67,6 @@ export function useThemeMode(preference: ThemePreference): ThemeMode {
   return systemDark ? "dark" : "light";
 }
 
-// Accepts a theme of either MUI version.
-// TODO(#17): take only the new Theme once MUI v4 is gone.
-export function isDarkTheme(
-  theme: { palette: { mode: string } } | { palette: { type: string } }
-): boolean {
-  const palette = theme.palette;
-  return ("mode" in palette ? palette.mode : palette.type) === "dark";
+export function isDarkTheme(theme: Theme): boolean {
+  return theme.palette.mode === "dark";
 }

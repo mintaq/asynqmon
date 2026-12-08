@@ -1,4 +1,4 @@
-import React, { useEffect } from "react";
+import { useEffect } from "react";
 import { connect, ConnectedProps } from "react-redux";
 import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";

@@ -110,7 +110,7 @@ interface Props {
   cancelTask?: (qname: string, taskId: string) => Promise<void>;
   taskRowsPerPageChange: (n: number) => void;
 
-  renderRow: (rowProps: RowProps) => JSX.Element;
+  renderRow: (rowProps: RowProps) => React.JSX.Element;
 }
 
 export default function TasksTable(props: Props) {
@@ -305,36 +305,41 @@ export default function TasksTable(props: Props) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {props.tasks.map((task) => {
-              return props.renderRow({
-                key: task.id,
-                task: task,
-                allActionPending: props.allActionPending,
-                isSelected: selectedIds.includes(task.id),
-                onSelectChange: (checked: boolean) => {
-                  if (checked) {
-                    setSelectedIds(selectedIds.concat(task.id));
-                  } else {
-                    setSelectedIds(selectedIds.filter((id) => id !== task.id));
-                  }
-                },
-                onRunClick: props.runTask
-                  ? createSingleActionHandler(props.runTask, task.id)
-                  : undefined,
-                onDeleteClick: props.deleteTask
-                  ? createSingleActionHandler(props.deleteTask, task.id)
-                  : undefined,
-                onArchiveClick: props.archiveTask
-                  ? createSingleActionHandler(props.archiveTask, task.id)
-                  : undefined,
-                onCancelClick: props.cancelTask
-                  ? createSingleActionHandler(props.cancelTask, task.id)
-                  : undefined,
-                onActionCellEnter: () => setActiveTaskId(task.id),
-                onActionCellLeave: () => setActiveTaskId(""),
-                showActions: activeTaskId === task.id,
-              });
-            })}
+            {props.tasks.map((task) => (
+              // The key can't travel inside rowProps: React 19 warns when a
+              // props object holding "key" is spread into JSX.
+              <React.Fragment key={task.id}>
+                {props.renderRow({
+                  task: task,
+                  allActionPending: props.allActionPending,
+                  isSelected: selectedIds.includes(task.id),
+                  onSelectChange: (checked: boolean) => {
+                    if (checked) {
+                      setSelectedIds(selectedIds.concat(task.id));
+                    } else {
+                      setSelectedIds(
+                        selectedIds.filter((id) => id !== task.id)
+                      );
+                    }
+                  },
+                  onRunClick: props.runTask
+                    ? createSingleActionHandler(props.runTask, task.id)
+                    : undefined,
+                  onDeleteClick: props.deleteTask
+                    ? createSingleActionHandler(props.deleteTask, task.id)
+                    : undefined,
+                  onArchiveClick: props.archiveTask
+                    ? createSingleActionHandler(props.archiveTask, task.id)
+                    : undefined,
+                  onCancelClick: props.cancelTask
+                    ? createSingleActionHandler(props.cancelTask, task.id)
+                    : undefined,
+                  onActionCellEnter: () => setActiveTaskId(task.id),
+                  onActionCellLeave: () => setActiveTaskId(""),
+                  showActions: activeTaskId === task.id,
+                })}
+              </React.Fragment>
+            ))}
           </TableBody>
           <TableFooter>
             <TableRow>
@@ -405,7 +410,6 @@ export const rowSx: Record<
 };
 
 export interface RowProps {
-  key: string;
   task: TaskInfoExtended;
   isSelected: boolean;
   onSelectChange: (checked: boolean) => void;

@@ -1,11 +1,9 @@
 // Design tokens: the one source of colours, fonts, radii, spacing and
-// breakpoints for the UI. Both MUI themes are built from these values (the new
-// MUI theme in ./index.ts, the MUI v4 theme in ./v4Bridge.tsx), so a v4
-// component and a new one on the same screen look the same.
+// breakpoints for the UI. The MUI theme in ./index.ts is built from them.
 //
-// Where MUI v4 and the new MUI have different defaults (status colours, greys,
-// dark backgrounds, breakpoints), the v4 value is written out here so the look
-// does not change while the two run side by side.
+// Where MUI v4 and the current MUI have different defaults (status colours,
+// greys, dark backgrounds, breakpoints), the v4 value is written out here so
+// the UI still looks like upstream v0.7.2.
 
 export type ThemeMode = "light" | "dark";
 
