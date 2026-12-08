@@ -1,35 +1,13 @@
 import React from "react";
-import { makeStyles, useTheme } from "@material-ui/core/styles";
-import TextField from "@material-ui/core/TextField";
-import Autocomplete from "@material-ui/lab/Autocomplete";
-import useMediaQuery from "@material-ui/core/useMediaQuery";
-import ListSubheader from "@material-ui/core/ListSubheader";
-import { VariableSizeList, ListChildComponentProps } from "react-window";
+import { flushSync } from "react-dom";
+import Autocomplete, { autocompleteClasses } from "@mui/material/Autocomplete";
+import Box from "@mui/material/Box";
+import TextField from "@mui/material/TextField";
+import useMediaQuery from "@mui/material/useMediaQuery";
+import { useTheme } from "@mui/material/styles";
+import { FixedSizeList, ListChildComponentProps } from "react-window";
 import { GroupInfo } from "../api";
-import { isDarkTheme } from "../theme";
-
-const useStyles = makeStyles((theme) => ({
-  groupSelectOption: {
-    display: "flex",
-    justifyContent: "space-between",
-    width: "100%",
-  },
-  groupSize: {
-    fontSize: "12px",
-    color: theme.palette.text.secondary,
-    background: isDarkTheme(theme)
-      ? "#303030"
-      : theme.palette.background.default,
-    textAlign: "center",
-    padding: "3px 6px",
-    borderRadius: "10px",
-    marginRight: "2px",
-  },
-  inputRoot: {
-    borderRadius: 20,
-    paddingLeft: "12px !important",
-  },
-}));
+import { countBadgeSx } from "./TasksTable";
 
 interface Props {
   selected: GroupInfo | null;
@@ -39,122 +17,148 @@ interface Props {
 }
 
 export default function GroupSelect(props: Props) {
-  const classes = useStyles();
   const [inputValue, setInputValue] = React.useState("");
+  const listRef = React.useRef<FixedSizeList>(null);
+
+  // The Autocomplete only highlights an option that is in the DOM. Home and
+  // End jump to rows that usually are not rendered, so scroll there first
+  // (synchronously, before the Autocomplete handles the key). Arrow and page
+  // keys move by at most 5 rows, which the overscan keeps rendered.
+  const handleKeyDown = (event: React.KeyboardEvent) => {
+    const list = listRef.current;
+    if (!list || (event.key !== "Home" && event.key !== "End")) return;
+    // scrollToItem clamps the index to the last row.
+    const index = event.key === "Home" ? 0 : Number.MAX_SAFE_INTEGER;
+    flushSync(() => list.scrollToItem(index));
+  };
 
   return (
-    <Autocomplete
-      id="task-group-selector"
-      value={props.selected}
-      onChange={(event: any, newValue: GroupInfo | null) => {
-        props.onSelect(newValue);
-      }}
-      inputValue={inputValue}
-      onInputChange={(event, newInputValue) => {
-        setInputValue(newInputValue);
-      }}
-      disableListWrap
-      ListboxComponent={
-        ListboxComponent as React.ComponentType<
-          React.HTMLAttributes<HTMLElement>
-        >
-      }
-      options={props.groups}
-      getOptionLabel={(option: GroupInfo) => option.group}
-      style={{ width: 300 }}
-      renderOption={(option: GroupInfo) => (
-        <div className={classes.groupSelectOption}>
-          <span>{option.group}</span>
-          <span className={classes.groupSize}>{option.size}</span>
-        </div>
-      )}
-      renderInput={(params) => (
-        <TextField {...params} label="Select group" variant="outlined" />
-      )}
-      classes={{
-        inputRoot: classes.inputRoot,
-      }}
-      size="small"
-    />
+    <ListRefContext.Provider value={listRef}>
+      <Autocomplete
+        id="task-group-selector"
+        value={props.selected}
+        onChange={(event, newValue: GroupInfo | null) => {
+          props.onSelect(newValue);
+        }}
+        inputValue={inputValue}
+        onInputChange={(event, newInputValue) => {
+          setInputValue(newInputValue);
+        }}
+        disableListWrap
+        options={props.groups}
+        getOptionLabel={(option: GroupInfo) => option.group}
+        // Groups are refetched on every poll, so compare them by name.
+        isOptionEqualToValue={(option, value) => option.group === value.group}
+        // The listbox below renders each row from this pair.
+        renderOption={(optionProps, option) =>
+          [optionProps, option] as unknown as React.ReactNode
+        }
+        renderInput={(params) => (
+          <TextField {...params} label="Select group" variant="outlined" />
+        )}
+        slotProps={{ listbox: { component: ListboxComponent } }}
+        sx={{
+          width: 300,
+          [`& .${autocompleteClasses.inputRoot}`]: {
+            borderRadius: "20px",
+            paddingLeft: "12px !important",
+          },
+        }}
+        size="small"
+        onKeyDown={handleKeyDown}
+      />
+    </ListRefContext.Provider>
   );
 }
 
-// Virtualized list.
-// Reference: https://v4.mui.com/components/autocomplete/#virtualization
+// Virtualized list, so that thousands of groups stay fast. Only the rows near
+// the scroll position are rendered.
+// Reference: https://mui.com/material-ui/react-autocomplete/#virtualization
+// (that demo uses react-window v2; this is the same idea on react-window v1).
+
+type OptionProps = React.HTMLAttributes<HTMLLIElement> & { key: React.Key };
+type OptionRow = [OptionProps, GroupInfo];
 
 const LISTBOX_PADDING = 8; // px
 
-function renderRow(props: ListChildComponentProps) {
+const ListRefContext =
+  React.createContext<React.RefObject<FixedSizeList> | null>(null);
+
+function Row(props: ListChildComponentProps<OptionRow[]>) {
   const { data, index, style } = props;
-  return React.cloneElement(data[index], {
-    style: {
-      ...style,
-      top: (style.top as number) + LISTBOX_PADDING,
-    },
-  });
+  const [{ key, ...optionProps }, option] = data[index];
+  return (
+    <li
+      key={key}
+      {...optionProps}
+      style={{
+        ...style,
+        top: (style.top as number) + LISTBOX_PADDING,
+      }}
+    >
+      <Box
+        sx={{ display: "flex", justifyContent: "space-between", width: "100%" }}
+      >
+        <span>{option.group}</span>
+        <Box component="span" sx={[countBadgeSx, { mr: "2px" }]}>
+          {option.size}
+        </Box>
+      </Box>
+    </li>
+  );
 }
 
-const OuterElementContext = React.createContext({});
+// The listbox props (role, id, class, event handlers) go to react-window's
+// scrolling element.
+const OuterElementContext = React.createContext<
+  React.HTMLAttributes<HTMLElement>
+>({});
 
-const OuterElementType = React.forwardRef<HTMLDivElement>((props, ref) => {
+const OuterElementType = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLDivElement>
+>((props, ref) => {
   const outerProps = React.useContext(OuterElementContext);
-  return <div ref={ref} {...props} {...outerProps} />;
+  // react-window and the Autocomplete both listen to the scroll; without
+  // react-window's handler the rows would not follow the scroll position.
+  const onScroll = (event: React.UIEvent<HTMLDivElement>) => {
+    props.onScroll?.(event);
+    outerProps.onScroll?.(event);
+  };
+  return <div ref={ref} {...props} {...outerProps} onScroll={onScroll} />;
 });
 
-function useResetCache(data: any) {
-  const ref = React.useRef<VariableSizeList>(null);
-  React.useEffect(() => {
-    if (ref.current != null) {
-      ref.current.resetAfterIndex(0, true);
-    }
-  }, [data]);
-  return ref;
-}
-
 // Adapter for react-window
-const ListboxComponent = React.forwardRef<HTMLDivElement>(
-  function ListboxComponent(props, ref) {
-    const { children, ...other } = props;
-    const itemData = React.Children.toArray(children);
-    const theme = useTheme();
-    const smUp = useMediaQuery(theme.breakpoints.up("sm"), { noSsr: true });
-    const itemCount = itemData.length;
-    const itemSize = smUp ? 36 : 48;
+const ListboxComponent = React.forwardRef<
+  HTMLDivElement,
+  React.HTMLAttributes<HTMLElement>
+>(function ListboxComponent(props, ref) {
+  const { children, ...other } = props;
+  const itemData = children as unknown as OptionRow[];
+  const listRef = React.useContext(ListRefContext);
+  const theme = useTheme();
+  const smUp = useMediaQuery(theme.breakpoints.up("sm"), { noSsr: true });
+  const itemCount = itemData.length;
+  const itemSize = smUp ? 36 : 48;
+  const height = Math.min(itemCount, 8) * itemSize;
 
-    const getChildSize = (child: React.ReactNode) => {
-      if (React.isValidElement(child) && child.type === ListSubheader) {
-        return 48;
-      }
-      return itemSize;
-    };
-
-    const getHeight = () => {
-      if (itemCount > 8) {
-        return 8 * itemSize;
-      }
-      return itemData.map(getChildSize).reduce((a, b) => a + b, 0);
-    };
-
-    const gridRef = useResetCache(itemCount);
-
-    return (
-      <div ref={ref}>
-        <OuterElementContext.Provider value={other}>
-          <VariableSizeList
-            itemData={itemData}
-            height={getHeight() + 2 * LISTBOX_PADDING}
-            width="100%"
-            ref={gridRef}
-            outerElementType={OuterElementType}
-            innerElementType="ul"
-            itemSize={(index) => getChildSize(itemData[index])}
-            overscanCount={5}
-            itemCount={itemCount}
-          >
-            {renderRow}
-          </VariableSizeList>
-        </OuterElementContext.Provider>
-      </div>
-    );
-  }
-);
+  return (
+    <div ref={ref}>
+      <OuterElementContext.Provider value={other}>
+        <FixedSizeList
+          itemData={itemData}
+          height={height + 2 * LISTBOX_PADDING}
+          width="100%"
+          ref={listRef}
+          outerElementType={OuterElementType}
+          innerElementType="ul"
+          itemSize={itemSize}
+          overscanCount={5}
+          itemCount={itemCount}
+        >
+          {Row}
+        </FixedSizeList>
+      </OuterElementContext.Provider>
+    </div>
+  );
+});

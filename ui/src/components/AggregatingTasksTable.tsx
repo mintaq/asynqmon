@@ -1,14 +1,15 @@
-import Checkbox from "@material-ui/core/Checkbox";
-import IconButton from "@material-ui/core/IconButton";
-import TableCell from "@material-ui/core/TableCell";
-import TableRow from "@material-ui/core/TableRow";
-import Tooltip from "@material-ui/core/Tooltip";
-import ArchiveIcon from "@material-ui/icons/Archive";
-import DeleteIcon from "@material-ui/icons/Delete";
-import FileCopyOutlinedIcon from "@material-ui/icons/FileCopyOutlined";
-import MoreHorizIcon from "@material-ui/icons/MoreHoriz";
-import PlayArrowIcon from "@material-ui/icons/PlayArrow";
-import React from "react";
+import Box from "@mui/material/Box";
+import Checkbox from "@mui/material/Checkbox";
+import IconButton from "@mui/material/IconButton";
+import TableCell from "@mui/material/TableCell";
+import TableRow from "@mui/material/TableRow";
+import Tooltip from "@mui/material/Tooltip";
+import ArchiveIcon from "@mui/icons-material/Archive";
+import DeleteIcon from "@mui/icons-material/Delete";
+import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
+import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import React, { useCallback } from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useHistory } from "react-router-dom";
 import { taskRowsPerPageChange } from "../actions/settingsActions";
@@ -30,7 +31,7 @@ import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { prettifyPayload, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-import TasksTable, { RowProps, useRowStyles } from "./TasksTable";
+import TasksTable, { copyButtonClass, RowProps, rowSx } from "./TasksTable";
 
 function mapStateToProps(state: AppState) {
   return {
@@ -80,12 +81,11 @@ const columns: TableColumn[] = [
 
 function Row(props: RowProps) {
   const { task } = props;
-  const classes = useRowStyles();
   const history = useHistory();
   return (
     <TableRow
       key={task.id}
-      className={classes.root}
+      sx={rowSx.root}
       selected={props.isSelected}
       onClick={() => history.push(taskDetailsPath(task.queue, task.id))}
     >
@@ -93,6 +93,7 @@ function Row(props: RowProps) {
         <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
           <IconButton>
             <Checkbox
+              color="secondary"
               onChange={(event: React.ChangeEvent<HTMLInputElement>) =>
                 props.onSelectChange(event.target.checked)
               }
@@ -101,8 +102,8 @@ function Row(props: RowProps) {
           </IconButton>
         </TableCell>
       )}
-      <TableCell component="th" scope="row" className={classes.idCell}>
-        <div className={classes.IdGroup}>
+      <TableCell component="th" scope="row" sx={rowSx.idCell}>
+        <Box sx={rowSx.idGroup}>
           {uuidPrefix(task.id)}
           <Tooltip title="Copy full ID to clipboard">
             <IconButton
@@ -111,12 +112,13 @@ function Row(props: RowProps) {
                 navigator.clipboard.writeText(task.id);
               }}
               size="small"
-              className={classes.copyButton}
+              className={copyButtonClass}
+              sx={rowSx.smallButton}
             >
               <FileCopyOutlinedIcon fontSize="small" />
             </IconButton>
           </Tooltip>
-        </div>
+        </Box>
       </TableCell>
       <TableCell>{task.type}</TableCell>
       <TableCell>
@@ -131,7 +133,7 @@ function Row(props: RowProps) {
       {!window.READ_ONLY && (
         <TableCell
           align="center"
-          className={classes.actionCell}
+          sx={rowSx.actionCell}
           onMouseEnter={props.onActionCellEnter}
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
@@ -143,7 +145,7 @@ function Row(props: RowProps) {
                   onClick={props.onDeleteClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  className={classes.actionButton}
+                  sx={rowSx.actionButton}
                 >
                   <DeleteIcon fontSize="small" />
                 </IconButton>
@@ -153,7 +155,7 @@ function Row(props: RowProps) {
                   onClick={props.onArchiveClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  className={classes.actionButton}
+                  sx={rowSx.actionButton}
                 >
                   <ArchiveIcon fontSize="small" />
                 </IconButton>
@@ -163,14 +165,18 @@ function Row(props: RowProps) {
                   onClick={props.onRunClick}
                   disabled={task.requestPending || props.allActionPending}
                   size="small"
-                  className={classes.actionButton}
+                  sx={rowSx.actionButton}
                 >
                   <PlayArrowIcon fontSize="small" />
                 </IconButton>
               </Tooltip>
             </React.Fragment>
           ) : (
-            <IconButton size="small" onClick={props.onActionCellEnter}>
+            <IconButton
+              size="small"
+              sx={rowSx.smallButton}
+              onClick={props.onActionCellEnter}
+            >
               <MoreHorizIcon fontSize="small" />
             </IconButton>
           )}
@@ -181,8 +187,15 @@ function Row(props: RowProps) {
 }
 
 function AggregatingTasksTable(props: Props & ReduxProps) {
-  const listTasks = (qname: string, pgn?: PaginationOptions) =>
-    props.listAggregatingTasksAsync(qname, props.selectedGroup, pgn);
+  // TasksTable refetches whenever listTasks changes, so it must keep its
+  // identity across renders; a new function per render refetched after every
+  // response (about 30 requests a second).
+  const { listAggregatingTasksAsync, selectedGroup } = props;
+  const listTasks = useCallback(
+    (qname: string, pgn?: PaginationOptions) =>
+      listAggregatingTasksAsync(qname, selectedGroup, pgn),
+    [listAggregatingTasksAsync, selectedGroup]
+  );
 
   const deleteAllTasks = (qname: string) =>
     props.deleteAllAggregatingTasksAsync(qname, props.selectedGroup);

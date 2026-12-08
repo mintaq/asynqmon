@@ -1,22 +1,24 @@
 import React, { useState, useCallback } from "react";
-import { makeStyles } from "@material-ui/core/styles";
-import Table from "@material-ui/core/Table";
-import TableBody from "@material-ui/core/TableBody";
-import TableCell from "@material-ui/core/TableCell";
-import TableContainer from "@material-ui/core/TableContainer";
-import TableHead from "@material-ui/core/TableHead";
-import TableRow from "@material-ui/core/TableRow";
-import TableFooter from "@material-ui/core/TableFooter";
-import TablePagination from "@material-ui/core/TablePagination";
-import Paper from "@material-ui/core/Paper";
-import Checkbox from "@material-ui/core/Checkbox";
-import IconButton from "@material-ui/core/IconButton";
-import PlayArrowIcon from "@material-ui/icons/PlayArrow";
-import DeleteIcon from "@material-ui/icons/Delete";
-import ArchiveIcon from "@material-ui/icons/Archive";
-import CancelIcon from "@material-ui/icons/Cancel";
-import Alert from "@material-ui/lab/Alert";
-import AlertTitle from "@material-ui/lab/AlertTitle";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell, { tableCellClasses } from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow, { tableRowClasses } from "@mui/material/TableRow";
+import TableFooter from "@mui/material/TableFooter";
+import TablePagination, {
+  LabelDisplayedRowsArgs,
+} from "@mui/material/TablePagination";
+import Paper from "@mui/material/Paper";
+import Checkbox from "@mui/material/Checkbox";
+import IconButton from "@mui/material/IconButton";
+import Alert, { AlertColor } from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
+import { alpha, darken, lighten, SxProps, Theme } from "@mui/material/styles";
+import PlayArrowIcon from "@mui/icons-material/PlayArrow";
+import DeleteIcon from "@mui/icons-material/Delete";
+import ArchiveIcon from "@mui/icons-material/Archive";
+import CancelIcon from "@mui/icons-material/Cancel";
 import TablePaginationActions, {
   rowsPerPageOptions,
 } from "./TablePaginationActions";
@@ -26,22 +28,58 @@ import { TaskInfoExtended } from "../reducers/tasksReducer";
 import { TableColumn } from "../types/table";
 import { PaginationOptions } from "../api";
 import { TaskState } from "../types/taskState";
+import { isDarkTheme } from "../theme";
 
-const useStyles = makeStyles((theme) => ({
-  table: {
-    minWidth: 650,
+// MUI v4's small table cells had 24px of right padding (16px on the last
+// cell); the new MUI uses 16px on both sides. Checkbox cells and the
+// pagination cell (footer) are the same in both versions.
+const cellSelector = [
+  `.${tableCellClasses.sizeSmall}`,
+  `:not(.${tableCellClasses.paddingCheckbox})`,
+  `:not(.${tableCellClasses.footer})`,
+].join("");
+const tableSx: SxProps<Theme> = {
+  minWidth: 650,
+  [`& ${cellSelector}`]: {
+    paddingRight: "24px",
+    "&:last-child": { paddingRight: "16px" },
   },
-  stickyHeaderCell: {
-    background: theme.palette.background.paper,
-  },
-  alert: {
-    borderTopLeftRadius: 0,
-    borderTopRightRadius: 0,
-  },
-  pagination: {
-    border: "none",
-  },
-}));
+};
+
+// MUI v4's range label; the new default uses an en dash and locale number
+// formatting.
+const labelDisplayedRows = ({ from, to, count }: LabelDisplayedRowsArgs) =>
+  `${from}-${to} of ${count !== -1 ? count : `more than ${to}`}`;
+
+// Sticky header cells default to background.default.
+const headerCellSx: SxProps<Theme> = { bgcolor: "background.paper" };
+
+// MUI v4's standard Alert took its colours from palette[severity].main, the
+// new one takes them from .light. The alert sits flush under the table
+// header, so its top corners are square.
+export function alertSx(severity: AlertColor): SxProps<Theme> {
+  return (theme: Theme) => {
+    const main = theme.palette[severity].main;
+    const dark = isDarkTheme(theme);
+    return {
+      color: dark ? lighten(main, 0.6) : darken(main, 0.6),
+      bgcolor: dark ? darken(main, 0.9) : lighten(main, 0.9),
+      borderTopLeftRadius: 0,
+      borderTopRightRadius: 0,
+    };
+  };
+}
+
+// A count in a small rounded badge: task counts in the state chips, group
+// sizes in the group selector.
+export const countBadgeSx = (theme: Theme) => ({
+  fontSize: "12px",
+  color: "text.secondary",
+  bgcolor: isDarkTheme(theme) ? "grey.A400" : "background.default",
+  textAlign: "center",
+  padding: "3px 6px",
+  borderRadius: "10px",
+});
 
 interface Props {
   queue: string; // name of the queue.
@@ -77,7 +115,6 @@ interface Props {
 
 export default function TasksTable(props: Props) {
   const { pollInterval, listTasks, queue, pageSize } = props;
-  const classes = useStyles();
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string>("");
@@ -195,7 +232,7 @@ export default function TasksTable(props: Props) {
 
   if (props.error.length > 0) {
     return (
-      <Alert severity="error" className={classes.alert}>
+      <Alert severity="error" sx={alertSx("error")}>
         <AlertTitle>Error</AlertTitle>
         {props.error}
       </Alert>
@@ -203,7 +240,7 @@ export default function TasksTable(props: Props) {
   }
   if (props.tasks.length === 0) {
     return (
-      <Alert severity="info" className={classes.alert}>
+      <Alert severity="info" sx={alertSx("info")}>
         <AlertTitle>Info</AlertTitle>
         {props.taskState === "aggregating" ? (
           <div>Selected group is empty.</div>
@@ -228,24 +265,24 @@ export default function TasksTable(props: Props) {
       <TableContainer component={Paper}>
         <Table
           stickyHeader={true}
-          className={classes.table}
+          sx={tableSx}
           aria-label={`${props.taskState} tasks table`}
           size="small"
         >
           <TableHead>
             <TableRow>
               {!window.READ_ONLY && (
-                <TableCell
-                  padding="checkbox"
-                  classes={{ stickyHeader: classes.stickyHeaderCell }}
-                >
+                <TableCell padding="checkbox" sx={headerCellSx}>
                   <IconButton>
                     <Checkbox
+                      color="secondary"
                       indeterminate={numSelected > 0 && numSelected < rowCount}
                       checked={rowCount > 0 && numSelected === rowCount}
                       onChange={handleSelectAllClick}
-                      inputProps={{
-                        "aria-label": "select all tasks shown in the table",
+                      slotProps={{
+                        input: {
+                          "aria-label": "select all tasks shown in the table",
+                        },
                       }}
                     />
                   </IconButton>
@@ -260,7 +297,7 @@ export default function TasksTable(props: Props) {
                   <TableCell
                     key={col.label}
                     align={col.align}
-                    classes={{ stickyHeader: classes.stickyHeaderCell }}
+                    sx={headerCellSx}
                   >
                     {col.label}
                   </TableCell>
@@ -307,14 +344,17 @@ export default function TasksTable(props: Props) {
                 count={props.totalTaskCount}
                 rowsPerPage={pageSize}
                 page={page}
-                SelectProps={{
-                  inputProps: { "aria-label": "rows per page" },
-                  native: true,
+                labelDisplayedRows={labelDisplayedRows}
+                slotProps={{
+                  select: {
+                    inputProps: { "aria-label": "rows per page" },
+                    native: true,
+                  },
                 }}
                 onPageChange={handlePageChange}
                 onRowsPerPageChange={handleRowsPerPageChange}
                 ActionsComponent={TablePaginationActions}
-                className={classes.pagination}
+                sx={{ border: "none" }}
               />
             </TableRow>
           </TableFooter>
@@ -324,43 +364,45 @@ export default function TasksTable(props: Props) {
   );
 }
 
-export const useRowStyles = makeStyles((theme) => ({
-  root: {
+// Class name of the "copy full ID" button in a row's ID cell. The row's
+// styles hide the button until the row is hovered.
+export const copyButtonClass = "TaskRow-copyButton";
+
+// Styles shared by the rows of every task table (see each table's Row).
+export const rowSx: Record<
+  "root" | "actionCell" | "actionButton" | "smallButton" | "idCell" | "idGroup",
+  SxProps<Theme>
+> = {
+  root: (theme: Theme) => ({
     cursor: "pointer",
-    "& #copy-button": {
+    [`& .${copyButtonClass}`]: {
       display: "none",
     },
     "&:hover": {
       boxShadow: theme.shadows[2],
-      "& #copy-button": {
+      [`& .${copyButtonClass}`]: {
         display: "inline-block",
       },
     },
-    "&:hover $copyButton": {
-      display: "inline-block",
-    },
-    "&:hover td": {
+    [`&:hover .${tableCellClasses.root}`]: {
       borderBottomColor: theme.palette.background.paper,
     },
-  },
-  actionCell: {
-    width: "140px",
-  },
-  actionButton: {
-    marginLeft: 3,
-    marginRight: 3,
-  },
-  idCell: {
-    width: "200px",
-  },
-  copyButton: {
-    display: "none",
-  },
-  IdGroup: {
-    display: "flex",
-    alignItems: "center",
-  },
-}));
+    // MUI v4 shaded a selected row with the secondary colour, the new MUI
+    // uses the primary one.
+    [`&.${tableRowClasses.selected}, &.${tableRowClasses.selected}:hover`]: {
+      backgroundColor: alpha(
+        theme.palette.secondary.main,
+        theme.palette.action.selectedOpacity
+      ),
+    },
+  }),
+  actionCell: { width: "140px" },
+  // v4's small IconButton had 3px of padding, the new one has 5px.
+  actionButton: { mx: "3px", p: "3px" },
+  smallButton: { p: "3px" },
+  idCell: { width: "200px" },
+  idGroup: { display: "flex", alignItems: "center" },
+};
 
 export interface RowProps {
   key: string;

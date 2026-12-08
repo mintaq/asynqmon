@@ -1,14 +1,14 @@
 import React from "react";
-import { makeStyles } from "@material-ui/core/styles";
-import Button from "@material-ui/core/Button";
-import ButtonGroup from "@material-ui/core/ButtonGroup";
-import ArrowDropDownIcon from "@material-ui/icons/ArrowDropDown";
-import ClickAwayListener from "@material-ui/core/ClickAwayListener";
-import Grow from "@material-ui/core/Grow";
-import Paper from "@material-ui/core/Paper";
-import Popper from "@material-ui/core/Popper";
-import MenuItem from "@material-ui/core/MenuItem";
-import MenuList from "@material-ui/core/MenuList";
+import Button from "@mui/material/Button";
+import ButtonGroup from "@mui/material/ButtonGroup";
+import ClickAwayListener from "@mui/material/ClickAwayListener";
+import Grow from "@mui/material/Grow";
+import Paper from "@mui/material/Paper";
+import Popper from "@mui/material/Popper";
+import MenuItem, { menuItemClasses } from "@mui/material/MenuItem";
+import MenuList from "@mui/material/MenuList";
+import { SxProps, Theme } from "@mui/material/styles";
+import ArrowDropDownIcon from "@mui/icons-material/ArrowDropDown";
 import { isDarkTheme } from "../theme";
 
 interface Option {
@@ -22,23 +22,23 @@ interface Props {
   onSelect: (key: string) => void;
 }
 
-const useStyles = makeStyles((theme) => ({
-  popper: {
-    zIndex: 2,
+const buttonSx: SxProps<Theme> = (theme) => ({
+  bgcolor: isDarkTheme(theme) ? "grey.A400" : "background.default",
+  color: "text.primary",
+  "&:hover": {
+    bgcolor: "action.hover",
   },
-  buttonContained: {
-    backgroundColor: isDarkTheme(theme)
-      ? "#303030"
-      : theme.palette.background.default,
-    color: theme.palette.text.primary,
-    "&:hover": {
-      backgroundColor: theme.palette.action.hover,
-    },
+});
+
+// MUI v4 shaded the selected item grey (action.selected), the new MUI tints
+// it with the primary colour.
+const menuItemSx: SxProps<Theme> = {
+  [`&.${menuItemClasses.selected}, &.${menuItemClasses.selected}:hover`]: {
+    bgcolor: "action.selected",
   },
-}));
+};
 
 export default function SplitButton(props: Props) {
-  const classes = useStyles();
   const [open, setOpen] = React.useState<boolean>(false);
   const anchorRef = React.useRef<HTMLDivElement>(null);
   const [selectedKey, setSelectedKey] = React.useState<string>(
@@ -58,7 +58,7 @@ export default function SplitButton(props: Props) {
     setOpen((prevOpen) => !prevOpen);
   };
 
-  const handleClose = (event: React.MouseEvent<Document, MouseEvent>) => {
+  const handleClose = (event: MouseEvent | TouchEvent) => {
     if (
       anchorRef.current &&
       anchorRef.current.contains(event.target as HTMLElement)
@@ -70,16 +70,19 @@ export default function SplitButton(props: Props) {
 
   const selectedOpt = props.options.find((opt) => opt.key === selectedKey);
 
+  // color="inherit" keeps the grey divider between the two buttons (MUI v4's
+  // default); the new MUI's default colour, primary, draws it in primary.dark.
   return (
     <>
       <ButtonGroup
         variant="contained"
+        color="inherit"
         ref={anchorRef}
         aria-label="split button"
         size="small"
         disableElevation
       >
-        <Button classes={{ contained: classes.buttonContained }}>
+        <Button sx={buttonSx}>
           {selectedOpt ? selectedOpt.label : "Select Option"}
         </Button>
         <Button
@@ -89,7 +92,7 @@ export default function SplitButton(props: Props) {
           aria-label="select option"
           aria-haspopup="menu"
           onClick={handleToggle}
-          classes={{ contained: classes.buttonContained }}
+          sx={buttonSx}
         >
           <ArrowDropDownIcon />
         </Button>
@@ -100,7 +103,7 @@ export default function SplitButton(props: Props) {
         role={undefined}
         transition
         disablePortal
-        className={classes.popper}
+        sx={{ zIndex: 2 }}
       >
         {({ TransitionProps, placement }) => (
           <Grow
@@ -117,6 +120,7 @@ export default function SplitButton(props: Props) {
                     <MenuItem
                       key={opt.key}
                       selected={opt.key === selectedKey}
+                      sx={menuItemSx}
                       onClick={(event) => handleMenuItemClick(event, opt.key)}
                     >
                       {opt.label}
