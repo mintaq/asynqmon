@@ -5,11 +5,7 @@ import TableCell, { tableCellClasses } from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import {
-  listSchedulerEnqueueEvents,
-  ListSchedulerEnqueueEventsResponse,
-  SchedulerEnqueueEvent,
-} from "../api";
+import { listSchedulerEnqueueEvents, SchedulerEnqueueEvent } from "../api";
 import { queryKeys } from "../queryKeys";
 import { timeAgo } from "../utils";
 
@@ -24,11 +20,19 @@ const tableSx = {
   },
 } as const;
 
-// Newest first, whatever order the server sends.
-function newestFirst(
-  resp: ListSchedulerEnqueueEventsResponse
+// mergeEvents adds fetched events to those already loaded, one per task ID,
+// newest first whatever order the server sends (v0.7.2's uniqBy + sort).
+function mergeEvents(
+  loaded: SchedulerEnqueueEvent[],
+  fetched: SchedulerEnqueueEvent[]
 ): SchedulerEnqueueEvent[] {
-  return [...resp.events].sort(
+  const byTaskId = new Map<string, SchedulerEnqueueEvent>();
+  for (const e of [...loaded, ...fetched]) {
+    if (!byTaskId.has(e.task_id)) {
+      byTaskId.set(e.task_id, e);
+    }
+  }
+  return Array.from(byTaskId.values()).sort(
     (e1, e2) => Date.parse(e2.enqueued_at) - Date.parse(e1.enqueued_at)
   );
 }
@@ -37,13 +41,22 @@ interface Props {
   entryId: string; // Scheduler Entry ID
 }
 
-// Fetched each time the history modal opens (staleTime 0), not polled.
+// Fetched each time the history modal opens (staleTime 0), not polled. The
+// server returns only an entry's latest events, so, as in v0.7.2, each fetch
+// is merged into the events already in the cache, and the cache keeps them
+// for the whole page session (gcTime Infinity): reopening the history shows
+// every event seen since the page loaded.
 export default function SchedulerEnqueueEventsTable(props: Props) {
   const { entryId } = props;
+  const queryKey = queryKeys.schedulerEnqueueEvents(entryId);
   const { data: events = [] } = useQuery({
-    queryKey: queryKeys.schedulerEnqueueEvents(entryId),
-    queryFn: () => listSchedulerEnqueueEvents(entryId),
-    select: newestFirst,
+    queryKey,
+    queryFn: async ({ client }) =>
+      mergeEvents(
+        client.getQueryData<SchedulerEnqueueEvent[]>(queryKey) ?? [],
+        (await listSchedulerEnqueueEvents(entryId)).events
+      ),
+    gcTime: Infinity,
   });
 
   // TODO: loading state UI
