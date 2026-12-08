@@ -23,7 +23,7 @@ RUN yarn install --frozen-lockfile && yarn build
 # Building a backend.
 #
 
-FROM golang:1.18-alpine AS backend
+FROM golang:1.27-alpine AS backend
 
 # Move to a working directory (/build).
 WORKDIR /build

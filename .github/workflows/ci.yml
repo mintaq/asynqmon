@@ -19,8 +19,8 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # Not go-version-file: go.mod still says `go 1.16` (inherited from
-      # upstream), which is too old for the go-redis v9 dependency.
+      # Not go-version-file: go.mod's `go` line is the minimum we promise
+      # library consumers, not the version we want to test with.
       - uses: actions/setup-go@v7
         with:
           go-version: stable
