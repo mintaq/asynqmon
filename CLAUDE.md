@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What this repo is
 
-A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. The Go code still behaves exactly like v0.7.2. The UI still looks the same, but its dependencies have been cleaned up (#12): axios 1.x, Roboto bundled instead of loaded from Google Fonts, CRA test scaffolding removed, and Vite instead of Create React App (#13). Upstream history uses `(ui):` for UI-only commits.
+A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), the web UI for the asynq Redis task queue, forked at upstream v0.7.2 (`d1b8894`). `origin` is `mintaq/asynqmon`. The Go code still behaves exactly like v0.7.2. The UI still looks the same, but its dependencies have been cleaned up (#12): axios 1.x, Roboto bundled instead of loaded from Google Fonts, CRA test scaffolding removed, Vite instead of Create React App (#13), MUI 9 instead of Material-UI v4 (#14–#17) and React 19 (#17). Upstream history uses `(ui):` for UI-only commits.
 
 - **The module path is `github.com/mintaq/asynqmon`** (`go.mod`, every internal import, the README examples). Upstream code or snippets pasted in still say `hibiken/asynqmon` and need renaming.
 - **Releases are Go module tags only**, starting at `v0.8.0`. The README says this fork publishes no binaries or Docker images. Once `proxy.golang.org` has cached a tag, its content is fixed: never delete and re-push a tag, release a new patch version instead. `gh release create --target` needs the full 40-character SHA or a branch name.
@@ -25,7 +25,7 @@ make docker                          # build image and run it against host.docke
 ./asynqmon --redis-addr=localhost:6379 --port=8080   # flags also read from env: REDIS_URL, PORT, READ_ONLY, ...
 ```
 
-UI, from `ui/` (Vite 8, React 17, Redux Toolkit, MUI 9 (Material-UI v4 still installed, unused), TypeScript 5.9):
+UI, from `ui/` (Vite 8, React 19, Redux Toolkit 2, MUI 9, TypeScript 5.9):
 
 ```bash
 yarn install
@@ -66,7 +66,9 @@ tools/screenshots/capture.sh http://localhost:8080 docs/screenshots/<name>   # h
 
 Only `index.html` gets the real root path. URLs inside the JS or CSS bundle are never rendered, so `experimental.renderBuiltUrl` in `vite.config.mts` makes them relative to the file that holds them (`new URL("x.woff2", import.meta.url)` in JS). Asset files imported from JS or CSS therefore load under any root path. For the same reason the build is one JS file (`codeSplitting: false`): don't add lazy routes or dynamic `import()` without first deriving chunk URLs from `window.ROOT_PATH`. `TestEmbeddedUIBundle` in `static_test.go` checks the committed `ui/build` for both rules. `ui/src/fonts.ts` imports the Roboto woff2 files and injects the `@font-face` rules itself, because `@fontsource`'s CSS would also ship a `.woff` fallback for every file. The UI must make no requests outside its own origin.
 
-**UI styling.** Every view and component uses `@mui/material` 9 (Emotion; `sx`/`styled`, no `makeStyles`). The old `@material-ui/*` v4 packages (JSS) are still installed but nothing imports them except `theme/v4Bridge.tsx`. Both themes are built from one set of tokens in `ui/src/theme/tokens.ts`: `theme/index.ts` builds the MUI 9 theme (plus app-specific values on `theme.shell`), and `theme/v4Bridge.tsx` builds the v4 theme and wraps the tree. The bridge also prefixes v4's class names with `v4-`, because both versions put global class names such as `MuiPaper-root` on their elements and v4's CSS would otherwise style MUI 9 components. `StyledEngineProvider injectFirst` puts Emotion's styles before JSS. `package.json` pins `react-is` to React's version through `resolutions`, as MUI requires for React below 19. The bridge, its use in `App.tsx` and the v4 packages can now be removed together.
+**UI styling.** Every view and component uses `@mui/material` 9 (Emotion; `sx`/`styled`, no `makeStyles`, no JSS). Colours, fonts, radii, spacing and breakpoints live in `ui/src/theme/tokens.ts`, and `theme/index.ts` builds the MUI theme from them (plus app-specific values on `theme.shell`). The UI still copies upstream v0.7.2's Material-UI v4 look: where MUI 9's defaults differ, the v4 value is written out in the tokens or next to the component, with a comment saying so.
+
+**React 19.** The root is `createRoot` in `ui/src/index.tsx`, inside `StrictMode`, so on the dev server every effect runs twice on mount (polling fetches twice at first). Don't use `defaultProps` on function components (use default values), and don't put `key` in a props object that gets spread into JSX (`TasksTable` wraps each `renderRow` result in a keyed `Fragment` for this reason). The reducers take their own action unions, which redux 5's types can't map to a preloaded state, so `store.ts` casts the root reducer to give `configureStore` the preloaded state type.
 
 **UI state.** Redux Toolkit with hand-written thunks: `ui/src/api.ts` (axios calls, one per route) → `actions/*Actions.ts` (thunks that dispatch BEGIN/SUCCESS/ERROR action types) → `reducers/*Reducer.ts` → `views/*View.tsx` and `components/`. Task tables for every state share `components/TasksTable.tsx` and differ only through `renderRow` and the optional action props.
 
