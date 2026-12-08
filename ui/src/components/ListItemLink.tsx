@@ -4,7 +4,7 @@ import ListItemIcon from "@mui/material/ListItemIcon";
 import ListItemText from "@mui/material/ListItemText";
 import Tooltip from "@mui/material/Tooltip";
 import { alpha, Theme } from "@mui/material/styles";
-import { useRouteMatch, Link as RouterLink } from "react-router-dom";
+import { useMatch, Link as RouterLink } from "react-router";
 import { isDarkTheme } from "../theme";
 
 // The selected item is drawn in the accent colour: primary in light mode,
@@ -20,12 +20,7 @@ interface Props {
 
 function ListItemLink(props: Props): ReactElement {
   const { icon, primary, to } = props;
-  const isMatch = useRouteMatch({
-    path: to,
-    strict: true,
-    sensitive: true,
-    exact: true,
-  });
+  const isMatch = useMatch({ path: to, caseSensitive: true, end: true });
   return (
     <li>
       <Tooltip title={primary} placement="right">

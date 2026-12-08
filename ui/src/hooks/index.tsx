@@ -1,5 +1,5 @@
 import { useEffect, useMemo } from "react";
-import { useLocation } from "react-router-dom";
+import { useLocation } from "react-router";
 
 // usePolling repeatedly calls doFn with a fix time delay specified
 // by interval (in millisecond).

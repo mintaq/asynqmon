@@ -11,7 +11,7 @@ import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import React, { useCallback } from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { useHistory } from "react-router-dom";
+import { useNavigate } from "react-router";
 import { taskRowsPerPageChange } from "../actions/settingsActions";
 import {
   archiveAggregatingTaskAsync,
@@ -81,13 +81,13 @@ const columns: TableColumn[] = [
 
 function Row(props: RowProps) {
   const { task } = props;
-  const history = useHistory();
+  const navigate = useNavigate();
   return (
     <TableRow
       key={task.id}
       sx={rowSx.root}
       selected={props.isSelected}
-      onClick={() => history.push(taskDetailsPath(task.queue, task.id))}
+      onClick={() => navigate(taskDetailsPath(task.queue, task.id))}
     >
       {!window.READ_ONLY && (
         <TableCell padding="checkbox" onClick={(e) => e.stopPropagation()}>
