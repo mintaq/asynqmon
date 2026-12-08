@@ -1,13 +1,12 @@
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import Container from "@material-ui/core/Container";
-import { makeStyles } from "@material-ui/core/styles";
-import Grid from "@material-ui/core/Grid";
-import Typography from "@material-ui/core/Typography";
-import Card from "@material-ui/core/Card";
-import CardContent from "@material-ui/core/CardContent";
-import Alert from "@material-ui/lab/Alert";
-import AlertTitle from "@material-ui/lab/AlertTitle";
+import Container from "@mui/material/Container";
+import Grid from "@mui/material/Grid";
+import Typography from "@mui/material/Typography";
+import Card from "@mui/material/Card";
+import CardContent from "@mui/material/CardContent";
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
 import SyntaxHighlighter from "../components/SyntaxHighlighter";
 import { getRedisInfoAsync } from "../actions/redisInfoActions";
 import { usePolling } from "../hooks";
@@ -15,14 +14,7 @@ import { AppState } from "../store";
 import { timeAgoUnix } from "../utils";
 import { RedisInfo } from "../api";
 import QueueLocationTable from "../components/QueueLocationTable";
-import Link from "@material-ui/core/Link";
-
-const useStyles = makeStyles((theme) => ({
-  container: {
-    paddingTop: theme.spacing(4),
-    paddingBottom: theme.spacing(4),
-  },
-}));
+import Link from "@mui/material/Link";
 
 function mapStateToProps(state: AppState) {
   return {
@@ -43,7 +35,6 @@ const connector = connect(mapStateToProps, { getRedisInfoAsync });
 type Props = ConnectedProps<typeof connector>;
 
 function RedisInfoView(props: Props) {
-  const classes = useStyles();
   const {
     pollInterval,
     getRedisInfoAsync,
@@ -64,11 +55,11 @@ function RedisInfoView(props: Props) {
   // - Errors (rejected_connections)
 
   return (
-    <Container maxWidth="lg" className={classes.container}>
+    <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
       <Grid container spacing={3}>
         {props.error === "" ? (
           <>
-            <Grid item xs={12}>
+            <Grid size={12}>
               <Typography variant="h5" color="textPrimary">
                 {redisClusterEnabled ? "Redis Cluster Info" : "Redis Info"}
               </Typography>
@@ -79,7 +70,7 @@ function RedisInfoView(props: Props) {
               )}
             </Grid>
             {queueLocations && queueLocations.length > 0 && (
-              <Grid item xs={12}>
+              <Grid size={12}>
                 <Typography variant="h6" color="textSecondary">
                   Queue Location in Cluster
                 </Typography>
@@ -88,9 +79,10 @@ function RedisInfoView(props: Props) {
             )}
             {redisClusterNodesRaw && (
               <>
-                <Grid item xs={12}>
+                <Grid size={12}>
                   <Typography variant="h6" color="textSecondary">
                     <Link
+                      underline="hover"
                       href="https://redis.io/commands/cluster-nodes"
                       target="_"
                     >
@@ -109,17 +101,22 @@ function RedisInfoView(props: Props) {
             )}
             {redisInfoRaw && (
               <>
-                <Grid item xs={6}>
+                <Grid size={6}>
                   <Typography variant="h6" color="textSecondary">
                     {redisClusterEnabled ? (
                       <Link
+                        underline="hover"
                         href="https://redis.io/commands/cluster-info"
                         target="_"
                       >
                         CLUSTER INFO
                       </Link>
                     ) : (
-                      <Link href="https://redis.io/commands/info" target="_">
+                      <Link
+                        underline="hover"
+                        href="https://redis.io/commands/info"
+                        target="_"
+                      >
                         INFO
                       </Link>
                     )}{" "}
@@ -133,7 +130,7 @@ function RedisInfoView(props: Props) {
             )}
           </>
         ) : (
-          <Grid item xs={12}>
+          <Grid size={12}>
             <Alert severity="error">
               <AlertTitle>Error</AlertTitle>
               Could not retrieve redis live data —{" "}
@@ -150,78 +147,78 @@ function RedisMetricCards(props: { redisInfo: RedisInfo }) {
   const { redisInfo } = props;
   return (
     <>
-      <Grid item xs={12}>
+      <Grid size={12}>
         <Typography variant="h6" color="textSecondary">
           Server
         </Typography>
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard title="Version" content={redisInfo.redis_version} />
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard
           title="Uptime"
           content={`${redisInfo.uptime_in_days} days`}
         />
       </Grid>
-      <Grid item xs={6} />
-      <Grid item xs={12}>
+      <Grid size={6} />
+      <Grid size={12}>
         <Typography variant="h6" color="textSecondary">
           Memory
         </Typography>
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard title="Used Memory" content={redisInfo.used_memory_human} />
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard
           title="Peak Memory Used"
           content={redisInfo.used_memory_peak_human}
         />
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard
           title="Memory Fragmentation Ratio"
           content={redisInfo.mem_fragmentation_ratio}
         />
       </Grid>
-      <Grid item xs={3} />
-      <Grid item xs={12}>
+      <Grid size={3} />
+      <Grid size={12}>
         <Typography variant="h6" color="textSecondary">
           Connections
         </Typography>
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard
           title="Connected Clients"
           content={redisInfo.connected_clients}
         />
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard
           title="Connected Replicas"
           content={redisInfo.connected_slaves}
         />
       </Grid>
-      <Grid item xs={6} />
-      <Grid item xs={12}>
+      <Grid size={6} />
+      <Grid size={12}>
         <Typography variant="h6" color="textSecondary">
           Persistence
         </Typography>
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard
           title="Last Save to Disk"
           content={timeAgoUnix(parseInt(redisInfo.rdb_last_save_time))}
         />
       </Grid>
-      <Grid item xs={3}>
+      <Grid size={3}>
         <MetricCard
           title="Number of Changes Since Last Dump"
           content={redisInfo.rdb_changes_since_last_save}
         />
       </Grid>
-      <Grid item xs={6} />
+      <Grid size={6} />
     </>
   );
 }

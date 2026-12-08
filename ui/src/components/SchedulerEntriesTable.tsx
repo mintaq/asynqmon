@@ -1,55 +1,35 @@
 import React, { useState } from "react";
-import clsx from "clsx";
-import { makeStyles } from "@material-ui/core/styles";
-import IconButton from "@material-ui/core/IconButton";
-import Table from "@material-ui/core/Table";
-import TableBody from "@material-ui/core/TableBody";
-import TableCell from "@material-ui/core/TableCell";
-import TableContainer from "@material-ui/core/TableContainer";
-import TableHead from "@material-ui/core/TableHead";
-import TableRow from "@material-ui/core/TableRow";
-import Modal from "@material-ui/core/Modal";
-import Typography from "@material-ui/core/Typography";
-import Tooltip from "@material-ui/core/Tooltip";
-import HistoryIcon from "@material-ui/icons/History";
-import Alert from "@material-ui/lab/Alert";
-import AlertTitle from "@material-ui/lab/AlertTitle";
+import Box from "@mui/material/Box";
+import IconButton from "@mui/material/IconButton";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import TableSortLabel from "@mui/material/TableSortLabel";
+import Modal from "@mui/material/Modal";
+import Typography from "@mui/material/Typography";
+import Tooltip from "@mui/material/Tooltip";
+import HistoryIcon from "@mui/icons-material/History";
+import Alert from "@mui/material/Alert";
+import AlertTitle from "@mui/material/AlertTitle";
 import { SortDirection, SortableTableColumn } from "../types/table";
-import TableSortLabel from "@material-ui/core/TableSortLabel";
 import SyntaxHighlighter from "./SyntaxHighlighter";
 import { SchedulerEntry } from "../api";
 import { timeAgo, durationBefore, prettifyPayload } from "../utils";
 import SchedulerEnqueueEventsTable from "./SchedulerEnqueueEventsTable";
 
-const useStyles = makeStyles((theme) => ({
-  table: {
-    minWidth: 650,
-  },
-  noBorder: {
-    border: "none",
-  },
-  fixedCell: {
-    position: "sticky",
-    zIndex: 1,
-    left: 0,
-    background: theme.palette.background.paper,
-  },
-  modal: {
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  modalContent: {
-    background: theme.palette.background.paper,
-    padding: theme.spacing(2),
-    width: "540px",
-    outline: "none",
-    borderRadius: theme.shape.borderRadius,
-  },
-  eventsTable: {
-    maxHeight: "80vh",
-  },
-}));
+// Rows have no bottom border. Naming the cell elements makes the rule more
+// specific than TableCell's own border.
+const rowSx = { "& > td, & > th": { borderBottom: "unset" } } as const;
+
+const fixedCellSx = {
+  position: "sticky",
+  zIndex: 1,
+  left: 0,
+  bgcolor: "background.paper",
+} as const;
 
 enum SortBy {
   EntryId,
@@ -130,7 +110,6 @@ interface Props {
 }
 
 export default function SchedulerEntriesTable(props: Props) {
-  const classes = useStyles();
   const [sortBy, setSortBy] = useState<SortBy>(SortBy.EntryId);
   const [sortDir, setSortDir] = useState<SortDirection>(SortDirection.Asc);
   const [activeEntryId, setActiveEntryId] = useState<string>("");
@@ -203,14 +182,14 @@ export default function SchedulerEntriesTable(props: Props) {
   return (
     <>
       <TableContainer>
-        <Table className={classes.table} aria-label="scheduler entries table">
+        <Table sx={{ minWidth: 650 }} aria-label="scheduler entries table">
           <TableHead>
             <TableRow>
               {colConfigs.map((cfg, i) => (
                 <TableCell
                   key={cfg.key}
                   align={cfg.align}
-                  className={clsx(i === 0 && classes.fixedCell)}
+                  sx={i === 0 ? fixedCellSx : undefined}
                 >
                   <TableSortLabel
                     active={cfg.sortBy === sortBy}
@@ -237,14 +216,26 @@ export default function SchedulerEntriesTable(props: Props) {
         <Modal
           open={activeEntryId !== ""}
           onClose={() => setActiveEntryId("")}
-          className={classes.modal}
+          sx={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
         >
-          <div className={classes.modalContent}>
+          <Box
+            sx={{
+              bgcolor: "background.paper",
+              p: 2,
+              width: "540px",
+              outline: "none",
+              borderRadius: 1,
+            }}
+          >
             <Typography variant="h6" gutterBottom color="textPrimary">
               Recent History
             </Typography>
             <SchedulerEnqueueEventsTable entryId={activeEntryId} />
-          </div>
+          </Box>
         </Modal>
       </TableContainer>
     </>
@@ -257,49 +248,28 @@ interface RowProps {
   onShowHistoryClick: () => void;
 }
 
-const useRowStyles = makeStyles((theme) => ({
-  rowRoot: {
-    "& > *": {
-      borderBottom: "unset",
-    },
-  },
-  noBorder: {
-    border: "none",
-  },
-}));
-
 function Row(props: RowProps) {
   const { entry, isLastRow } = props;
-  const classes = useRowStyles();
+  const cellSx = isLastRow ? { border: "none" } : undefined;
   return (
-    <TableRow className={classes.rowRoot}>
-      <TableCell
-        component="th"
-        scope="row"
-        className={clsx(isLastRow && classes.noBorder)}
-      >
+    <TableRow sx={rowSx}>
+      <TableCell component="th" scope="row" sx={cellSx}>
         {entry.id}
       </TableCell>
-      <TableCell className={clsx(isLastRow && classes.noBorder)}>
-        {entry.spec}
-      </TableCell>
-      <TableCell className={clsx(isLastRow && classes.noBorder)}>
-        {entry.task_type}
-      </TableCell>
-      <TableCell className={clsx(isLastRow && classes.noBorder)}>
+      <TableCell sx={cellSx}>{entry.spec}</TableCell>
+      <TableCell sx={cellSx}>{entry.task_type}</TableCell>
+      <TableCell sx={cellSx}>
         <SyntaxHighlighter language="json">
           {prettifyPayload(entry.task_payload)}
         </SyntaxHighlighter>
       </TableCell>
-      <TableCell className={clsx(isLastRow && classes.noBorder)}>
+      <TableCell sx={cellSx}>
         <SyntaxHighlighter language="go">
           {entry.options.length > 0 ? entry.options.join(", ") : "No options"}
         </SyntaxHighlighter>
       </TableCell>
-      <TableCell className={clsx(isLastRow && classes.noBorder)}>
-        {durationBefore(entry.next_enqueue_at)}
-      </TableCell>
-      <TableCell className={clsx(isLastRow && classes.noBorder)}>
+      <TableCell sx={cellSx}>{durationBefore(entry.next_enqueue_at)}</TableCell>
+      <TableCell sx={cellSx}>
         {entry.prev_enqueue_at ? timeAgo(entry.prev_enqueue_at) : "N/A"}
       </TableCell>
       <TableCell>
@@ -307,6 +277,7 @@ function Row(props: RowProps) {
           <IconButton
             aria-label="expand row"
             size="small"
+            sx={{ p: "3px" }} // MUI v4's small padding
             onClick={props.onShowHistoryClick}
           >
             <HistoryIcon />

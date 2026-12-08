@@ -9,7 +9,7 @@ import {
   Legend,
   ResponsiveContainer,
 } from "recharts";
-import { useTheme, Theme } from "@material-ui/core/styles";
+import { useTheme } from "@mui/material/styles";
 import { DailyStat } from "../api";
 
 interface Props {
@@ -25,7 +25,7 @@ interface ChartData {
 
 export default function DailyStatsChart(props: Props) {
   const data = makeChartData(props.data, props.numDays);
-  const theme = useTheme<Theme>();
+  const theme = useTheme();
   return (
     <ResponsiveContainer>
       <LineChart data={data}>

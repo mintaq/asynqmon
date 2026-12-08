@@ -1,25 +1,26 @@
 import React, { useEffect } from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { makeStyles } from "@material-ui/core/styles";
-import Table from "@material-ui/core/Table";
-import TableBody from "@material-ui/core/TableBody";
-import TableCell from "@material-ui/core/TableCell";
-import TableContainer from "@material-ui/core/TableContainer";
-import TableHead from "@material-ui/core/TableHead";
-import TableRow from "@material-ui/core/TableRow";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell, { tableCellClasses } from "@mui/material/TableCell";
+import TableContainer from "@mui/material/TableContainer";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
 import { AppState } from "../store";
 import { getEnqueueEventsEntry } from "../reducers/schedulerEntriesReducer";
 import { listSchedulerEnqueueEventsAsync } from "../actions/schedulerEntriesActions";
 import { timeAgo } from "../utils";
 
-const useStyles = makeStyles((theme) => ({
-  table: {
-    height: "80vh",
+// Sticky header cells use background.default; the table sits on a paper.
+const headerCellSx = { bgcolor: "background.paper" } as const;
+
+// MUI v4's small cells had 24px of right padding, except in the last column.
+const tableSx = {
+  [`& .${tableCellClasses.sizeSmall}`]: {
+    pr: 3,
+    "&:last-child": { pr: 2 },
   },
-  stickyHeaderCell: {
-    background: theme.palette.background.paper,
-  },
-}));
+} as const;
 
 function mapStateToProps(state: AppState, ownProps: Props) {
   return {
@@ -36,7 +37,6 @@ interface Props {
 }
 
 function SchedulerEnqueueEventsTable(props: Props & ReduxProps) {
-  const classes = useStyles();
   const { listSchedulerEnqueueEventsAsync, entryId, events } = props;
 
   useEffect(() => {
@@ -48,20 +48,17 @@ function SchedulerEnqueueEventsTable(props: Props & ReduxProps) {
   // TODO: "Load More" button OR infinite scroll
 
   return (
-    <TableContainer className={classes.table}>
+    <TableContainer sx={{ height: "80vh" }}>
       <Table
         stickyHeader
+        sx={tableSx}
         aria-label="scheduler enqueue events table"
         size="small"
       >
         <TableHead>
           <TableRow>
-            <TableCell classes={{ stickyHeader: classes.stickyHeaderCell }}>
-              Enqueued
-            </TableCell>
-            <TableCell classes={{ stickyHeader: classes.stickyHeaderCell }}>
-              Task ID
-            </TableCell>
+            <TableCell sx={headerCellSx}>Enqueued</TableCell>
+            <TableCell sx={headerCellSx}>Task ID</TableCell>
           </TableRow>
         </TableHead>
         <TableBody>

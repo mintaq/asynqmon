@@ -43,6 +43,14 @@ export function themeOptions(mode: ThemeMode): ThemeOptions {
           body: theme.typography.body2,
         }),
       },
+      MuiPaper: {
+        styleOverrides: {
+          // In dark mode the new Paper lightens itself with a gradient that
+          // grows with its elevation (menus, popovers, dialogs, snackbars).
+          // MUI v4 painted every Paper in background.paper.
+          root: { backgroundImage: "none" },
+        },
+      },
     },
   };
 }

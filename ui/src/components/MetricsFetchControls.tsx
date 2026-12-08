@@ -1,22 +1,23 @@
 import React from "react";
 import { connect, ConnectedProps } from "react-redux";
-import { makeStyles, Theme } from "@material-ui/core/styles";
-import Button, { ButtonProps } from "@material-ui/core/Button";
-import ButtonGroup from "@material-ui/core/ButtonGroup";
-import IconButton from "@material-ui/core/IconButton";
-import Popover from "@material-ui/core/Popover";
-import Radio from "@material-ui/core/Radio";
-import RadioGroup from "@material-ui/core/RadioGroup";
-import Checkbox from "@material-ui/core/Checkbox";
-import FormControlLabel from "@material-ui/core/FormControlLabel";
-import FormControl from "@material-ui/core/FormControl";
-import FormGroup from "@material-ui/core/FormGroup";
-import FormLabel from "@material-ui/core/FormLabel";
-import TextField from "@material-ui/core/TextField";
-import Typography from "@material-ui/core/Typography";
-import ArrowLeftIcon from "@material-ui/icons/ArrowLeft";
-import ArrowRightIcon from "@material-ui/icons/ArrowRight";
-import FilterListIcon from "@material-ui/icons/FilterList";
+import { Theme } from "@mui/material/styles";
+import Box from "@mui/material/Box";
+import Button, { ButtonProps } from "@mui/material/Button";
+import ButtonGroup from "@mui/material/ButtonGroup";
+import IconButton from "@mui/material/IconButton";
+import Popover from "@mui/material/Popover";
+import Radio from "@mui/material/Radio";
+import RadioGroup from "@mui/material/RadioGroup";
+import Checkbox from "@mui/material/Checkbox";
+import FormControlLabel from "@mui/material/FormControlLabel";
+import FormControl from "@mui/material/FormControl";
+import FormGroup from "@mui/material/FormGroup";
+import FormLabel from "@mui/material/FormLabel";
+import TextField from "@mui/material/TextField";
+import Typography from "@mui/material/Typography";
+import ArrowLeftIcon from "@mui/icons-material/ArrowLeft";
+import ArrowRightIcon from "@mui/icons-material/ArrowRight";
+import FilterListIcon from "@mui/icons-material/FilterList";
 import dayjs from "dayjs";
 import { currentUnixtime, parseDuration } from "../utils";
 import { AppState } from "../store";
@@ -58,92 +59,21 @@ interface State {
 type EndTimeOption = "real_time" | "freeze_at_now" | "custom";
 type DurationOption = "1h" | "6h" | "1d" | "8d" | "30d" | "custom";
 
-const useStyles = makeStyles((theme) => ({
-  root: {
-    display: "flex",
-    alignItems: "center",
-  },
-  endTimeCaption: {
-    marginRight: theme.spacing(1),
-  },
-  shiftButtons: {
-    marginLeft: theme.spacing(1),
-  },
-  buttonGroupRoot: {
-    height: 29,
-    position: "relative",
-    top: 1,
-  },
-  endTimeShiftControls: {
-    padding: theme.spacing(1),
-    display: "flex",
-    alignItems: "center",
-    justifyContent: "center",
-    borderBottomColor: theme.palette.divider,
-    borderBottomWidth: 1,
-    borderBottomStyle: "solid",
-  },
-  leftShiftButtons: {
-    display: "flex",
-    alignItems: "center",
-    marginRight: theme.spacing(2),
-  },
-  rightShiftButtons: {
-    display: "flex",
-    alignItems: "center",
-    marginLeft: theme.spacing(2),
-  },
-  controlsContainer: {
-    display: "flex",
-    justifyContent: "flex-end",
-  },
-  controlSelectorBox: {
-    display: "flex",
-    minWidth: 490,
-    padding: theme.spacing(2),
-  },
-  controlEndTimeSelector: {
-    width: "50%",
-  },
-  controlDurationSelector: {
-    width: "50%",
-  },
-  radioButtonRoot: {
-    paddingTop: theme.spacing(0.5),
-    paddingBottom: theme.spacing(0.5),
-    paddingLeft: theme.spacing(1),
-    paddingRight: theme.spacing(1),
-  },
-  formControlLabel: {
-    fontSize: 14,
-  },
-  buttonLabel: {
-    textTransform: "none",
-    fontSize: 12,
-  },
-  formControlRoot: {
-    width: "100%",
-    margin: 0,
-  },
-  formLabel: {
-    fontSize: 14,
-    fontWeight: 500,
-    marginBottom: theme.spacing(1),
-  },
-  customInputField: {
-    marginTop: theme.spacing(1),
-  },
-  filterButton: {
-    marginLeft: theme.spacing(1),
-  },
-  queueFilters: {
-    padding: theme.spacing(2),
-    maxHeight: 400,
-  },
-  checkbox: {
-    padding: 6,
-  },
-}));
+const shiftButtonsSx = { display: "flex", alignItems: "center" } as const;
+
+const formControlSx = { width: "100%", m: 0 } as const;
+
+// lineHeight 1 is MUI v4's FormLabel line height (the new one is 1.4375em).
+const formLabelSx = {
+  fontSize: 14,
+  fontWeight: 500,
+  lineHeight: 1,
+  mb: 1,
+} as const;
+
+const formControlLabelSlotProps = {
+  typography: { sx: { fontSize: 14 } },
+} as const;
 
 // minute, hour, day in seconds
 const minute = 60;
@@ -198,8 +128,6 @@ function getInitialState(endTimeSec: number, durationSec: number): State {
 }
 
 function MetricsFetchControls(props: Props) {
-  const classes = useStyles();
-
   const [state, setState] = React.useState<State>(
     getInitialState(props.endTimeSec, props.durationSec)
   );
@@ -385,12 +313,8 @@ function MetricsFetchControls(props: Props) {
   };
 
   return (
-    <div className={classes.root}>
-      <Typography
-        variant="caption"
-        color="textPrimary"
-        className={classes.endTimeCaption}
-      >
+    <Box sx={{ display: "flex", alignItems: "center" }}>
+      <Typography variant="caption" color="textPrimary" sx={{ mr: 1 }}>
         {formatTime(props.endTimeSec)}
       </Typography>
       <div>
@@ -400,9 +324,7 @@ function MetricsFetchControls(props: Props) {
           color="primary"
           onClick={handleOpenTimePopover}
           size="small"
-          classes={{
-            label: classes.buttonLabel,
-          }}
+          sx={{ textTransform: "none", fontSize: 12 }}
         >
           {state.endTimeOption === "real_time" ? "Realtime" : "Historical"}:{" "}
           {state.durationOption === "custom"
@@ -423,8 +345,17 @@ function MetricsFetchControls(props: Props) {
             horizontal: "center",
           }}
         >
-          <div className={classes.endTimeShiftControls}>
-            <div className={classes.leftShiftButtons}>
+          <Box
+            sx={{
+              p: 1,
+              display: "flex",
+              alignItems: "center",
+              justifyContent: "center",
+              borderBottom: 1,
+              borderColor: "divider",
+            }}
+          >
+            <Box sx={{ ...shiftButtonsSx, mr: 2 }}>
               <ShiftButton
                 direction="left"
                 text="2h"
@@ -455,8 +386,8 @@ function MetricsFetchControls(props: Props) {
                 onClick={shiftBy(-5 * minute)}
                 dense={true}
               />
-            </div>
-            <div className={classes.rightShiftButtons}>
+            </Box>
+            <Box sx={{ ...shiftButtonsSx, ml: 2 }}>
               <ShiftButton
                 direction="right"
                 text="5m"
@@ -487,16 +418,16 @@ function MetricsFetchControls(props: Props) {
                 onClick={shiftBy(2 * hour)}
                 dense={true}
               />
-            </div>
-          </div>
-          <div className={classes.controlSelectorBox}>
-            <div className={classes.controlEndTimeSelector}>
+            </Box>
+          </Box>
+          <Box sx={{ display: "flex", minWidth: 490, p: 2 }}>
+            <Box sx={{ width: "50%" }}>
               <FormControl
                 component="fieldset"
                 margin="dense"
-                classes={{ root: classes.formControlRoot }}
+                sx={formControlSx}
               >
-                <FormLabel className={classes.formLabel} component="legend">
+                <FormLabel sx={formLabelSx} component="legend">
                   End Time
                 </FormLabel>
                 <RadioGroup
@@ -509,7 +440,7 @@ function MetricsFetchControls(props: Props) {
                   <RadioInput value="freeze_at_now" label="Freeze at now" />
                   <RadioInput value="custom" label="Custom End Time" />
                 </RadioGroup>
-                <div className={classes.customInputField}>
+                <Box sx={{ mt: 1 }}>
                   <TextField
                     id="custom-endtime"
                     label="yyyy-mm-dd hh:mm:ssz"
@@ -521,16 +452,16 @@ function MetricsFetchControls(props: Props) {
                     error={state.customEndTimeError !== ""}
                     helperText={state.customEndTimeError}
                   />
-                </div>
+                </Box>
               </FormControl>
-            </div>
-            <div className={classes.controlDurationSelector}>
+            </Box>
+            <Box sx={{ width: "50%" }}>
               <FormControl
                 component="fieldset"
                 margin="dense"
-                classes={{ root: classes.formControlRoot }}
+                sx={formControlSx}
               >
-                <FormLabel className={classes.formLabel} component="legend">
+                <FormLabel sx={formLabelSx} component="legend">
                   Duration
                 </FormLabel>
                 <RadioGroup
@@ -546,7 +477,7 @@ function MetricsFetchControls(props: Props) {
                   <RadioInput value="30d" label="30 days" />
                   <RadioInput value="custom" label="Custom Duration" />
                 </RadioGroup>
-                <div className={classes.customInputField}>
+                <Box sx={{ mt: 1 }}>
                   <TextField
                     id="custom-duration"
                     label="duration"
@@ -558,15 +489,15 @@ function MetricsFetchControls(props: Props) {
                     error={state.customDurationError !== ""}
                     helperText={state.customDurationError}
                   />
-                </div>
+                </Box>
               </FormControl>
-            </div>
-          </div>
+            </Box>
+          </Box>
         </Popover>
       </div>
-      <div className={classes.shiftButtons}>
+      <Box sx={{ ml: 1 }}>
         <ButtonGroup
-          classes={{ root: classes.buttonGroupRoot }}
+          sx={{ height: 29, position: "relative", top: 1 }}
           size="small"
           color="primary"
           aria-label="shift buttons"
@@ -596,11 +527,12 @@ function MetricsFetchControls(props: Props) {
             }
           />
         </ButtonGroup>
-      </div>
-      <div className={classes.filterButton}>
+      </Box>
+      <Box sx={{ ml: 1 }}>
         <IconButton
           aria-label="filter"
           size="small"
+          sx={{ p: "3px" }} // MUI v4's small padding
           onClick={handleOpenQueuePopover}
         >
           <FilterListIcon />
@@ -619,8 +551,8 @@ function MetricsFetchControls(props: Props) {
             horizontal: "center",
           }}
         >
-          <FormControl className={classes.queueFilters}>
-            <FormLabel className={classes.formLabel} component="legend">
+          <FormControl sx={{ p: 2, maxHeight: 400 }}>
+            <FormLabel sx={formLabelSx} component="legend">
               Queues
             </FormLabel>
             <FormGroup>
@@ -630,6 +562,7 @@ function MetricsFetchControls(props: Props) {
                   control={
                     <Checkbox
                       size="small"
+                      color="secondary" // MUI v4's default
                       checked={props.selectedQueues.includes(qname)}
                       onChange={() => {
                         if (props.selectedQueues.includes(qname)) {
@@ -639,18 +572,18 @@ function MetricsFetchControls(props: Props) {
                         }
                       }}
                       name={qname}
-                      className={classes.checkbox}
+                      sx={{ p: "6px" }}
                     />
                   }
                   label={qname}
-                  classes={{ label: classes.formControlLabel }}
+                  slotProps={formControlLabelSlotProps}
                 />
               ))}
             </FormGroup>
           </FormControl>
         </Popover>
-      </div>
-    </div>
+      </Box>
+    </Box>
   );
 }
 
@@ -669,13 +602,13 @@ interface RadioInputProps {
 }
 
 function RadioInput(props: RadioInputProps) {
-  const classes = useStyles();
   return (
     <FormControlLabel
-      classes={{ label: classes.formControlLabel }}
+      slotProps={formControlLabelSlotProps}
       value={props.value}
       control={
-        <Radio size="small" classes={{ root: classes.radioButtonRoot }} />
+        // "secondary" is MUI v4's default Radio colour.
+        <Radio size="small" color="secondary" sx={{ py: 0.5, px: 1 }} />
       }
       label={props.label}
     />
@@ -689,48 +622,43 @@ interface ShiftButtonProps extends ButtonProps {
   dense?: boolean;
 }
 
-const useShiftButtonStyles = makeStyles((theme: Theme) => ({
-  root: {
-    minWidth: 40,
-    fontWeight: (props: ShiftButtonProps) => (props.dense ? 400 : 500),
-  },
-  label: { fontSize: 12, textTransform: "none" },
-  iconRoot: {
-    marginRight: (props: ShiftButtonProps) =>
-      props.direction === "left" ? (props.dense ? -8 : -4) : 0,
-    marginLeft: (props: ShiftButtonProps) =>
-      props.direction === "right" ? (props.dense ? -8 : -4) : 0,
-    color: (props: ShiftButtonProps) =>
-      props.color
-        ? props.color
-        : theme.palette.grey[isDarkTheme(theme) ? 200 : 700],
-  },
-}));
-
-function ShiftButton(props: ShiftButtonProps) {
-  const classes = useShiftButtonStyles(props);
+function ShiftButton({
+  text,
+  direction,
+  dense = false,
+  color,
+  ...buttonProps
+}: ShiftButtonProps) {
+  // The arrow overlaps the text a little, more so in the dense buttons.
+  const iconOffset = dense ? "-8px" : "-4px";
+  const iconSx = {
+    mr: direction === "left" ? iconOffset : 0,
+    ml: direction === "right" ? iconOffset : 0,
+    // A coloured button draws its arrow in the button colour; the plain
+    // ones use grey.
+    color: color
+      ? "inherit"
+      : (theme: Theme) => theme.palette.grey[isDarkTheme(theme) ? 200 : 700],
+  };
   return (
     <Button
-      {...props}
-      classes={{
-        root: classes.root,
-        label: classes.label,
-      }}
+      {...buttonProps}
+      // "inherit" is MUI v4's default button colour (the text colour); the
+      // new default is "primary".
+      color={color ?? "inherit"}
       size="small"
+      sx={{
+        minWidth: 40,
+        fontWeight: dense ? 400 : 500,
+        fontSize: 12,
+        textTransform: "none",
+      }}
     >
-      {props.direction === "left" && (
-        <ArrowLeftIcon classes={{ root: classes.iconRoot }} />
-      )}
-      {props.text}
-      {props.direction === "right" && (
-        <ArrowRightIcon classes={{ root: classes.iconRoot }} />
-      )}
+      {direction === "left" && <ArrowLeftIcon sx={iconSx} />}
+      {text}
+      {direction === "right" && <ArrowRightIcon sx={iconSx} />}
     </Button>
   );
 }
-
-ShiftButton.defaultProps = {
-  dense: false,
-};
 
 export default connect(mapStateToProps)(MetricsFetchControls);
