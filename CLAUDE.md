@@ -25,7 +25,7 @@ make docker                          # build image and run it against host.docke
 ./asynqmon --redis-addr=localhost:6379 --port=8080   # flags also read from env: REDIS_URL, PORT, READ_ONLY, ...
 ```
 
-UI, from `ui/` (Vite 8, React 19, Redux Toolkit 2, MUI 9, TypeScript 5.9):
+UI, from `ui/` (Vite 8, React 19, React Router 8, Redux Toolkit 2, MUI 9, TypeScript 5.9):
 
 ```bash
 yarn install
@@ -34,7 +34,7 @@ ASYNQMON_API_URL=http://localhost:8113 yarn start --port 3113   # other ports
 yarn build        # tsc type check, then vite build into ui/build (there is no UI test suite yet)
 ```
 
-`ui/node_modules` is not installed by default. Use the Node version in `.nvmrc` (Vite 8 needs Node 20.19+ or 22.12+). The dev proxy target is `ASYNQMON_API_URL`, default `http://localhost:8080`, and expects the Go server at an empty root path. The Vite config is `ui/vite.config.mts` (`.mts` so it loads as ESM). Rebuilding unchanged sources gives a byte-identical `ui/build`, on macOS and Linux alike.
+`ui/node_modules` is not installed by default. Use the Node version in `.nvmrc` (React Router 8 needs Node 22.22+, and yarn refuses to install on older Node). The dev proxy target is `ASYNQMON_API_URL`, default `http://localhost:8080`, and expects the Go server at an empty root path. The Vite config is `ui/vite.config.mts` (`.mts` so it loads as ESM). Rebuilding unchanged sources gives a byte-identical `ui/build`, on macOS and Linux alike.
 
 ## Manual testing
 
@@ -69,6 +69,8 @@ Only `index.html` gets the real root path. URLs inside the JS or CSS bundle are 
 **UI styling.** Every view and component uses `@mui/material` 9 (Emotion; `sx`/`styled`, no `makeStyles`, no JSS). Colours, fonts, radii, spacing and breakpoints live in `ui/src/theme/tokens.ts`, and `theme/index.ts` builds the MUI theme from them (plus app-specific values on `theme.shell`). The UI still copies upstream v0.7.2's Material-UI v4 look: where MUI 9's defaults differ, the v4 value is written out in the tokens or next to the component, with a comment saying so.
 
 **React 19.** The root is `createRoot` in `ui/src/index.tsx`, inside `StrictMode`, so on the dev server every effect runs twice on mount (polling fetches twice at first). Don't use `defaultProps` on function components (use default values), and don't put `key` in a props object that gets spread into JSX (`TasksTable` wraps each `renderRow` result in a keyed `Fragment` for this reason). The reducers take their own action unions, which redux 5's types can't map to a preloaded state, so `store.ts` casts the root reducer to give `configureStore` the preloaded state type.
+
+**UI routing.** React Router 8 in declarative mode, imported from `react-router` (there is no `react-router-dom` any more; TypeScript finds its types only with `"moduleResolution": "bundler"`). `App.tsx` mounts `<BrowserRouter basename={routerBasename(window.ROOT_PATH)}>` with one flat `<Routes>`, and `path="*"` is the 404 page. The route patterns and the `queueDetailsPath`/`taskDetailsPath` helpers in `ui/src/paths.ts` are relative to the basename: the router adds the root path to every `Link` and `navigate()`, so never prefix `window.ROOT_PATH` onto a router path yourself, or it appears twice. Only `api.ts` adds it, because axios is not the router. The basename is the root path plus a trailing slash (`"/monitoring/"`, or `"/"` for an empty root path). The slash keeps the home link at `/monitoring/`, as in v0.7.2: with a basename of `"/monitoring"`, React Router would write links to `/` as `/monitoring`. A page loaded at the bare `/monitoring` lies outside that basename, so `canonicalizeRootURL` in `index.tsx` rewrites the URL to `/monitoring/` before the first render. The apps mount the handler on a `net/http` mux at `/monitoring/`, which already redirects the bare path. Navigate with `useNavigate()` (`navigate(-1)` for back). The queue page keeps its tab in `?status=` and the metrics page its time window in `?end=&duration=`, both read through `useQuery()` in `hooks/`, so reload and back/forward restore them. `useParams()` types every param as optional; the views cast to `QueueDetailsRouteParams`/`TaskDetailsRouteParams`, because only their own route renders them.
 
 **UI state.** Redux Toolkit with hand-written thunks: `ui/src/api.ts` (axios calls, one per route) → `actions/*Actions.ts` (thunks that dispatch BEGIN/SUCCESS/ERROR action types) → `reducers/*Reducer.ts` → `views/*View.tsx` and `components/`. Task tables for every state share `components/TasksTable.tsx` and differ only through `renderRow` and the optional action props.
 
