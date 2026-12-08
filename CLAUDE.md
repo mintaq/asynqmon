@@ -25,7 +25,7 @@ make docker                          # build image and run it against host.docke
 ./asynqmon --redis-addr=localhost:6379 --port=8080   # flags also read from env: REDIS_URL, PORT, READ_ONLY, ...
 ```
 
-UI, from `ui/` (Vite 8, React 16, Redux Toolkit, Material-UI v4, TypeScript 4.2):
+UI, from `ui/` (Vite 8, React 17, Redux Toolkit, MUI 9 alongside Material-UI v4 while views migrate, TypeScript 5.9):
 
 ```bash
 yarn install
@@ -65,6 +65,8 @@ tools/screenshots/capture.sh http://localhost:8080 docs/screenshots/<name>   # h
 `index.html` (the source is `ui/index.html`, not `ui/public/`) is rendered as a Go `html/template` with custom delimiters `/[[ ... ]]`. Vite's build `base` is `"/[[.RootPath]]/"`, so every URL Vite writes into `index.html` (the script, favicons, manifest) carries that placeholder. Write those URLs in the source as plain root paths (`/favicon.ico`) and Vite adds the base. The template also sets `window.FLAG_ROOT_PATH`, `FLAG_PROMETHEUS_SERVER_ADDRESS` and `FLAG_READ_ONLY`, and `ui/src/parseFlags.ts` turns them into `window.ROOT_PATH` etc. To pass a new server option to the UI, add it to the template data in `static.go`, to `ui/index.html`, to `parseFlags.ts` and to `global.d.ts`. The dev server serves `index.html` unrendered, so `parseFlags.ts` treats any flag still starting with `/[[` as unset (root path `""`).
 
 Only `index.html` gets the real root path. URLs inside the JS or CSS bundle are never rendered, so `experimental.renderBuiltUrl` in `vite.config.mts` makes them relative to the file that holds them (`new URL("x.woff2", import.meta.url)` in JS). Asset files imported from JS or CSS therefore load under any root path. For the same reason the build is one JS file (`codeSplitting: false`): don't add lazy routes or dynamic `import()` without first deriving chunk URLs from `window.ROOT_PATH`. `TestEmbeddedUIBundle` in `static_test.go` checks the committed `ui/build` for both rules. `ui/src/fonts.ts` imports the Roboto woff2 files and injects the `@font-face` rules itself, because `@fontsource`'s CSS would also ship a `.woff` fallback for every file. The UI must make no requests outside its own origin.
+
+**UI styling.** Two MUI versions run side by side until every view is migrated: `@mui/material` 9 (Emotion; `sx`/`styled`, no `makeStyles`) and the old `@material-ui/*` v4 (JSS). The app shell (`App.tsx`, `ListItemLink.tsx`) and `SettingsView` use MUI 9. Both themes are built from one set of tokens in `ui/src/theme/tokens.ts`: `theme/index.ts` builds the MUI 9 theme (plus app-specific values on `theme.shell`), and `theme/v4Bridge.tsx` builds the v4 theme and wraps the tree. The bridge also prefixes v4's class names with `v4-`, because both versions put global class names such as `MuiPaper-root` on their elements and v4's CSS would otherwise style MUI 9 components. `StyledEngineProvider injectFirst` puts Emotion's styles before JSS. `package.json` pins `react-is` to React's version through `resolutions`, as MUI requires for React below 19. The bridge, its use in `App.tsx` and the v4 packages go together once nothing imports `@material-ui` any more.
 
 **UI state.** Redux Toolkit with hand-written thunks: `ui/src/api.ts` (axios calls, one per route) → `actions/*Actions.ts` (thunks that dispatch BEGIN/SUCCESS/ERROR action types) → `reducers/*Reducer.ts` → `views/*View.tsx` and `components/`. Task tables for every state share `components/TasksTable.tsx` and differ only through `renderRow` and the optional action props.
 
