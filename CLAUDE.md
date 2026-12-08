@@ -35,14 +35,16 @@ UI, from `ui/` (Vite 8, React 19, React Router 8, TanStack Query 5, Redux Toolki
 yarn install
 yarn start        # Vite dev server on :3000; proxies /api to the Go server (run it alongside)
 ASYNQMON_API_URL=http://localhost:8113 yarn start --port 3113   # other ports
-yarn build        # tsc type check, then vite build into ui/build (there is no UI test suite yet)
+yarn build        # tsc type check (test files included), then vite build into ui/build
+yarn vitest run                          # all UI unit tests (Vitest, jsdom)
+yarn vitest run src/path/to/file.test.ts # one test file
 ```
 
 `ui/node_modules` is not installed by default. Use the Node version in `.nvmrc` (React Router 8 needs Node 22.22+, and yarn refuses to install on older Node). The dev proxy target is `ASYNQMON_API_URL`, default `http://localhost:8080`, and expects the Go server at an empty root path. The Vite config is `ui/vite.config.mts` (`.mts` so it loads as ESM). Rebuilding unchanged sources gives a byte-identical `ui/build`, on macOS and Linux alike.
 
 ## Manual testing
 
-There are no UI tests. A UI change is checked by hand against seeded data, using `docs/manual-testing.md` (every route and action, read-only mode, with and without Prometheus). The result is compared with the v0.7.2 screenshots in `docs/screenshots/baseline/`.
+UI unit tests (`ui/src/**/*.test.{ts,tsx}`, Vitest in jsdom with Testing Library, set up in `vite.config.mts` and `src/setupTests.ts`) cover hooks, providers and views with `api.ts` mocked; they never reach the Go server, and nothing in them is bundled. A UI change is still checked by hand against seeded data, using `docs/manual-testing.md` (every route and action, read-only mode, with and without Prometheus). The result is compared with the v0.7.2 screenshots in `docs/screenshots/baseline/`.
 
 ```bash
 go run ./tools/seed --redis-db 2     # deletes asynq:* in DB 2, seeds, keeps running; Ctrl-C, then rerun to reset
