@@ -6,19 +6,13 @@ import {
 import queuesReducer from "./reducers/queuesReducer";
 import tasksReducer from "./reducers/tasksReducer";
 import groupsReducer from "./reducers/groupsReducer";
-import schedulerEntriesReducer from "./reducers/schedulerEntriesReducer";
 import queueStatsReducer from "./reducers/queueStatsReducer";
-import redisInfoReducer from "./reducers/redisInfoReducer";
-import metricsReducer from "./reducers/metricsReducer";
 
 const rootReducer = combineReducers({
   queues: queuesReducer,
   tasks: tasksReducer,
   groups: groupsReducer,
-  schedulerEntries: schedulerEntriesReducer,
   queueStats: queueStatsReducer,
-  redis: redisInfoReducer,
-  metrics: metricsReducer,
 });
 
 // AppState is the top-level application state maintained by redux store.

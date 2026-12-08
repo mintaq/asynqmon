@@ -1,5 +1,5 @@
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { useNavigate, useSearchParams } from "react-router";
 import queryString from "query-string";
 import Container from "@mui/material/Container";
@@ -9,35 +9,17 @@ import Box from "@mui/material/Box";
 import WarningIcon from "@mui/icons-material/Warning";
 import InfoIcon from "@mui/icons-material/Info";
 import prettyBytes from "pretty-bytes";
-import { getMetricsAsync } from "../actions/metricsActions";
-import { listQueuesAsync } from "../actions/queuesActions";
-import { AppState } from "../store";
-import { useSettings } from "../settings";
 import QueueMetricsChart from "../components/QueueMetricsChart";
 import Tooltip from "../components/Tooltip";
 import { currentUnixtime } from "../utils";
 import MetricsFetchControls from "../components/MetricsFetchControls";
-import { PrometheusMetricsResponse } from "../api";
-
-function mapStateToProps(state: AppState) {
-  return {
-    loading: state.metrics.loading,
-    error: state.metrics.error,
-    data: state.metrics.data,
-    queues: state.queues.data.map((q) => q.name),
-  };
-}
-
-const connector = connect(mapStateToProps, {
-  getMetricsAsync,
-  listQueuesAsync,
-});
-type Props = ConnectedProps<typeof connector>;
+import { getMetrics, listQueues, PrometheusMetricsResponse } from "../api";
+import { queryKeys } from "../queryKeys";
 
 const ENDTIME_URL_PARAM_KEY = "end";
 const DURATION_URL_PARAM_KEY = "duration";
 
-function MetricsView(props: Props) {
+export default function MetricsView() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
 
@@ -47,12 +29,26 @@ function MetricsView(props: Props) {
   const durationStr = searchParams.get(DURATION_URL_PARAM_KEY);
   const duration = durationStr ? parseFloat(durationStr) : 60 * 60; // default to 1h
 
-  const { getMetricsAsync, listQueuesAsync, data } = props;
-  const { pollInterval } = useSettings();
-
   const [endTimeSec, setEndTimeSec] = React.useState(endTime);
   const [durationSec, setDurationSec] = React.useState(duration);
   const [selectedQueues, setSelectedQueues] = React.useState<string[]>([]);
+
+  // Only feeds the queue filter, so it isn't polled.
+  const { data: queues = [] } = useQuery({
+    queryKey: queryKeys.queues(),
+    queryFn: listQueues,
+    select: (resp) => resp.queues.map((q) => q.queue),
+  });
+
+  // The window and the queue filter are the key, so changing either fetches
+  // anew; in real time, MetricsFetchControls moves the end time every poll
+  // interval. keepPreviousData keeps the last charts on screen until the new
+  // window arrives, as the Redux view did, instead of a blank page.
+  const { data } = useQuery({
+    queryKey: queryKeys.metrics(endTimeSec, durationSec, selectedQueues),
+    queryFn: () => getMetrics(endTimeSec, durationSec, selectedQueues),
+    placeholderData: keepPreviousData,
+  });
 
   const handleEndTimeChange = (endTime: number, isEndTimeFixed: boolean) => {
     const urlQuery = isEndTimeFixed
@@ -94,19 +90,11 @@ function MetricsView(props: Props) {
     if (selectedQueues.length === 0) {
       // when user first select filter (remove once of the queues),
       // we need to lazily initialize the selectedQueues with the rest (all queues but the selected one).
-      setSelectedQueues(props.queues.filter((q) => q !== qname));
+      setSelectedQueues(queues.filter((q) => q !== qname));
       return;
     }
     setSelectedQueues(selectedQueues.filter((q) => q !== qname));
   };
-
-  React.useEffect(() => {
-    listQueuesAsync();
-  }, [listQueuesAsync]);
-
-  React.useEffect(() => {
-    getMetricsAsync(endTimeSec, durationSec, selectedQueues);
-  }, [pollInterval, getMetricsAsync, durationSec, endTimeSec, selectedQueues]);
 
   return (
     <Container maxWidth="lg" sx={{ mt: "30px", pt: 4, pb: 4 }}>
@@ -128,10 +116,10 @@ function MetricsView(props: Props) {
           onEndTimeChange={handleEndTimeChange}
           durationSec={durationSec}
           onDurationChange={handleDurationChange}
-          queues={props.queues}
+          queues={queues}
           selectedQueues={
             // If none are selected (e.g. initial state), no filters should apply.
-            selectedQueues.length === 0 ? props.queues : selectedQueues
+            selectedQueues.length === 0 ? queues : selectedQueues
           }
           addQueue={handleAddQueue}
           removeQueue={handleRemoveQueue}
@@ -249,8 +237,6 @@ function MetricsView(props: Props) {
     </Container>
   );
 }
-
-export default connector(MetricsView);
 
 /******** Helper components ********/
 
