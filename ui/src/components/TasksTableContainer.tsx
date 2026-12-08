@@ -1,5 +1,4 @@
 import React, { useState } from "react";
-import { connect, ConnectedProps } from "react-redux";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import Paper from "@mui/material/Paper";
@@ -17,8 +16,7 @@ import AggregatingTasksTableContainer from "./AggregatingTasksTableContainer";
 import { countBadgeSx } from "./tableStyles";
 import { useNavigate } from "react-router";
 import { queueDetailsPath, taskDetailsPath } from "../paths";
-import { QueueInfo } from "../reducers/queuesReducer";
-import { AppState } from "../store";
+import { useQueueInfo } from "../hooks/queueQueries";
 import { isDarkTheme } from "../theme";
 
 interface TabPanelProps {
@@ -44,35 +42,16 @@ function TabPanel(props: TabPanelProps) {
   );
 }
 
-function mapStatetoProps(state: AppState, ownProps: Props) {
-  // TODO: Add loading state for each queue.
-  const queueInfo = state.queues.data.find(
-    (q: QueueInfo) => q.name === ownProps.queue
-  );
-  const currentStats = queueInfo
-    ? queueInfo.currentStats
-    : {
-        queue: ownProps.queue,
-        paused: false,
-        size: 0,
-        groups: 0,
-        active: 0,
-        pending: 0,
-        aggregating: 0,
-        scheduled: 0,
-        retry: 0,
-        archived: 0,
-        completed: 0,
-        processed: 0,
-        failed: 0,
-        timestamp: "n/a",
-      };
-  return { currentStats };
-}
-
-const connector = connect(mapStatetoProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
+// Counts shown until the queue list arrives (or if the queue is not in it).
+const noCounts = {
+  active: 0,
+  pending: 0,
+  aggregating: 0,
+  scheduled: 0,
+  retry: 0,
+  archived: 0,
+  completed: 0,
+};
 
 interface Props {
   queue: string;
@@ -122,8 +101,8 @@ const searchInputSx: SxProps<Theme> = {
   },
 };
 
-function TasksTableContainer(props: Props & ReduxProps) {
-  const { currentStats } = props;
+export default function TasksTableContainer(props: Props) {
+  const currentStats = useQueueInfo(props.queue).data ?? noCounts;
   const navigate = useNavigate();
   const chips = [
     { key: "active", label: "Active", count: currentStats.active },
@@ -245,5 +224,3 @@ function TasksTableContainer(props: Props & ReduxProps) {
     </Paper>
   );
 }
-
-export default connector(TasksTableContainer);

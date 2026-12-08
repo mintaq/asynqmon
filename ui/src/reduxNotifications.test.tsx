@@ -73,7 +73,7 @@ describe("taskActionNotification", () => {
   });
 
   it("has no message for other actions", () => {
-    expect(taskActionNotification({ type: t.LIST_PENDING_TASKS_SUCCESS })).toBeUndefined();
+    expect(taskActionNotification({ type: t.DELETE_PENDING_TASK_BEGIN })).toBeUndefined();
     expect(taskActionNotification({ type: t.DELETE_PENDING_TASK_ERROR })).toBeUndefined();
   });
 });

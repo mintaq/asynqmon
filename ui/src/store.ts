@@ -5,13 +5,11 @@ import {
 } from "@reduxjs/toolkit";
 import queuesReducer from "./reducers/queuesReducer";
 import tasksReducer from "./reducers/tasksReducer";
-import groupsReducer from "./reducers/groupsReducer";
 import queueStatsReducer from "./reducers/queueStatsReducer";
 
 const rootReducer = combineReducers({
   queues: queuesReducer,
   tasks: tasksReducer,
-  groups: groupsReducer,
   queueStats: queueStatsReducer,
 });
 

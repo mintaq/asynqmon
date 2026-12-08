@@ -16,7 +16,6 @@ import {
   batchRunArchivedTasksAsync,
   deleteAllArchivedTasksAsync,
   deleteArchivedTaskAsync,
-  listArchivedTasksAsync,
   runAllArchivedTasksAsync,
   runArchivedTaskAsync,
 } from "../actions/tasksActions";
@@ -30,16 +29,12 @@ import { copyButtonClass, taskRowSx } from "./tableStyles";
 
 function mapStateToProps(state: AppState) {
   return {
-    loading: state.tasks.archivedTasks.loading,
-    error: state.tasks.archivedTasks.error,
-    tasks: state.tasks.archivedTasks.data,
     batchActionPending: state.tasks.archivedTasks.batchActionPending,
     allActionPending: state.tasks.archivedTasks.allActionPending,
   };
 }
 
 const mapDispatchToProps = {
-  listTasks: listArchivedTasksAsync,
   runTask: runArchivedTaskAsync,
   runAllTasks: runAllArchivedTasksAsync,
   deleteTask: deleteArchivedTaskAsync,

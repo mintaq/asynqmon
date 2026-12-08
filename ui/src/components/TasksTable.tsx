@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell, { tableCellClasses } from "@mui/material/TableCell";
@@ -23,12 +23,13 @@ import TablePaginationActions, {
   rowsPerPageOptions,
 } from "./TablePaginationActions";
 import TableActions from "./TableActions";
-import { usePolling } from "../hooks";
+import { useTasksPage } from "../hooks/queueQueries";
+import { invalidateQueue } from "../queryClient";
 import { useSettings, useUpdateSettings } from "../settings";
 import { TaskInfoExtended } from "../reducers/tasksReducer";
 import { TableColumn } from "../types/table";
-import { PaginationOptions } from "../api";
 import { TaskState } from "../types/taskState";
+import { toErrorString } from "../utils";
 import { flushAlertSx } from "./tableStyles";
 
 // MUI v4's small table cells had 24px of right padding (16px on the last
@@ -59,15 +60,13 @@ interface Props {
   queue: string; // name of the queue.
   totalTaskCount: number; // totoal number of tasks in the given state.
   taskState: TaskState;
-  loading: boolean;
-  error: string;
-  tasks: TaskInfoExtended[];
+  group?: string; // the selected group, for taskState "aggregating" only.
   batchActionPending: boolean;
   allActionPending: boolean;
   columns: TableColumn[];
 
-  // actions
-  listTasks: (qname: string, pgn: PaginationOptions) => void;
+  // Actions. They still run as Redux thunks (until #24); once one resolves,
+  // the table invalidates the queue's queries so the list and counts refetch.
   batchDeleteTasks?: (qname: string, taskIds: string[]) => Promise<void>;
   batchRunTasks?: (qname: string, taskIds: string[]) => Promise<void>;
   batchArchiveTasks?: (qname: string, taskIds: string[]) => Promise<void>;
@@ -85,12 +84,26 @@ interface Props {
 }
 
 export default function TasksTable(props: Props) {
-  const { listTasks, queue } = props;
-  const { pollInterval, taskRowsPerPage: pageSize } = useSettings();
+  const { queue } = props;
+  const { taskRowsPerPage: pageSize } = useSettings();
   const updateSettings = useUpdateSettings();
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string>("");
+  // Tasks with a single-task action in flight (request and refetch), whose
+  // action buttons are disabled.
+  const [pendingIds, setPendingIds] = useState<string[]>([]);
+
+  const query = useTasksPage(
+    queue,
+    props.taskState,
+    { page: page + 1, size: pageSize },
+    props.group
+  );
+  const tasks: TaskInfoExtended[] = (query.data?.tasks ?? []).map((t) => ({
+    ...t,
+    requestPending: pendingIds.includes(t.id),
+  }));
 
   const handlePageChange = (
     event: React.MouseEvent<HTMLButtonElement> | null,
@@ -108,28 +121,45 @@ export default function TasksTable(props: Props) {
 
   const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.checked) {
-      const newSelected = props.tasks.map((t) => t.id);
+      const newSelected = tasks.map((t) => t.id);
       setSelectedIds(newSelected);
     } else {
       setSelectedIds([]);
     }
   };
 
+  // The thunks catch their own errors, so they always resolve; a refetch
+  // after a failed action is harmless.
   function createAllActionHandler(action: (qname: string) => Promise<void>) {
-    return () => action(queue);
+    return async () => {
+      await action(queue);
+      await invalidateQueue(queue);
+    };
   }
 
   function createBatchActionHandler(
     action: (qname: string, taskIds: string[]) => Promise<void>
   ) {
-    return () => action(queue, selectedIds).then(() => setSelectedIds([]));
+    return async () => {
+      await action(queue, selectedIds);
+      setSelectedIds([]);
+      await invalidateQueue(queue);
+    };
   }
 
   function createSingleActionHandler(
     action: (qname: string, taskId: string) => Promise<void>,
     taskId: string
   ) {
-    return () => action(queue, taskId);
+    return async () => {
+      setPendingIds((ids) => ids.concat(taskId));
+      try {
+        await action(queue, taskId);
+        await invalidateQueue(queue);
+      } finally {
+        setPendingIds((ids) => ids.filter((id) => id !== taskId));
+      }
+    };
   }
 
   let allActions = [];
@@ -196,22 +226,15 @@ export default function TasksTable(props: Props) {
     });
   }
 
-  const fetchData = useCallback(() => {
-    const pageOpts = { page: page + 1, size: pageSize };
-    listTasks(queue, pageOpts);
-  }, [page, pageSize, queue, listTasks]);
-
-  usePolling(fetchData, pollInterval);
-
-  if (props.error.length > 0) {
+  if (query.isError) {
     return (
       <Alert severity="error" sx={flushAlertSx}>
         <AlertTitle>Error</AlertTitle>
-        {props.error}
+        {toErrorString(query.error)}
       </Alert>
     );
   }
-  if (props.tasks.length === 0) {
+  if (tasks.length === 0) {
     return (
       <Alert severity="info" sx={flushAlertSx}>
         <AlertTitle>Info</AlertTitle>
@@ -224,7 +247,7 @@ export default function TasksTable(props: Props) {
     );
   }
 
-  const rowCount = props.tasks.length;
+  const rowCount = tasks.length;
   const numSelected = selectedIds.length;
   return (
     <div>
@@ -278,7 +301,7 @@ export default function TasksTable(props: Props) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {props.tasks.map((task) => (
+            {tasks.map((task) => (
               // The key can't travel inside rowProps: React 19 warns when a
               // props object holding "key" is spread into JSX.
               <React.Fragment key={task.id}>

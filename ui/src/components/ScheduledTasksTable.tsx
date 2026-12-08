@@ -22,7 +22,6 @@ import {
   deleteAllScheduledTasksAsync,
   runAllScheduledTasksAsync,
   archiveAllScheduledTasksAsync,
-  listScheduledTasksAsync,
   deleteScheduledTaskAsync,
   runScheduledTaskAsync,
   archiveScheduledTaskAsync,
@@ -34,16 +33,12 @@ import { taskDetailsPath } from "../paths";
 
 function mapStateToProps(state: AppState) {
   return {
-    loading: state.tasks.scheduledTasks.loading,
-    error: state.tasks.scheduledTasks.error,
-    tasks: state.tasks.scheduledTasks.data,
     batchActionPending: state.tasks.scheduledTasks.batchActionPending,
     allActionPending: state.tasks.scheduledTasks.allActionPending,
   };
 }
 
 const mapDispatchToProps = {
-  listTasks: listScheduledTasksAsync,
   batchDeleteTasks: batchDeleteScheduledTasksAsync,
   batchRunTasks: batchRunScheduledTasksAsync,
   batchArchiveTasks: batchArchiveScheduledTasksAsync,

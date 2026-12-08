@@ -14,7 +14,6 @@ import {
   batchCancelActiveTasksAsync,
   cancelActiveTaskAsync,
   cancelAllActiveTasksAsync,
-  listActiveTasksAsync,
 } from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
 import { AppState } from "../store";
@@ -26,16 +25,12 @@ import { copyButtonClass, taskRowSx } from "./tableStyles";
 
 function mapStateToProps(state: AppState) {
   return {
-    loading: state.tasks.activeTasks.loading,
-    error: state.tasks.activeTasks.error,
-    tasks: state.tasks.activeTasks.data,
     batchActionPending: state.tasks.activeTasks.batchActionPending,
     allActionPending: state.tasks.activeTasks.allActionPending,
   };
 }
 
 const mapDispatchToProps = {
-  listTasks: listActiveTasksAsync,
   cancelTask: cancelActiveTaskAsync,
   batchCancelTasks: batchCancelActiveTasksAsync,
   cancelAllTasks: cancelAllActiveTasksAsync,
