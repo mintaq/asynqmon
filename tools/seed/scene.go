@@ -20,14 +20,9 @@ const (
 	prefixCompleted = "completed"
 )
 
-// workerQueues are the queues the seed worker processes. Every other queue
-// only ever holds tasks in states that need no worker.
+// workerQueues maps the queues the seed worker processes to their asynq
+// priority. Every other queue only holds tasks in states that need no worker.
 var workerQueues = map[string]int{"default": 3, "critical": 1}
-
-// activeTasks is how many tasks are held active in each worker queue. Their
-// sum is the worker's concurrency, so once they are running no other task is
-// dequeued and pending tasks stay pending.
-var activeTasks = map[string]int{"default": 3, "critical": 1}
 
 type sceneConfig struct {
 	Redis asynq.RedisClientOpt
@@ -70,15 +65,14 @@ func startScene(ctx context.Context, cfg sceneConfig) (*scene, error) {
 
 	// Phase 1: tasks the worker moves to retry, archived and completed.
 	logf("enqueueing tasks the worker will retry, archive and complete")
-	if err := s.enqueueAll(workerOutcomeTasks()); err != nil {
+	if _, err := s.enqueueAll(workerOutcomeTasks()); err != nil {
 		return nil, err
 	}
-	concurrency := 0
-	for _, n := range activeTasks {
-		concurrency += n
-	}
+	// One worker slot per held task: once they all run, nothing else is
+	// dequeued, so pending tasks stay pending.
+	held := activeSlotTasks()
 	s.server = asynq.NewServer(cfg.Redis, asynq.Config{
-		Concurrency:     concurrency,
+		Concurrency:     len(held),
 		Queues:          workerQueues,
 		RetryDelayFunc:  retryDelay,
 		ShutdownTimeout: time.Second,
@@ -87,31 +81,44 @@ func startScene(ctx context.Context, cfg sceneConfig) (*scene, error) {
 	if err := s.server.Start(asynq.HandlerFunc(handle)); err != nil {
 		return nil, fmt.Errorf("start worker: %w", err)
 	}
-	if err := waitFor(ctx, insp, func(q string, info *asynq.QueueInfo) bool {
-		return info.Pending == 0 && info.Active == 0
-	}, keys(workerQueues)...); err != nil {
+	if err := waitFor(ctx, insp, func(infos []*asynq.QueueInfo) bool {
+		for _, info := range infos {
+			if info.Pending > 0 || info.Active > 0 {
+				return false
+			}
+		}
+		return true
+	}); err != nil {
 		return nil, fmt.Errorf("waiting for worker outcomes: %w", err)
 	}
 
 	// Phase 2: tasks that occupy every worker slot for as long as the scene runs.
 	logf("enqueueing long-running tasks to hold every worker busy")
-	if err := s.enqueueAll(activeSlotTasks()); err != nil {
+	if _, err := s.enqueueAll(held); err != nil {
 		return nil, err
 	}
-	if err := waitFor(ctx, insp, func(q string, info *asynq.QueueInfo) bool {
-		return info.Active == activeTasks[q]
-	}, keys(activeTasks)...); err != nil {
+	if err := waitFor(ctx, insp, func(infos []*asynq.QueueInfo) bool {
+		active := 0
+		for _, info := range infos {
+			active += info.Active
+		}
+		return active == len(held)
+	}); err != nil {
 		return nil, fmt.Errorf("waiting for active tasks: %w", err)
 	}
 
 	// Phase 3: everything that stays put without a free worker.
 	logf("enqueueing pending, scheduled and grouped tasks")
-	if err := s.enqueueAll(restingTasks()); err != nil {
+	if _, err := s.enqueueAll(restingTasks()); err != nil {
 		return nil, err
 	}
-	for _, a := range inspectorArchives() {
-		if err := insp.ArchiveTask(a.queue, a.id); err != nil {
-			return nil, fmt.Errorf("archive %s/%s: %w", a.queue, a.id, err)
+	toArchive, err := s.enqueueAll(handArchivedTasks())
+	if err != nil {
+		return nil, err
+	}
+	for _, ti := range toArchive {
+		if err := insp.ArchiveTask(ti.Queue, ti.ID); err != nil {
+			return nil, fmt.Errorf("archive %s/%s: %w", ti.Queue, ti.ID, err)
 		}
 	}
 	if err := insp.PauseQueue(pausedQueue); err != nil {
@@ -120,7 +127,7 @@ func startScene(ctx context.Context, cfg sceneConfig) (*scene, error) {
 
 	s.scheduler = asynq.NewScheduler(cfg.Redis, &asynq.SchedulerOpts{LogLevel: asynq.WarnLevel})
 	for _, e := range schedulerEntries() {
-		if _, err := s.scheduler.Register(e.cronspec, e.task, e.opts...); err != nil {
+		if _, err := s.scheduler.Register(e.cronspec, e.task.task, e.task.opts...); err != nil {
 			return nil, fmt.Errorf("register %q: %w", e.cronspec, err)
 		}
 	}
@@ -143,13 +150,16 @@ func (s *scene) Stop() {
 	s.client.Close()
 }
 
-func (s *scene) enqueueAll(tasks []seedTask) error {
+func (s *scene) enqueueAll(tasks []seedTask) ([]*asynq.TaskInfo, error) {
+	infos := make([]*asynq.TaskInfo, 0, len(tasks))
 	for _, t := range tasks {
-		if _, err := s.client.Enqueue(t.task, t.opts...); err != nil {
-			return fmt.Errorf("enqueue %s: %w", t.task.Type(), err)
+		info, err := s.client.Enqueue(t.task, t.opts...)
+		if err != nil {
+			return nil, fmt.Errorf("enqueue %s: %w", t.task.Type(), err)
 		}
+		infos = append(infos, info)
 	}
-	return nil
+	return infos, nil
 }
 
 // handle is the seed worker. It acts on the task ID prefix; see prefixRetry.
@@ -169,26 +179,28 @@ func handle(ctx context.Context, t *asynq.Task) error {
 	}
 }
 
-// retryDelay spreads retry tasks over the next few hours so the Retry tab
-// shows different "retry in" times, and none come due while you look.
+// retryDelay puts retry tasks 2 to 6 hours out, so the Retry tab shows
+// different "retry in" times and none come due while you look. The payload
+// length is just a cheap way to vary the delay per task; RetryDelayFunc is
+// not given the task ID.
 func retryDelay(n int, _ error, t *asynq.Task) time.Duration {
 	return time.Duration(2+len(t.Payload())%5)*time.Hour + time.Duration(n)*time.Hour
 }
 
-// waitFor polls until cond holds for every named queue.
-func waitFor(ctx context.Context, insp *asynq.Inspector, cond func(string, *asynq.QueueInfo) bool, qnames ...string) error {
+// waitFor polls the worker queues until cond holds for them.
+func waitFor(ctx context.Context, insp *asynq.Inspector, cond func([]*asynq.QueueInfo) bool) error {
 	tick := time.NewTicker(100 * time.Millisecond)
 	defer tick.Stop()
 	for {
-		done := true
-		for _, q := range qnames {
-			info, err := insp.GetQueueInfo(q)
-			if err != nil || !cond(q, info) {
-				done = false
-				break
+		infos := make([]*asynq.QueueInfo, 0, len(workerQueues))
+		for q := range workerQueues {
+			// A queue's keys appear only once it holds a task; until then
+			// GetQueueInfo errors and we keep polling.
+			if info, err := insp.GetQueueInfo(q); err == nil {
+				infos = append(infos, info)
 			}
 		}
-		if done {
+		if len(infos) == len(workerQueues) && cond(infos) {
 			return nil
 		}
 		select {
@@ -225,14 +237,6 @@ func wipeAsynqKeys(ctx context.Context, opt asynq.RedisClientOpt) error {
 		return c.Del(ctx, batch...).Err()
 	}
 	return nil
-}
-
-func keys(m map[string]int) []string {
-	out := make([]string, 0, len(m))
-	for k := range m {
-		out = append(out, k)
-	}
-	return out
 }
 
 func mustJSON(v interface{}) []byte {

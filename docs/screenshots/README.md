@@ -1,6 +1,6 @@
 # UI screenshots
 
-`baseline/` shows the UI at upstream v0.7.2 (commit `f546cb6`, before ADR 0001's rewrite), with data from `tools/seed`. Each later UI ticket compares its result against these. Files are named `<route>.<light|dark>.png` and are 1440×1400 viewport shots, not full pages.
+`baseline/` shows the UI of fork commit `f546cb6`, which is still upstream v0.7.2's UI, from before the rewrite tracked in #5. The data comes from `tools/seed`. Each later UI ticket compares its result against these. Files are named `<route>.<light|dark>.png` and are 1440×1400 viewport shots, not full pages.
 
 - `baseline/*.png`: every route in the normal mode. The `metrics-no-prometheus` shot is `/q/metrics` with no Prometheus configured.
 - `baseline/read-only/`: the pages whose action controls disappear under `--read-only`.

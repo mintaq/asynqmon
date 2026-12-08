@@ -1,6 +1,6 @@
 # Manual testing checklist
 
-Run this checklist by hand before tagging a UI release, and after any change under `ui/`. It covers every UI route and every task and queue action. The data comes from `tools/seed`. The screenshots in `docs/screenshots/baseline/` show what each page looked like before the rewrite (ADR 0001): compare against them. Don't treat them as a spec.
+Run this checklist by hand before tagging a UI release, and after any change under `ui/`. It covers every UI route and every task and queue action. The data comes from `tools/seed`. The screenshots in `docs/screenshots/baseline/` show what each page looked like before the UI rewrite (#5): compare against them. Don't treat them as a spec.
 
 ## Setup
 
@@ -18,6 +18,8 @@ Run this checklist by hand before tagging a UI release, and after any change und
    ```
 
 3. **Reset** after any destructive action. Press Ctrl-C in the seed terminal and run it again. That takes about three seconds and gives the same counts every time.
+
+   Reset before comparing counts after a long session too, because the data drifts. `scheduled01` falls due after 10 minutes and moves to pending, `completed04` expires after an hour, and the `@every 30m` scheduler entry adds a task to `low` every half hour. No tab ever empties, but the numbers stop matching this page.
 
 ### What the seed creates
 
@@ -40,9 +42,9 @@ Anchor tasks with fixed IDs, all in `default`:
 | `pending03` | deadline set |
 | `active01`–`active03` | active, timeout 24h |
 | `scheduled01`–`scheduled05` | from 10 minutes up to 7 days away; `scheduled05` has a deadline |
-| `retry01`–`retry03` | multi-line error, retry in 2–6h, max retry 3 / 25 / 10 |
+| `retry01`–`retry03` | multi-line error, retry in 2–6h, max retry 3 / 10 / 25 |
 | `archived01`–`archived03` | archived by the worker with an error; `archived02` has a long payload, `archived03` a binary one |
-| `completed01`–`completed04` | `completed03` has a long result and a 10-minute timeout; `completed04` a plain-text payload and a 1h TTL |
+| `completed01`–`completed04` | each has a long JSON result; `completed03` has a 10-minute timeout; `completed04` has a plain-text payload and a 1h TTL |
 
 ## Modes
 
@@ -90,7 +92,8 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
 - [ ] Sorting by each column header works in both directions
 - [ ] A queue name opens `/queues/<name>`
 - [ ] Row ⋯ → **Pause** on `low`: State becomes paused. ⋯ → **Resume**: back to run
-- [ ] Row ⋯ → **Delete** on `webhooks` opens a confirmation dialog. Cancel keeps the queue. Confirming fails with an error, because the queue is not empty. (Reset.)
+- [ ] Row ⋯ → **Delete** on `webhooks` opens a confirmation dialog. Cancel keeps the queue. Confirming fails with an error, because the queue is not empty
+- [ ] Empty `webhooks` (Pending → Delete All, Archived → Delete All), then row ⋯ → **Delete** → confirm: the queue disappears from the table (Reset)
 
 ### `/queues/:qname` Queue details
 

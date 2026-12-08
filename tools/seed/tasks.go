@@ -54,7 +54,7 @@ func workerOutcomeTasks() []seedTask {
 }
 
 // activeSlotTasks block in the seed worker for as long as the scene runs.
-// One per worker slot (see activeTasks).
+// The worker gets exactly one slot per task here (see startScene).
 func activeSlotTasks() []seedTask {
 	day := asynq.Timeout(24 * time.Hour)
 	return []seedTask{
@@ -104,25 +104,20 @@ func restingTasks() []seedTask {
 	}
 	add(newTask("billing:charge", chargePayload(20), q("critical"), asynq.TaskID("scheduled21"), asynq.ProcessIn(2*time.Hour)))
 
-	// low: archived ones are archived through the Inspector (inspectorArchives).
+	// low (its archived tasks come from handArchivedTasks)
 	for i := 0; i < 12; i++ {
 		add(newTask("catalog:reindex", smallPayload("catalog:reindex", i), q("low")))
 	}
 	for i := 0; i < 3; i++ {
 		add(newTask("catalog:reindex", smallPayload("catalog:reindex", 100+i), q("low"), asynq.ProcessIn(time.Duration(i+1)*6*time.Hour)))
 	}
-	add(newTask("catalog:reindex", smallPayload("catalog:reindex", 200), q("low"), asynq.TaskID("archived31")))
-	add(newTask("catalog:reindex", smallPayload("catalog:reindex", 201), q("low"), asynq.TaskID("archived32")))
 	for i := 0; i < 4; i++ {
 		add(newTask("inventory:sync", smallPayload("inventory:sync", i), q("low"), asynq.Group("batch:inventory")))
 	}
 
-	// webhooks
+	// webhooks (its archived tasks come from handArchivedTasks)
 	for i := 0; i < 8; i++ {
 		add(newTask("webhook:deliver", webhookPayload("products/update", 2000+i), q("webhooks")))
-	}
-	for i := 1; i <= 3; i++ {
-		add(newTask("webhook:deliver", webhookPayload("app/uninstalled", 2100+i), q("webhooks"), asynq.TaskID(fmt.Sprintf("archived4%d", i))))
 	}
 
 	// reports (paused)
@@ -135,30 +130,32 @@ func restingTasks() []seedTask {
 	return out
 }
 
-type taskRef struct{ queue, id string }
-
-// inspectorArchives are pending tasks archived by hand, the way an operator
-// would from the UI. They have no error message, unlike worker-archived ones.
-func inspectorArchives() []taskRef {
-	return []taskRef{
-		{"low", "archived31"}, {"low", "archived32"},
-		{"webhooks", "archived41"}, {"webhooks", "archived42"}, {"webhooks", "archived43"},
+// handArchivedTasks are enqueued as pending, then archived through the
+// Inspector, the way an operator would from the UI. Unlike worker-archived
+// tasks they have no error message.
+func handArchivedTasks() []seedTask {
+	q := asynq.Queue
+	return []seedTask{
+		newTask("catalog:reindex", smallPayload("catalog:reindex", 200), q("low"), asynq.TaskID("archived31")),
+		newTask("catalog:reindex", smallPayload("catalog:reindex", 201), q("low"), asynq.TaskID("archived32")),
+		newTask("webhook:deliver", webhookPayload("app/uninstalled", 2101), q("webhooks"), asynq.TaskID("archived41")),
+		newTask("webhook:deliver", webhookPayload("app/uninstalled", 2102), q("webhooks"), asynq.TaskID("archived42")),
+		newTask("webhook:deliver", webhookPayload("app/uninstalled", 2103), q("webhooks"), asynq.TaskID("archived43")),
 	}
 }
 
 type schedulerEntry struct {
 	cronspec string
-	task     *asynq.Task
-	opts     []asynq.Option
+	task     seedTask
 }
 
 // schedulerEntries fill the Schedulers page. Their intervals are long so the
 // pending counts barely grow while the scene runs.
 func schedulerEntries() []schedulerEntry {
 	return []schedulerEntry{
-		{"@every 30m", asynq.NewTask("catalog:reindex", smallPayload("catalog:reindex", 999)), []asynq.Option{asynq.Queue("low")}},
-		{"0 3 * * *", asynq.NewTask("report:generate", reportRequest("nightly")), []asynq.Option{asynq.Queue("reports")}},
-		{"0 9 * * 1", asynq.NewTask("email:send", emailPayload("weekly-digest", 0)), []asynq.Option{asynq.Queue("default")}},
+		{"@every 30m", newTask("catalog:reindex", smallPayload("catalog:reindex", 999), asynq.Queue("low"))},
+		{"0 3 * * *", newTask("report:generate", reportRequest("nightly"), asynq.Queue("reports"))},
+		{"0 9 * * 1", newTask("email:send", emailPayload("weekly-digest", 0), asynq.Queue("default"))},
 	}
 }
 
