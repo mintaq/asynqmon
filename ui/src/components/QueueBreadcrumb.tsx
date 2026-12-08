@@ -7,13 +7,10 @@ import Menu from "@mui/material/Menu";
 import MenuItem from "@mui/material/MenuItem";
 import ExpandMoreIcon from "@mui/icons-material/ExpandMore";
 import { paths, queueDetailsPath } from "../paths";
-import { isDarkTheme } from "../theme";
 
 // The cast keeps Chip's `component` prop, which styled() drops from the type.
 const StyledBreadcrumb = styled(Chip)(({ theme }) => ({
-  backgroundColor: isDarkTheme(theme)
-    ? theme.palette.grey.A400
-    : theme.palette.background.default,
+  backgroundColor: theme.palette.background.subtle,
   height: theme.spacing(3),
   color: theme.palette.text.secondary,
   fontWeight: 400,
@@ -69,7 +66,7 @@ export default function QueueBreadcrumbs(props: Props) {
         id="queue-breadcrumb-menu"
         anchorEl={anchorEl}
         keepMounted
-        // MUI v4 centred the first item on the chip; the new Menu opens
+        // MUI v4 centred the first item on the chip; MUI 9's Menu opens
         // below it. 26px = list padding (8) + half an item (36 / 2).
         anchorOrigin={{ vertical: "center", horizontal: "left" }}
         transformOrigin={{ vertical: 26, horizontal: "left" }}

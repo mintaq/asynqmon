@@ -15,9 +15,23 @@ interface ColorTokens {
 }
 
 interface ModeTokens {
-  background: { default: string; paper: string };
+  // subtle: the shaded surface behind count badges, the split button and the
+  // breadcrumb chips (and the search box in dark mode). background.default in
+  // light mode, grey.A400 in dark mode.
+  background: { default: string; paper: string; subtle: string };
   text: { primary: string; secondary: string; disabled: string };
+  // Border of outlined controls (MUI v4's outlined Chip).
+  outlinedBorder: string;
 }
+
+// Only the accent greys differ between MUI versions; 50-900 are the same.
+const grey = {
+  A100: "#d5d5d5",
+  A200: "#aaaaaa",
+  A400: "#303030",
+  A700: "#616161",
+};
+const backgroundDefault = "#f5f7f9";
 
 export const tokens = {
   palette: {
@@ -39,27 +53,36 @@ export const tokens = {
       dark: "#388e3c",
       contrastText: "rgba(0, 0, 0, 0.87)",
     } as ColorTokens,
-    // Only the accent greys differ between MUI versions; 50-900 are the same.
-    grey: { A100: "#d5d5d5", A200: "#aaaaaa", A400: "#303030", A700: "#616161" },
+    grey,
     modes: {
       light: {
-        background: { default: "#f5f7f9", paper: "#fff" },
+        background: {
+          default: backgroundDefault,
+          paper: "#fff",
+          subtle: backgroundDefault,
+        },
         text: {
           primary: "rgba(0, 0, 0, 0.87)",
           secondary: "rgba(0, 0, 0, 0.54)",
           disabled: "rgba(0, 0, 0, 0.38)",
         },
+        outlinedBorder: "rgba(0, 0, 0, 0.23)",
       },
       dark: {
         // background.default was never set per mode, so the light value
         // applied in dark mode too. Kept as is; the app paints over it with
         // background.paper.
-        background: { default: "#f5f7f9", paper: "#424242" },
+        background: {
+          default: backgroundDefault,
+          paper: "#424242",
+          subtle: grey.A400,
+        },
         text: {
           primary: "#fff",
           secondary: "rgba(255, 255, 255, 0.7)",
           disabled: "rgba(255, 255, 255, 0.5)",
         },
+        outlinedBorder: "rgba(255, 255, 255, 0.23)",
       },
     } as Record<ThemeMode, ModeTokens>,
   },
@@ -72,11 +95,39 @@ export const tokens = {
     borderRadius: 4,
   },
   breakpoints: { xs: 0, sm: 600, md: 960, lg: 1280, xl: 1920 },
-  // App-specific values that are not part of MUI's theme. Exposed on the new
-  // MUI theme as theme.shell.
+  // App-specific values that are not part of MUI's theme and are the same in
+  // light and dark mode. Exposed on the theme as theme.shell. Radii are in px.
   shell: {
     drawerWidth: 220,
     // Right-hand corners of the navigation items in the drawer.
     navItemRadius: 24,
+    // Count badges in the task state chips and the group selector.
+    countBadgeRadius: 10,
+    // Search-by-ID box above the task tables.
+    searchRadius: 18,
+    // Group selector input on the aggregating tab.
+    groupSelectRadius: 20,
+    // Light tooltip for longer help texts (components/Tooltip.tsx).
+    lightTooltip: {
+      background: "#f5f5f9",
+      text: "rgba(0, 0, 0, 0.87)",
+      border: "#dadde9",
+    },
+    // Warning icon next to a failed Prometheus query on the Metrics page.
+    metricsWarning: "#ff6700",
+    chart: {
+      // Queue Size chart on the dashboard: one bar segment per task state.
+      taskStates: {
+        active: "#1967d2",
+        pending: "#669df6",
+        aggregating: "#e69138",
+        scheduled: "#fdd663",
+        retry: "#f666a9",
+        archived: "#ac4776",
+        completed: "#4bb543",
+      },
+      // Metrics page charts: one line per queue, assigned in order.
+      lines: ["#2085ec", "#72b4eb", "#0a417a", "#8464a0", "#cea9bc", "#323232"],
+    },
   },
 };

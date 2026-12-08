@@ -63,7 +63,7 @@ const shiftButtonsSx = { display: "flex", alignItems: "center" } as const;
 
 const formControlSx = { width: "100%", m: 0 } as const;
 
-// lineHeight 1 is MUI v4's FormLabel line height (the new one is 1.4375em).
+// lineHeight 1 is MUI v4's FormLabel line height (MUI 9's is 1.4375em).
 const formLabelSx = {
   fontSize: 14,
   fontWeight: 500,
@@ -532,7 +532,6 @@ function MetricsFetchControls(props: Props) {
         <IconButton
           aria-label="filter"
           size="small"
-          sx={{ p: "3px" }} // MUI v4's small padding
           onClick={handleOpenQueuePopover}
         >
           <FilterListIcon />
@@ -644,7 +643,7 @@ function ShiftButton({
     <Button
       {...buttonProps}
       // "inherit" is MUI v4's default button colour (the text colour); the
-      // new default is "primary".
+      // MUI 9's default is "primary".
       color={color ?? "inherit"}
       size="small"
       sx={{

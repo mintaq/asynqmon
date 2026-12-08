@@ -4,7 +4,7 @@ import TableBody from "@mui/material/TableBody";
 import TableCell, { tableCellClasses } from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
-import TableRow, { tableRowClasses } from "@mui/material/TableRow";
+import TableRow from "@mui/material/TableRow";
 import TableFooter from "@mui/material/TableFooter";
 import TablePagination, {
   LabelDisplayedRowsArgs,
@@ -12,9 +12,9 @@ import TablePagination, {
 import Paper from "@mui/material/Paper";
 import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
-import Alert, { AlertColor } from "@mui/material/Alert";
+import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
-import { alpha, darken, lighten, SxProps, Theme } from "@mui/material/styles";
+import { SxProps, Theme } from "@mui/material/styles";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import DeleteIcon from "@mui/icons-material/Delete";
 import ArchiveIcon from "@mui/icons-material/Archive";
@@ -28,10 +28,10 @@ import { TaskInfoExtended } from "../reducers/tasksReducer";
 import { TableColumn } from "../types/table";
 import { PaginationOptions } from "../api";
 import { TaskState } from "../types/taskState";
-import { isDarkTheme } from "../theme";
+import { flushAlertSx } from "./tableStyles";
 
 // MUI v4's small table cells had 24px of right padding (16px on the last
-// cell); the new MUI uses 16px on both sides. Checkbox cells and the
+// cell); MUI 9 uses 16px on both sides. Checkbox cells and the
 // pagination cell (footer) are the same in both versions.
 const cellSelector = [
   `.${tableCellClasses.sizeSmall}`,
@@ -46,40 +46,13 @@ const tableSx: SxProps<Theme> = {
   },
 };
 
-// MUI v4's range label; the new default uses an en dash and locale number
+// MUI v4's range label; MUI 9's default uses an en dash and locale number
 // formatting.
 const labelDisplayedRows = ({ from, to, count }: LabelDisplayedRowsArgs) =>
   `${from}-${to} of ${count !== -1 ? count : `more than ${to}`}`;
 
 // Sticky header cells default to background.default.
 const headerCellSx: SxProps<Theme> = { bgcolor: "background.paper" };
-
-// MUI v4's standard Alert took its colours from palette[severity].main, the
-// new one takes them from .light. The alert sits flush under the table
-// header, so its top corners are square.
-export function alertSx(severity: AlertColor): SxProps<Theme> {
-  return (theme: Theme) => {
-    const main = theme.palette[severity].main;
-    const dark = isDarkTheme(theme);
-    return {
-      color: dark ? lighten(main, 0.6) : darken(main, 0.6),
-      bgcolor: dark ? darken(main, 0.9) : lighten(main, 0.9),
-      borderTopLeftRadius: 0,
-      borderTopRightRadius: 0,
-    };
-  };
-}
-
-// A count in a small rounded badge: task counts in the state chips, group
-// sizes in the group selector.
-export const countBadgeSx = (theme: Theme) => ({
-  fontSize: "12px",
-  color: "text.secondary",
-  bgcolor: isDarkTheme(theme) ? "grey.A400" : "background.default",
-  textAlign: "center",
-  padding: "3px 6px",
-  borderRadius: "10px",
-});
 
 interface Props {
   queue: string; // name of the queue.
@@ -232,7 +205,7 @@ export default function TasksTable(props: Props) {
 
   if (props.error.length > 0) {
     return (
-      <Alert severity="error" sx={alertSx("error")}>
+      <Alert severity="error" sx={flushAlertSx}>
         <AlertTitle>Error</AlertTitle>
         {props.error}
       </Alert>
@@ -240,7 +213,7 @@ export default function TasksTable(props: Props) {
   }
   if (props.tasks.length === 0) {
     return (
-      <Alert severity="info" sx={alertSx("info")}>
+      <Alert severity="info" sx={flushAlertSx}>
         <AlertTitle>Info</AlertTitle>
         {props.taskState === "aggregating" ? (
           <div>Selected group is empty.</div>
@@ -368,46 +341,6 @@ export default function TasksTable(props: Props) {
     </div>
   );
 }
-
-// Class name of the "copy full ID" button in a row's ID cell. The row's
-// styles hide the button until the row is hovered.
-export const copyButtonClass = "TaskRow-copyButton";
-
-// Styles shared by the rows of every task table (see each table's Row).
-export const rowSx: Record<
-  "root" | "actionCell" | "actionButton" | "smallButton" | "idCell" | "idGroup",
-  SxProps<Theme>
-> = {
-  root: (theme: Theme) => ({
-    cursor: "pointer",
-    [`& .${copyButtonClass}`]: {
-      display: "none",
-    },
-    "&:hover": {
-      boxShadow: theme.shadows[2],
-      [`& .${copyButtonClass}`]: {
-        display: "inline-block",
-      },
-    },
-    [`&:hover .${tableCellClasses.root}`]: {
-      borderBottomColor: theme.palette.background.paper,
-    },
-    // MUI v4 shaded a selected row with the secondary colour, the new MUI
-    // uses the primary one.
-    [`&.${tableRowClasses.selected}, &.${tableRowClasses.selected}:hover`]: {
-      backgroundColor: alpha(
-        theme.palette.secondary.main,
-        theme.palette.action.selectedOpacity
-      ),
-    },
-  }),
-  actionCell: { width: "140px" },
-  // v4's small IconButton had 3px of padding, the new one has 5px.
-  actionButton: { mx: "3px", p: "3px" },
-  smallButton: { p: "3px" },
-  idCell: { width: "200px" },
-  idGroup: { display: "flex", alignItems: "center" },
-};
 
 export interface RowProps {
   task: TaskInfoExtended;

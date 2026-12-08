@@ -23,6 +23,7 @@ import { ServerInfo } from "../api";
 import { SortDirection, SortableTableColumn } from "../types/table";
 import { timeAgo, uuidPrefix, prettifyPayload } from "../utils";
 import { queueDetailsPath } from "../paths";
+import { borderlessRowSx } from "./tableStyles";
 
 const fixedCellSx = {
   position: "sticky",
@@ -38,10 +39,6 @@ const smallTableSx = {
     "&:last-child": { pr: 2 },
   },
 } as const;
-
-// Rows have no bottom border. Naming the cell elements makes the rule more
-// specific than TableCell's own border.
-const rowSx = { "& > td, & > th": { borderBottom: "unset" } } as const;
 
 const QueueLink = styled(Link)(({ theme }) => ({
   color: theme.palette.text.primary,
@@ -213,7 +210,7 @@ function Row(props: RowProps) {
   const qnames = Object.keys(server.queue_priorities);
   return (
     <React.Fragment>
-      <TableRow sx={rowSx}>
+      <TableRow sx={borderlessRowSx}>
         <TableCell>
           {server.host}:{server.pid}
         </TableCell>
@@ -235,7 +232,6 @@ function Row(props: RowProps) {
             <IconButton
               aria-label="expand row"
               size="small"
-              sx={{ p: "3px" }} // MUI v4's small padding
               onClick={() => setOpen(!open)}
             >
               {open ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
@@ -243,7 +239,7 @@ function Row(props: RowProps) {
           </Tooltip>
         </TableCell>
       </TableRow>
-      <TableRow sx={rowSx}>
+      <TableRow sx={borderlessRowSx}>
         <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={6}>
           <Collapse in={open} timeout="auto" unmountOnExit>
             <Grid container spacing={2}>

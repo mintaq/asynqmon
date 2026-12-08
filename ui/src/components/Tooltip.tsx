@@ -7,10 +7,10 @@ export default styled(({ className, ...props }: TooltipProps) => (
   <Tooltip {...props} classes={{ popper: className }} />
 ))(({ theme }) => ({
   [`& .${tooltipClasses.tooltip}`]: {
-    backgroundColor: "#f5f5f9",
-    color: "rgba(0, 0, 0, 0.87)",
+    backgroundColor: theme.shell.lightTooltip.background,
+    color: theme.shell.lightTooltip.text,
     maxWidth: 400,
     fontSize: theme.typography.pxToRem(12),
-    border: "1px solid #dadde9",
+    border: `1px solid ${theme.shell.lightTooltip.border}`,
   },
 }));

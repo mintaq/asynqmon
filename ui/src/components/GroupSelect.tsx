@@ -7,7 +7,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { FixedSizeList, ListChildComponentProps } from "react-window";
 import { GroupInfo } from "../api";
-import { countBadgeSx } from "./TasksTable";
+import { countBadgeSx } from "./tableStyles";
 
 interface Props {
   selected: GroupInfo | null;
@@ -49,21 +49,35 @@ export default function GroupSelect(props: Props) {
         getOptionLabel={(option: GroupInfo) => option.group}
         // Groups are refetched on every poll, so compare them by name.
         isOptionEqualToValue={(option, value) => option.group === value.group}
-        // The listbox below renders each row from this pair.
-        renderOption={(optionProps, option) =>
-          [optionProps, option] as unknown as React.ReactNode
-        }
+        // Creating an element per option is cheap; only the rows that the
+        // listbox below puts on screen are rendered.
+        renderOption={({ key, ...optionProps }, option) => (
+          <li key={key} {...optionProps}>
+            <Box
+              sx={{
+                display: "flex",
+                justifyContent: "space-between",
+                width: "100%",
+              }}
+            >
+              <span>{option.group}</span>
+              <Box component="span" sx={[countBadgeSx, { mr: "2px" }]}>
+                {option.size}
+              </Box>
+            </Box>
+          </li>
+        )}
         renderInput={(params) => (
           <TextField {...params} label="Select group" variant="outlined" />
         )}
         slotProps={{ listbox: { component: ListboxComponent } }}
-        sx={{
+        sx={(theme) => ({
           width: 300,
           [`& .${autocompleteClasses.inputRoot}`]: {
-            borderRadius: "20px",
+            borderRadius: `${theme.shell.groupSelectRadius}px`,
             paddingLeft: "12px !important",
           },
-        }}
+        })}
         size="small"
         onKeyDown={handleKeyDown}
       />
@@ -76,36 +90,21 @@ export default function GroupSelect(props: Props) {
 // Reference: https://mui.com/material-ui/react-autocomplete/#virtualization
 // (that demo uses react-window v2; this is the same idea on react-window v1).
 
-type OptionProps = React.HTMLAttributes<HTMLLIElement> & { key: React.Key };
-type OptionRow = [OptionProps, GroupInfo];
+type OptionElement = React.ReactElement<React.HTMLAttributes<HTMLLIElement>>;
 
 const LISTBOX_PADDING = 8; // px
 
 const ListRefContext =
   React.createContext<React.RefObject<FixedSizeList | null> | null>(null);
 
-function Row(props: ListChildComponentProps<OptionRow[]>) {
+function Row(props: ListChildComponentProps<OptionElement[]>) {
   const { data, index, style } = props;
-  const [{ key, ...optionProps }, option] = data[index];
-  return (
-    <li
-      key={key}
-      {...optionProps}
-      style={{
-        ...style,
-        top: (style.top as number) + LISTBOX_PADDING,
-      }}
-    >
-      <Box
-        sx={{ display: "flex", justifyContent: "space-between", width: "100%" }}
-      >
-        <span>{option.group}</span>
-        <Box component="span" sx={[countBadgeSx, { mr: "2px" }]}>
-          {option.size}
-        </Box>
-      </Box>
-    </li>
-  );
+  return React.cloneElement(data[index], {
+    style: {
+      ...style,
+      top: (style.top as number) + LISTBOX_PADDING,
+    },
+  });
 }
 
 // The listbox props (role, id, class, event handlers) go to react-window's
@@ -134,7 +133,10 @@ const ListboxComponent = React.forwardRef<
   React.HTMLAttributes<HTMLElement>
 >(function ListboxComponent(props, ref) {
   const { children, ...other } = props;
-  const itemData = children as unknown as OptionRow[];
+  // The option elements from renderOption, one per row.
+  const itemData = React.Children.toArray(children).filter(
+    (child): child is OptionElement => React.isValidElement(child)
+  );
   const listRef = React.useContext(ListRefContext);
   const theme = useTheme();
   const smUp = useMediaQuery(theme.breakpoints.up("sm"), { noSsr: true });
