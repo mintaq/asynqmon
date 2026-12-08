@@ -93,7 +93,6 @@ function httpError(status: number, data: string) {
   });
 }
 
-// No Redux Provider: the dashboard must not read or dispatch Redux.
 function renderDashboard(
   settings: Record<string, unknown> = { dailyStatsChartType: "today" }
 ) {

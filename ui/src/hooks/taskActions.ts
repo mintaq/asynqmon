@@ -167,7 +167,7 @@ const outcome: Record<Exclude<TaskActionKind, "cancel">, string> = {
 };
 
 // taskActionMessage is the notification shown once an action succeeds, the
-// exact text the Redux snackbar showed in v0.7.2 (count is the number of
+// exact text v0.7.2 showed (count is the number of
 // tasks a batch action reached). Cancelling a single task had no message:
 // the row's status turns to "Canceling" instead.
 export function taskActionMessage(

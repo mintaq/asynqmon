@@ -20,8 +20,8 @@ function SlideUpTransition(props: SlideProps) {
 }
 
 // NotificationsProvider shows one message at a time in a snackbar at the
-// bottom left, the way the Redux snackbar slice did: a new message replaces
-// the one shown, and it hides after six seconds or on close.
+// bottom left, as in v0.7.2: a new message replaces the one shown, and it
+// hides after six seconds or on close.
 export function NotificationsProvider({ children }: { children: ReactNode }) {
   const [isOpen, setIsOpen] = useState(false);
   const [message, setMessage] = useState("");

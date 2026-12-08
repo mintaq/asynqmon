@@ -19,8 +19,8 @@ export type DailyStatsKey = "today" | "last-7d" | "last-30d" | "last-90d";
 export const defaultDailyStatsKey: DailyStatsKey = "last-7d";
 
 // Settings is the UI state that doesn't come from the server. It is saved to
-// localStorage in the format the Redux settings slice used, so the field names
-// must not change.
+// localStorage in the format v0.7.2 used, so the field names must not
+// change.
 export interface Settings {
   // Time between data refreshes, in seconds.
   pollInterval: number;
