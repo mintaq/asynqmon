@@ -15,7 +15,7 @@ A fork of upstream [`hibiken/asynqmon`](https://github.com/hibiken/asynqmon), th
 
 ```bash
 go build -o /dev/null ./...          # compile check
-go test ./...                        # all Go tests (only cmd/asynqmon has real tests)
+go test ./...                        # all Go tests (cmd/asynqmon; tools/seed needs local Redis, else skips)
 go test ./cmd/asynqmon -run TestParseFlags -v
 
 make api                             # build ./api binary, skipping the UI build (embeds whatever is in ui/build)
@@ -37,6 +37,22 @@ yarn test         # jest via react-scripts
 `ui/node_modules` is not installed by default. The Dockerfile sets `NODE_OPTIONS=--openssl-legacy-provider` because react-scripts' webpack fails on modern Node without it; set it locally too if `yarn build` fails with `ERR_OSSL_EVP_UNSUPPORTED`.
 
 **Known failure:** `TestMakeRedisConnOpt` (sentinel case) fails on a clean checkout. asynq v0.24's `ParseRedisURI` puts the sentinel URL's password in `SentinelPassword`, but the test expects it in `Password`.
+
+## Manual testing
+
+There are no UI tests. A UI change is checked by hand against seeded data, using `docs/manual-testing.md` (every route and action, read-only mode, with and without Prometheus). The result is compared with the v0.7.2 screenshots in `docs/screenshots/baseline/`.
+
+```bash
+go run ./tools/seed --redis-db 2     # deletes asynq:* in DB 2, seeds, keeps running; Ctrl-C, then rerun to reset
+go run ./cmd/asynqmon --redis-db 2   # second terminal, http://localhost:8080
+tools/screenshots/capture.sh http://localhost:8080 docs/screenshots/<name>   # headless Chrome, light + dark
+```
+
+- The seed refuses a non-loopback `--redis-addr` unless given `--force`, because the wipe would hit any app sharing that Redis.
+- Active tasks and scheduler entries exist only while the seed runs. Its worker's concurrency equals the number of active tasks, so pending tasks stay pending. The worker acts on the task ID prefix (`retry…`, `archived…`, `completed…`), and any other ID blocks until shutdown.
+- Anchor tasks have fixed IDs (`pending01`, `retry01`, `completed03` …; the full table is in the checklist), so task-detail URLs are stable. Don't use `-` in seeded IDs: the UI shows only the part before the first `-`.
+- Seeded payloads must be compact JSON. asynqmon's default formatter shows anything containing `\n` as "non-printable bytes".
+- `go test ./tools/seed` seeds DB 15 on `127.0.0.1:6379` and asserts through `asynq.Inspector`. It skips without Redis.
 
 ## Architecture
 
