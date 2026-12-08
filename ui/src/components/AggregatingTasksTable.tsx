@@ -9,7 +9,7 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
-import React from "react";
+import React, { useCallback } from "react";
 import { connect, ConnectedProps } from "react-redux";
 import { useHistory } from "react-router-dom";
 import { taskRowsPerPageChange } from "../actions/settingsActions";
@@ -187,8 +187,15 @@ function Row(props: RowProps) {
 }
 
 function AggregatingTasksTable(props: Props & ReduxProps) {
-  const listTasks = (qname: string, pgn?: PaginationOptions) =>
-    props.listAggregatingTasksAsync(qname, props.selectedGroup, pgn);
+  // TasksTable refetches whenever listTasks changes, so it must keep its
+  // identity across renders; a new function per render refetched after every
+  // response (about 30 requests a second).
+  const { listAggregatingTasksAsync, selectedGroup } = props;
+  const listTasks = useCallback(
+    (qname: string, pgn?: PaginationOptions) =>
+      listAggregatingTasksAsync(qname, selectedGroup, pgn),
+    [listAggregatingTasksAsync, selectedGroup]
+  );
 
   const deleteAllTasks = (qname: string) =>
     props.deleteAllAggregatingTasksAsync(qname, props.selectedGroup);
