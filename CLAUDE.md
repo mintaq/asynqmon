@@ -55,3 +55,17 @@ yarn test         # jest via react-scripts
 **Binary (`cmd/asynqmon`).** Parses flags, each with an env-var fallback, into `Config`. `makeRedisConnOpt` chooses cluster nodes, then `--redis-url` (also handles `redis-sentinel://`), then addr/db/password. It wraps the library handler with CORS and logging middleware, and optionally mounts a Prometheus `/metrics` exporter from `asynq/x/metrics`.
 
 **Version coupling.** The asynqmon minor version tracks the asynq minor version (README compatibility table: asynq 0.23.x ↔ asynqmon 0.7.x). `go.mod` pins asynq v0.24.1 and go-redis v9.
+
+## Agent skills
+
+### Issue tracker
+
+GitHub Issues on `mintaq/asynqmon` (the fork, never upstream `hibiken/asynqmon`), via `gh`. See `docs/agents/issue-tracker.md`.
+
+### Triage labels
+
+The five default labels: `needs-triage`, `needs-info`, `ready-for-agent`, `ready-for-human`, `wontfix`. See `docs/agents/triage-labels.md`.
+
+### Domain docs
+
+Single-context: one `GLOSSARY.md` and `docs/adr/` at the repo root, created only when first needed. See `docs/agents/domain.md`.
