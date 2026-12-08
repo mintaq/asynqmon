@@ -57,7 +57,9 @@ import { useNotify } from "./notifications";
 export function taskActionNotification(
   action: UnknownAction
 ): string | undefined {
-  const a = action as TasksActionTypes;
+  // The listener sees every action; the switch reads fields only after
+  // matching a task action's type.
+  const a = action as unknown as TasksActionTypes;
   switch (a.type) {
     case BATCH_CANCEL_ACTIVE_TASKS_SUCCESS: {
       const n = a.payload.canceled_ids.length;
