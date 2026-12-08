@@ -99,9 +99,6 @@ import {
   BATCH_DELETE_PENDING_TASKS_SUCCESS,
   BATCH_ARCHIVE_PENDING_TASKS_ERROR,
   BATCH_DELETE_PENDING_TASKS_ERROR,
-  GET_TASK_INFO_BEGIN,
-  GET_TASK_INFO_ERROR,
-  GET_TASK_INFO_SUCCESS,
   DELETE_COMPLETED_TASK_BEGIN,
   DELETE_COMPLETED_TASK_ERROR,
   DELETE_COMPLETED_TASK_SUCCESS,
@@ -204,11 +201,6 @@ interface TasksState {
     error: string;
     data: TaskInfoExtended[];
   };
-  taskInfo: {
-    loading: boolean;
-    error: string;
-    data?: TaskInfo;
-  };
 }
 
 const initialState: TasksState = {
@@ -262,10 +254,6 @@ const initialState: TasksState = {
     error: "",
     data: [],
   },
-  taskInfo: {
-    loading: false,
-    error: "",
-  },
 };
 
 function tasksReducer(
@@ -273,34 +261,6 @@ function tasksReducer(
   action: TasksActionTypes
 ): TasksState {
   switch (action.type) {
-    case GET_TASK_INFO_BEGIN:
-      return {
-        ...state,
-        taskInfo: {
-          ...state.taskInfo,
-          loading: true,
-        },
-      };
-
-    case GET_TASK_INFO_ERROR:
-      return {
-        ...state,
-        taskInfo: {
-          loading: false,
-          error: action.error,
-        },
-      };
-
-    case GET_TASK_INFO_SUCCESS:
-      return {
-        ...state,
-        taskInfo: {
-          loading: false,
-          error: "",
-          data: action.payload,
-        },
-      };
-
     case DELETE_COMPLETED_TASK_BEGIN:
       return {
         ...state,
