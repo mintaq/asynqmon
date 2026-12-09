@@ -132,6 +132,81 @@ describe("ServersView", () => {
     expect(screen.getByText(byTextContent("Strict priority on"))).toBeInTheDocument();
   });
 
+  describe("sorting, as in v0.7.2", () => {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+    const worker = server.active_workers[0];
+    const sortable: api.ServerInfo[] = [
+      {
+        ...server,
+        id: "a",
+        host: "web-2",
+        pid: 1,
+        start_time: ago(60_000),
+        status: "active",
+        queue_priorities: { default: 1 },
+        active_workers: [worker],
+      },
+      {
+        ...server,
+        id: "b",
+        host: "web-1",
+        pid: 20,
+        start_time: ago(7_200_000),
+        status: "stopped",
+        queue_priorities: { low: 1 },
+        active_workers: [worker, { ...worker, task_id: "t2" }],
+      },
+      {
+        ...server,
+        id: "c",
+        host: "web-1",
+        pid: 3,
+        start_time: ago(3_600_000),
+        status: "quiet",
+        queue_priorities: { critical: 6, low: 1 },
+        active_workers: [],
+      },
+    ];
+    const header = (name: string) =>
+      within(screen.getByRole("table", { name: "Worker servers" }))
+        .getAllByRole("columnheader", { name: new RegExp(`^${name}`) })[0];
+    // The servers' Host:PID, top to bottom.
+    const serverOrder = () =>
+      screen
+        .getAllByRole("button", { name: /^(Show|Hide) workers of / })
+        .map((b) => b.getAttribute("aria-label")!.split(" of ")[1]);
+
+    it("sorts by host and PID at first, and says so on the header", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: sortable });
+      renderView(<ServersView />, { url: "/servers" });
+      await serverRow("web-2:1");
+      expect(serverOrder()).toEqual(["web-1:3", "web-1:20", "web-2:1"]);
+      expect(header("Host:PID")).toHaveAttribute("aria-sort", "ascending");
+      expect(header("Started")).not.toHaveAttribute("aria-sort");
+    });
+
+    it.each([
+      ["Host:PID", ["web-1:3", "web-1:20", "web-2:1"]],
+      ["Started", ["web-1:20", "web-1:3", "web-2:1"]],
+      ["Status", ["web-2:1", "web-1:3", "web-1:20"]],
+      ["Queues", ["web-1:3", "web-2:1", "web-1:20"]],
+      ["Workers busy", ["web-1:3", "web-2:1", "web-1:20"]],
+    ])("sorts by %s, and flips on a second click", async (column, order) => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: sortable });
+      renderView(<ServersView />, { url: "/servers" });
+      await serverRow("web-2:1");
+      if (column !== "Host:PID") {
+        fireEvent.click(within(header(column)).getByRole("button"));
+        expect(serverOrder()).toEqual(order);
+        expect(header(column)).toHaveAttribute("aria-sort", "ascending");
+        expect(header("Host:PID")).not.toHaveAttribute("aria-sort");
+      }
+      fireEvent.click(within(header(column)).getByRole("button"));
+      expect(serverOrder()).toEqual([...order].reverse());
+      expect(header(column)).toHaveAttribute("aria-sort", "descending");
+    });
+  });
+
   it("says when a server is idle", async () => {
     vi.mocked(api.listServers).mockResolvedValue({
       servers: [{ ...server, active_workers: [] }],

@@ -94,6 +94,51 @@ describe("SchedulersView", () => {
     ).toBeInTheDocument();
   });
 
+  describe("sorting, as in v0.7.2", () => {
+    const header = (name: string) =>
+      screen.getByRole("columnheader", { name: new RegExp(`^${name}`) });
+    // The entries' task types, top to bottom.
+    const typeOrder = () =>
+      screen
+        .getAllByRole("button", { name: /^(Show|Hide) enqueue history of / })
+        .map((b) => b.getAttribute("aria-label")!.split(" of ")[1]);
+
+    it("sorts by next enqueue at first, and says so on the header", async () => {
+      vi.mocked(api.listSchedulerEntries).mockResolvedValue({
+        entries: [entry, soonerEntry],
+      });
+      renderSchedulers(<SchedulersView />);
+      await screen.findByText("@every 30s");
+      expect(typeOrder()).toEqual(["catalog:sync", "report:daily"]);
+      expect(header("Next")).toHaveAttribute("aria-sort", "ascending");
+      expect(header("Entry ID")).not.toHaveAttribute("aria-sort");
+    });
+
+    it.each([
+      ["Entry ID", ["report:daily", "catalog:sync"]],
+      ["Spec", ["report:daily", "catalog:sync"]],
+      ["Type", ["catalog:sync", "report:daily"]],
+      ["Payload", ["report:daily", "catalog:sync"]],
+      ["Options", ["catalog:sync", "report:daily"]],
+      // report:daily was never enqueued: before any time.
+      ["Previous", ["report:daily", "catalog:sync"]],
+    ])("sorts by %s, and flips on a second click", async (column, order) => {
+      vi.mocked(api.listSchedulerEntries).mockResolvedValue({
+        entries: [entry, soonerEntry],
+      });
+      renderSchedulers(<SchedulersView />);
+      await screen.findByText("@every 30s");
+
+      fireEvent.click(within(header(column)).getByRole("button"));
+      expect(typeOrder()).toEqual(order);
+      expect(header(column)).toHaveAttribute("aria-sort", "ascending");
+      expect(header("Next")).not.toHaveAttribute("aria-sort");
+      fireEvent.click(within(header(column)).getByRole("button"));
+      expect(typeOrder()).toEqual([...order].reverse());
+      expect(header(column)).toHaveAttribute("aria-sort", "descending");
+    });
+  });
+
   it("shows the error when the entries can't be fetched", async () => {
     vi.mocked(api.listSchedulerEntries).mockRejectedValue(
       new AxiosError("Request failed", "ERR_BAD_RESPONSE", undefined, null, {

@@ -1,4 +1,5 @@
-// The scheduler entries, soonest next enqueue first. A row opens in place to
+// The scheduler entries, soonest next enqueue first, or sorted by any
+// other column as in v0.7.2. A row opens in place to
 // the entry's definition and its enqueue history; which entry is open is the
 // caller's (SchedulersView keeps it in ?entry=).
 import { Fragment, MouseEvent, ReactNode } from "react";
@@ -31,6 +32,11 @@ import {
   toggleCellSx,
 } from "./shared/ExpandableRow";
 import { MessageRow } from "./shared/Message";
+import {
+  SortableHeaderCell,
+  SortValues,
+  useTableSort,
+} from "./shared/SortableTable";
 
 const COLUMNS = 8;
 
@@ -54,6 +60,27 @@ export function sortByNextEnqueue(entries: SchedulerEntry[]): SchedulerEntry[] {
       e1.id.localeCompare(e2.id)
   );
 }
+
+type SortKey =
+  | "id"
+  | "spec"
+  | "type"
+  | "payload"
+  | "options"
+  | "next"
+  | "prev";
+
+// The value each column sorts by. An entry never enqueued sorts before any
+// previous enqueue time.
+const sortValues: SortValues<SortKey, SchedulerEntry> = {
+  id: (e) => e.id,
+  spec: (e) => e.spec,
+  type: (e) => e.task_type,
+  payload: (e) => e.task_payload,
+  options: (e) => e.options.join(", "),
+  next: (e) => Date.parse(e.next_enqueue_at),
+  prev: (e) => (e.prev_enqueue_at ? Date.parse(e.prev_enqueue_at) : -1),
+};
 
 // TimeTag is the small "cron time" or "local" label after a time.
 function TimeTag({ children }: { children: ReactNode }) {
@@ -286,6 +313,7 @@ export default function SchedulerEntriesTable({
   openEntryId,
   onToggle,
 }: Props) {
+  const sort = useTableSort(sortValues, "next");
   let body;
   if (loadError) {
     body = (
@@ -309,7 +337,7 @@ export default function SchedulerEntriesTable({
       </MessageRow>
     );
   } else {
-    body = sortByNextEnqueue(entries).map((e) => (
+    body = sort.sort(entries).map((e) => (
       <EntryRow
         key={e.id}
         entry={e}
@@ -324,20 +352,36 @@ export default function SchedulerEntriesTable({
         <TableHead>
           <TableRow>
             <TableCell sx={toggleCellSx} />
-            <TableCell>Entry ID</TableCell>
-            <TableCell sx={{ whiteSpace: "nowrap" }}>
+            <SortableHeaderCell sort={sort} sortKey="id">
+              Entry ID
+            </SortableHeaderCell>
+            <SortableHeaderCell
+              sort={sort}
+              sortKey="spec"
+              sx={{ whiteSpace: "nowrap" }}
+            >
               Spec
               <Tooltip title={CRON_TIME_HINT} describeChild>
                 <Box component="span" sx={{ fontWeight: 400, ml: 0.75 }}>
                   cron time
                 </Box>
               </Tooltip>
-            </TableCell>
-            <TableCell>Type</TableCell>
-            <TableCell>Payload</TableCell>
-            <TableCell>Options</TableCell>
-            <TableCell>Next</TableCell>
-            <TableCell>Previous</TableCell>
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="type">
+              Type
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="payload">
+              Payload
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="options">
+              Options
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="next">
+              Next
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="prev">
+              Previous
+            </SortableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>{body}</TableBody>
