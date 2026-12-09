@@ -1,337 +1,407 @@
-import React, { useState } from "react";
+// The worker servers: one row per server (host:PID, start time, status,
+// queue priorities, busy workers). A row opens in place to the tasks its
+// workers are running and its queue priorities. Every row starts open: a
+// deployment has few servers, and the workers are what one comes here for.
+import { Fragment, MouseEvent, useState } from "react";
 import { Link } from "react-router";
-import { styled } from "@mui/material/styles";
-import Grid from "@mui/material/Grid";
 import Box from "@mui/material/Box";
-import Collapse from "@mui/material/Collapse";
-import IconButton from "@mui/material/IconButton";
+import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
-import TableCell, { tableCellClasses } from "@mui/material/TableCell";
+import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import TableSortLabel from "@mui/material/TableSortLabel";
 import Tooltip from "@mui/material/Tooltip";
-import Typography from "@mui/material/Typography";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
-import KeyboardArrowUpIcon from "@mui/icons-material/KeyboardArrowUp";
-import Alert from "@mui/material/Alert";
-import AlertTitle from "@mui/material/AlertTitle";
-import SyntaxHighlighter from "./SyntaxHighlighter";
-import { ServerInfo } from "../api";
-import { SortDirection, SortableTableColumn } from "../types/table";
-import { timeAgo, uuidPrefix, prettifyPayload } from "../utils";
-import { queueDetailsPath } from "../paths";
-import { borderlessRowSx } from "./tableStyles";
+import { ServerInfo, WorkerInfo } from "../api";
+import { queueDetailsPath, taskDetailsPath } from "../paths";
+import { localTime, timeAgo, uuidPrefix } from "../utils";
+import { Panel } from "./shared/Panel";
+import Mono from "./shared/Mono";
+import {
+  ExpandedRow,
+  ExpandToggle,
+  SectionLabel,
+  TableMessage,
+  expandableRowSx,
+  toggleCellSx,
+} from "./ExpandableRow";
 
-const fixedCellSx = {
-  position: "sticky",
-  zIndex: 1,
-  left: 0,
-  bgcolor: "background.paper",
+const COLUMNS = 6;
+
+// Above this many workers the busy meter is one bar instead of a block per
+// worker.
+const MAX_WORKER_BLOCKS = 32;
+
+// A cell whose text is cut with an ellipsis instead of wrapping.
+const ellipsisCellSx = {
+  maxWidth: 0,
+  whiteSpace: "nowrap",
+  overflow: "hidden",
+  textOverflow: "ellipsis",
 } as const;
 
-// MUI v4's small cells had 24px of right padding, except in the last column.
-const smallTableSx = {
-  [`& .${tableCellClasses.sizeSmall}`]: {
-    pr: 3,
-    "&:last-child": { pr: 2 },
-  },
+// Mono text that doesn't wrap: IDs, task types, host:PID.
+const monoCellSx = { typography: "mono", whiteSpace: "nowrap" } as const;
+const mutedMonoCellSx = { ...monoCellSx, color: "text.secondary" } as const;
+
+// A link that looks like the text around it until hovered.
+const plainLinkSx = {
+  color: "inherit",
+  textDecoration: "none",
+  "&:hover": { color: "primary.main", textDecoration: "underline" },
 } as const;
 
-const QueueLink = styled(Link)(({ theme }) => ({
-  color: theme.palette.text.primary,
-}));
+const hostPID = (s: ServerInfo) => `${s.host}:${s.pid}`;
 
-enum SortBy {
-  HostPID,
-  Status,
-  ActiveWorkers,
-  Queues,
-  Started,
+// A server's queues, highest priority first.
+function queuesByPriority(s: ServerInfo): [string, number][] {
+  return Object.entries(s.queue_priorities).sort(
+    ([q1, p1], [q2, p2]) => p2 - p1 || q1.localeCompare(q2)
+  );
 }
-const colConfigs: SortableTableColumn<SortBy>[] = [
-  {
-    label: "Host:PID",
-    key: "host",
-    sortBy: SortBy.HostPID,
-    align: "left",
-  },
-  {
-    label: "Started",
-    key: "started",
-    sortBy: SortBy.Started,
-    align: "left",
-  },
-  {
-    label: "Status",
-    key: "status",
-    sortBy: SortBy.Status,
-    align: "left",
-  },
-  {
-    label: "Queues",
-    key: "queues",
-    sortBy: SortBy.Queues,
-    align: "left",
-  },
-  {
-    label: "Active Workers",
-    key: "workers",
-    sortBy: SortBy.ActiveWorkers,
-    align: "left",
-  },
-];
 
-// sortServers takes a array of server-infos and return a sorted array.
-// It returns a new array and leave the original array untouched.
-function sortServerInfos(
-  entries: ServerInfo[],
-  cmpFn: (first: ServerInfo, second: ServerInfo) => number
-): ServerInfo[] {
-  let copy = [...entries];
-  copy.sort(cmpFn);
-  return copy;
+function sortServers(servers: ServerInfo[]): ServerInfo[] {
+  return [...servers].sort(
+    (s1, s2) => s1.host.localeCompare(s2.host) || s1.pid - s2.pid
+  );
+}
+
+// ServerStatus is a neutral dot and the status: the accent is not a data
+// colour. asynq's "active" reads "running", so it is not taken for the
+// active task state.
+function ServerStatus({ status }: { status: string }) {
+  const running = status === "active";
+  return (
+    <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
+      <Box
+        aria-hidden="true"
+        sx={{
+          width: 7,
+          height: 7,
+          borderRadius: "50%",
+          border: 1.5,
+          borderColor: "text.secondary",
+          bgcolor: running ? "text.secondary" : "transparent",
+        }}
+      />
+      {running ? "running" : status}
+    </Box>
+  );
+}
+
+function QueueChips({ server }: { server: ServerInfo }) {
+  return (
+    <Box sx={{ display: "flex", gap: 0.5, overflow: "hidden" }}>
+      {queuesByPriority(server).map(([qname, priority]) => (
+        <Box
+          key={qname}
+          component={Link}
+          to={queueDetailsPath(qname)}
+          sx={(theme) => ({
+            ...theme.typography.mono,
+            px: 0.75,
+            border: 1,
+            borderColor: "divider",
+            borderRadius: `${theme.shell.radius.chip}px`,
+            whiteSpace: "nowrap",
+            color: "text.primary",
+            textDecoration: "none",
+            "&:hover": { borderColor: "borderStrong", bgcolor: "background.sunken" },
+          })}
+        >
+          {qname}
+          <Box component="span" sx={{ color: "text.secondary" }}>
+            :{priority}
+          </Box>
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
+// BusyMeter shows busy/total workers: a block per worker, busy ones filled,
+// in neutral greys.
+function BusyMeter({ server }: { server: ServerInfo }) {
+  const busy = server.active_workers.length;
+  const total = server.concurrency;
+  return (
+    <Box
+      role="meter"
+      aria-label={`Workers busy on ${hostPID(server)}`}
+      aria-valuemin={0}
+      aria-valuemax={total}
+      aria-valuenow={busy}
+      sx={{ display: "inline-flex", alignItems: "center", gap: 1 }}
+    >
+      <Box aria-hidden="true" sx={{ display: "flex", gap: "2px" }}>
+        {total <= MAX_WORKER_BLOCKS ? (
+          Array.from({ length: total }, (_, i) => (
+            <Box
+              key={i}
+              sx={{
+                width: 6,
+                height: 12,
+                borderRadius: "1px",
+                bgcolor: i < busy ? "text.secondary" : "divider",
+              }}
+            />
+          ))
+        ) : (
+          <Box sx={{ width: 96, height: 6, borderRadius: "3px", bgcolor: "divider" }}>
+            <Box
+              sx={{
+                width: `${total ? (busy / total) * 100 : 0}%`,
+                height: "100%",
+                borderRadius: "3px",
+                bgcolor: "text.secondary",
+              }}
+            />
+          </Box>
+        )}
+      </Box>
+      <Box component="span" sx={{ typography: "mono" }}>
+        {busy}
+        <Box component="span" sx={{ color: "text.secondary" }}>
+          /{total}
+        </Box>
+      </Box>
+    </Box>
+  );
+}
+
+function StartedAt({ time }: { time: string }) {
+  return (
+    <Tooltip title={`${localTime(time)} local`}>
+      <span>{timeAgo(time)}</span>
+    </Tooltip>
+  );
+}
+
+function WorkersTable({ server }: { server: ServerInfo }) {
+  return (
+    <Panel>
+      <TableContainer>
+        <Table aria-label={`Active workers on ${hostPID(server)}`}>
+          <TableHead>
+            <TableRow>
+              <TableCell>Task ID</TableCell>
+              <TableCell>Type</TableCell>
+              <TableCell>Queue</TableCell>
+              <TableCell>Payload</TableCell>
+              <TableCell align="right">Started</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {server.active_workers.length === 0 ? (
+              <TableMessage colSpan={5} title="Idle">
+                No task is running on this server right now.
+              </TableMessage>
+            ) : (
+              server.active_workers.map((w) => <WorkerRow key={w.task_id} worker={w} />)
+            )}
+          </TableBody>
+        </Table>
+      </TableContainer>
+    </Panel>
+  );
+}
+
+function WorkerRow({ worker }: { worker: WorkerInfo }) {
+  return (
+    <TableRow>
+      <TableCell sx={{ ...monoCellSx, fontWeight: 500 }}>
+        <Box
+          component={Link}
+          to={taskDetailsPath(worker.queue, worker.task_id)}
+          title={worker.task_id}
+          sx={plainLinkSx}
+        >
+          {uuidPrefix(worker.task_id)}
+        </Box>
+      </TableCell>
+      <TableCell sx={monoCellSx}>{worker.task_type}</TableCell>
+      <TableCell sx={mutedMonoCellSx}>
+        <Box component={Link} to={queueDetailsPath(worker.queue, "active")} sx={plainLinkSx}>
+          {worker.queue}
+        </Box>
+      </TableCell>
+      <TableCell sx={{ ...mutedMonoCellSx, ...ellipsisCellSx, width: "45%" }}>
+        {worker.task_payload}
+      </TableCell>
+      <TableCell align="right" sx={monoCellSx}>
+        <StartedAt time={worker.start_time} />
+      </TableCell>
+    </TableRow>
+  );
+}
+
+// QueuePriorities draws each queue's share of the server's priority weight,
+// then whether strict priority is on.
+function QueuePriorities({ server }: { server: ServerInfo }) {
+  const queues = queuesByPriority(server);
+  const sum = queues.reduce((n, [, p]) => n + p, 0);
+  return (
+    <Panel
+      sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 1 }}
+    >
+      <Box component="ul" aria-label={`Queue priorities on ${hostPID(server)}`} sx={{ m: 0, p: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 1 }}>
+        {queues.map(([qname, priority]) => (
+          <Box
+            component="li"
+            key={qname}
+            sx={{
+              display: "grid",
+              gridTemplateColumns: "minmax(0, 96px) 1fr 24px",
+              alignItems: "center",
+              gap: 1,
+              typography: "mono",
+            }}
+          >
+            <Box
+              component={Link}
+              to={queueDetailsPath(qname)}
+              sx={{ ...plainLinkSx, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+            >
+              {qname}
+            </Box>
+            <Box aria-hidden="true" sx={{ height: 4, borderRadius: "2px", bgcolor: "divider", overflow: "hidden" }}>
+              <Box
+                sx={{
+                  width: `${sum ? (priority / sum) * 100 : 0}%`,
+                  height: "100%",
+                  bgcolor: "text.secondary",
+                }}
+              />
+            </Box>
+            <Box sx={{ textAlign: "right", color: "text.secondary" }}>{priority}</Box>
+          </Box>
+        ))}
+      </Box>
+      <Box
+        sx={{
+          typography: "caption",
+          color: "text.secondary",
+          borderTop: 1,
+          borderColor: "divider",
+          pt: 1,
+        }}
+      >
+        Strict priority <Mono>{server.strict_priority_enabled ? "on" : "off"}</Mono>
+      </Box>
+    </Panel>
+  );
+}
+
+function ServerRow({ server }: { server: ServerInfo }) {
+  const [open, setOpen] = useState(true);
+  const toggle = () => setOpen(!open);
+  const onRowClick = (e: MouseEvent) => {
+    // A link in the row goes where it points.
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    toggle();
+  };
+  return (
+    <Fragment>
+      <TableRow sx={expandableRowSx(open)} onClick={onRowClick}>
+        <TableCell sx={toggleCellSx}>
+          <ExpandToggle
+            open={open}
+            label={`${open ? "Hide" : "Show"} workers of ${hostPID(server)}`}
+            onToggle={toggle}
+          />
+        </TableCell>
+        <TableCell sx={{ ...monoCellSx, fontWeight: 500 }}>
+          {server.host}
+          <Box component="span" sx={{ color: "text.secondary", fontWeight: 400 }}>
+            :{server.pid}
+          </Box>
+        </TableCell>
+        <TableCell sx={mutedMonoCellSx}>
+          <StartedAt time={server.start_time} />
+        </TableCell>
+        <TableCell sx={{ whiteSpace: "nowrap" }}>
+          <ServerStatus status={server.status} />
+        </TableCell>
+        <TableCell sx={{ maxWidth: 0, width: "35%" }}>
+          <QueueChips server={server} />
+        </TableCell>
+        <TableCell align="right">
+          <BusyMeter server={server} />
+        </TableCell>
+      </TableRow>
+      {open && (
+        <ExpandedRow colSpan={COLUMNS}>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 280px" },
+              gap: 2,
+            }}
+          >
+            <Box sx={{ minWidth: 0 }}>
+              <SectionLabel>Active workers · {server.active_workers.length}</SectionLabel>
+              <WorkersTable server={server} />
+            </Box>
+            <Box>
+              <SectionLabel>Queue priorities</SectionLabel>
+              <QueuePriorities server={server} />
+            </Box>
+          </Box>
+        </ExpandedRow>
+      )}
+    </Fragment>
+  );
 }
 
 interface Props {
-  servers: ServerInfo[];
+  // undefined while the first fetch is under way.
+  servers: ServerInfo[] | undefined;
+  // The load error to show when there are no servers to show.
+  loadError?: string;
 }
 
-export default function ServersTable(props: Props) {
-  const [sortBy, setSortBy] = useState<SortBy>(SortBy.HostPID);
-  const [sortDir, setSortDir] = useState<SortDirection>(SortDirection.Asc);
-
-  const createSortClickHandler = (sortKey: SortBy) => (e: React.MouseEvent) => {
-    if (sortKey === sortBy) {
-      // Toggle sort direction.
-      const nextSortDir =
-        sortDir === SortDirection.Asc ? SortDirection.Desc : SortDirection.Asc;
-      setSortDir(nextSortDir);
-    } else {
-      // Change the sort key.
-      setSortBy(sortKey);
-    }
-  };
-
-  const cmpFunc = (s1: ServerInfo, s2: ServerInfo): number => {
-    let isS1Smaller = false;
-    switch (sortBy) {
-      case SortBy.HostPID:
-        if (s1.host === s2.host && s1.pid === s2.pid) return 0;
-        if (s1.host === s2.host) {
-          isS1Smaller = s1.pid < s2.pid;
-        } else {
-          isS1Smaller = s1.host < s2.host;
-        }
-        break;
-      case SortBy.Started:
-        const s1StartTime = Date.parse(s1.start_time);
-        const s2StartTime = Date.parse(s2.start_time);
-        if (s1StartTime === s2StartTime) return 0;
-        isS1Smaller = s1StartTime < s2StartTime;
-        break;
-      case SortBy.Status:
-        if (s1.status === s2.status) return 0;
-        isS1Smaller = s1.status < s2.status;
-        break;
-      case SortBy.Queues:
-        const s1Queues = Object.keys(s1.queue_priorities).join(",");
-        const s2Queues = Object.keys(s2.queue_priorities).join(",");
-        if (s1Queues === s2Queues) return 0;
-        isS1Smaller = s1Queues < s2Queues;
-        break;
-      case SortBy.ActiveWorkers:
-        if (s1.active_workers.length === s2.active_workers.length) {
-          return 0;
-        }
-        isS1Smaller = s1.active_workers.length < s2.active_workers.length;
-        break;
-      default:
-        // eslint-disable-next-line no-throw-literal
-        throw `Unexpected order by value: ${sortBy}`;
-    }
-    if (sortDir === SortDirection.Asc) {
-      return isS1Smaller ? -1 : 1;
-    } else {
-      return isS1Smaller ? 1 : -1;
-    }
-  };
-
-  if (props.servers.length === 0) {
-    return (
-      <Alert severity="info">
-        <AlertTitle>Info</AlertTitle>
-        No servers found at this time.
-      </Alert>
+export default function ServersTable({ servers, loadError }: Props) {
+  let body;
+  if (loadError) {
+    body = (
+      <TableMessage colSpan={COLUMNS} error>
+        Could not load servers: {loadError}
+      </TableMessage>
     );
+  } else if (!servers) {
+    body = (
+      <TableRow>
+        <TableCell colSpan={COLUMNS}>
+          <Skeleton />
+        </TableCell>
+      </TableRow>
+    );
+  } else if (servers.length === 0) {
+    body = (
+      <TableMessage colSpan={COLUMNS} title="No servers running">
+        A worker server shows up here while it is connected to this Redis (it
+        sends a heartbeat every few seconds).
+      </TableMessage>
+    );
+  } else {
+    body = sortServers(servers).map((s) => <ServerRow key={s.id} server={s} />);
   }
-
   return (
     <TableContainer>
-      <Table sx={{ minWidth: 650 }} aria-label="server info table">
+      <Table aria-label="Worker servers">
         <TableHead>
           <TableRow>
-            {colConfigs.map((cfg, i) => (
-              <TableCell
-                key={cfg.key}
-                align={cfg.align}
-                sx={i === 0 ? fixedCellSx : undefined}
-              >
-                <TableSortLabel
-                  active={cfg.sortBy === sortBy}
-                  direction={sortDir}
-                  onClick={createSortClickHandler(cfg.sortBy)}
-                >
-                  {cfg.label}
-                </TableSortLabel>
-              </TableCell>
-            ))}
-            <TableCell />
+            <TableCell sx={toggleCellSx} />
+            <TableCell>Host:PID</TableCell>
+            <TableCell>Started</TableCell>
+            <TableCell>Status</TableCell>
+            <TableCell>Queues (priority)</TableCell>
+            <TableCell align="right">Workers busy</TableCell>
           </TableRow>
         </TableHead>
-        <TableBody>
-          {sortServerInfos(props.servers, cmpFunc).map((srv) => (
-            <Row key={srv.id} server={srv} />
-          ))}
-        </TableBody>
+        <TableBody>{body}</TableBody>
       </Table>
     </TableContainer>
-  );
-}
-interface RowProps {
-  server: ServerInfo;
-}
-
-function Row(props: RowProps) {
-  const { server } = props;
-  const [open, setOpen] = useState<boolean>(false);
-  const qnames = Object.keys(server.queue_priorities);
-  return (
-    <React.Fragment>
-      <TableRow sx={borderlessRowSx}>
-        <TableCell>
-          {server.host}:{server.pid}
-        </TableCell>
-        <TableCell>{timeAgo(server.start_time)}</TableCell>
-        <TableCell>{server.status}</TableCell>
-        <TableCell>
-          {qnames.map((qname, idx) => (
-            <span key={qname}>
-              <QueueLink to={queueDetailsPath(qname)}>{qname}</QueueLink>
-              {idx === qnames.length - 1 ? "" : ", "}
-            </span>
-          ))}
-        </TableCell>
-        <TableCell>
-          {server.active_workers.length}/{server.concurrency}
-        </TableCell>
-        <TableCell>
-          <Tooltip title={open ? "Hide Details" : "Show Details"}>
-            <IconButton
-              aria-label="expand row"
-              size="small"
-              onClick={() => setOpen(!open)}
-            >
-              {open ? <KeyboardArrowUpIcon /> : <KeyboardArrowDownIcon />}
-            </IconButton>
-          </Tooltip>
-        </TableCell>
-      </TableRow>
-      <TableRow sx={borderlessRowSx}>
-        <TableCell style={{ paddingBottom: 0, paddingTop: 0 }} colSpan={6}>
-          <Collapse in={open} timeout="auto" unmountOnExit>
-            <Grid container spacing={2}>
-              <Grid size={9}>
-                <Typography
-                  variant="subtitle1"
-                  gutterBottom
-                  color="textSecondary"
-                >
-                  Active Workers
-                </Typography>
-                <Table
-                  size="small"
-                  sx={smallTableSx}
-                  aria-label="active workers"
-                >
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Task ID</TableCell>
-                      <TableCell>Task Payload</TableCell>
-                      <TableCell>Queue</TableCell>
-                      <TableCell>Started</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {server.active_workers.map((worker) => (
-                      <TableRow key={worker.task_id}>
-                        <TableCell component="th" scope="row">
-                          {uuidPrefix(worker.task_id)}
-                        </TableCell>
-                        <TableCell>
-                          <SyntaxHighlighter
-                            language="json"
-                            customStyle={{ margin: 0 }}
-                          >
-                            {prettifyPayload(worker.task_payload)}
-                          </SyntaxHighlighter>
-                        </TableCell>
-                        <TableCell>{worker.queue}</TableCell>
-                        <TableCell>{timeAgo(worker.start_time)}</TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </Grid>
-              <Grid size={3}>
-                <Typography
-                  variant="subtitle1"
-                  gutterBottom
-                  color="textSecondary"
-                >
-                  Queue Priority
-                </Typography>
-                <Table
-                  size="small"
-                  sx={smallTableSx}
-                  aria-label="active workers"
-                >
-                  <TableHead>
-                    <TableRow>
-                      <TableCell>Queue</TableCell>
-                      <TableCell align="right">Priority</TableCell>
-                    </TableRow>
-                  </TableHead>
-                  <TableBody>
-                    {qnames.map((qname) => (
-                      <TableRow key={qname}>
-                        <TableCell>
-                          <QueueLink to={queueDetailsPath(qname)}>
-                            {qname}
-                          </QueueLink>
-                        </TableCell>
-                        <TableCell align="right">
-                          {server.queue_priorities[qname]}
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-                <Box sx={{ m: 2 }}>
-                  <Typography variant="subtitle2" component="span">
-                    Strict Priority:{" "}
-                  </Typography>
-                  <Typography variant="button" component="span">
-                    {server.strict_priority_enabled ? "ON" : "OFF"}
-                  </Typography>
-                </Box>
-              </Grid>
-            </Grid>
-          </Collapse>
-        </TableCell>
-      </TableRow>
-    </React.Fragment>
   );
 }
