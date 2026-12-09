@@ -18,7 +18,7 @@ Please make sure the version compatibility with the Asynq package you are using.
 
 | Asynq version  | WebUI (asynqmon) version                       |
 | -------------- | ---------------------------------------------- |
-| 0.26.x         | next release of this fork (requires Go 1.26+)  |
+| 0.26.x         | 0.9.x (this fork, requires Go 1.26+)           |
 | 0.24.x         | 0.8.x (this fork)                              |
 | 0.23.x         | 0.7.x                                          |
 | 0.22.x         | 0.6.x                                          |
