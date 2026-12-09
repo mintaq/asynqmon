@@ -46,6 +46,24 @@ Anchor tasks with fixed IDs, all in `default`:
 | `archived01`–`archived03` | archived by the worker with an error; `archived02` has a long payload, `archived03` a binary one |
 | `completed01`–`completed04` | each has a long JSON result; `completed03` has a 10-minute timeout; `completed04` has a plain-text payload and a 1h TTL |
 
+### Many servers on several hosts (`--fleet`)
+
+The seed runs one server on one host, which is all most screens need. The `/servers` grid also needs many servers and more than one host. `--fleet` adds them, next to a running seed. It deletes and seeds nothing. It starts 12 more servers, one per `delivery_*` queue (concurrency 1 to 5), and holds some of their workers busy. Each queue also gets one scheduled task 30 days out, so idle queues exist too. Between them the queues show every level of the grid.
+
+```bash
+go run ./tools/seed --redis-db 2 --fleet          # a third terminal, next to the seed
+```
+
+asynq names a server's host from the machine's hostname, so a second host needs a second machine name: run another fleet in a container, against the same Redis. The cross-built binary needs no Go in the image; any image with a shell will do:
+
+```bash
+GOOS=linux GOARCH=$(go env GOARCH) CGO_ENABLED=0 go build -o /tmp/seed-linux ./tools/seed
+docker run --rm --hostname delivery-server-774d66f9bd-gvhmw -v /tmp/seed-linux:/seed:ro \
+  --entrypoint /seed redis:7-alpine --redis-addr host.docker.internal:6379 --redis-db 2 --fleet --force
+```
+
+`--force` is needed because `host.docker.internal` is not a loopback address. The two fleets share the `delivery_*` queues, so a held task may run on either host: the queue's total stays fixed, the split between hosts varies. Ctrl-C a fleet and run it again: its held tasks come back, never doubled. The `/servers` screenshots were taken with the seed and one fleet in a container named `delivery-server-774d66f9bd-9tms8`, and a second fleet in one named `…-gvhmw`.
+
 ## Modes
 
 Run the whole checklist in the normal mode. Then run the shorter passes below.
@@ -159,9 +177,28 @@ Each action has three forms: **single** (the row's action icon), **batch** (sele
 
 ### `/servers`
 
-- [ ] The subtitle says "1 worker server · 4 of 4 workers busy"; one row with Host:PID, Started, Status running, Queues (priority) `default:3 critical:1` and Workers busy 4/4
+With the seed alone:
+
+- [ ] The subtitle says "1 host · 1 server · 2 queues · 4 of 4 workers busy"; **Grid** is pressed and the URL has no `?view=`
+- [ ] **Grid**: rows `critical` and `default`, one host column (the full host name, no `hosts:` line) and **All hosts**, then the **All queues** row. Both queue cells read `1/4*` and `3/4*` in the full colour: the one server is out of workers, so both queues wait though neither uses all 4. **All queues** reads `4/4` (the shared server counted once), not `4/8`
+- [ ] The legend names idle, busy, near full, full, no server (`—`), server not running and `*` shared capacity
+- [ ] Hovering a cell shows the queue, the host, busy/capacity and the server (PID, running, 4/4 busy, started); Tab reaches every cell with servers and every total but the corner one, and the accent focus ring shows outside the cell, also on the full colour
+- [ ] A queue name opens its queue page
+- [ ] Clicking the `default` cell presses it (a ring in the text colour), adds `?host=…&queue=default` and shows **Servers on … serving `default`** below the grid with the table's row of that server; clicking it again, or **Close**, removes both. The **All hosts** cell of a queue gives `?queue=` and **Servers serving …**; a host's **All queues** cell gives `?host=` and **Servers on …**
+- [ ] With a cell selected, reload and back/forward keep it; editing the URL to `?host=no-such-host&queue=default` shows "No server on `no-such-host` serves `default` right now." and **Close**
+- [ ] **Table** adds `?view=table` (keeping any selection in the URL, unused there) and shows the table: one row with Host:PID, Started, Status running, Queues (priority) `default:3 critical:1` and Workers busy 4/4
 - [ ] The row's chevron hides and shows its active workers (open by default): the 4 active tasks with task ID (opens the task), type, queue (opens the queue's Active tab), payload and start time, next to the queue priorities
-- [ ] Sorting by each column header (Host:PID, Started, Status, Queues, Workers busy) works in both directions; the sorted header shows its arrow (start two servers, e.g. a second seed on another DB, to see the order change)
+- [ ] **Grid** goes back to the grid and drops `?view=`
+
+With the seed and two fleets on two hosts (see [Setup](#many-servers-on-several-hosts---fleet)), the `servers*.png` screenshots:
+
+- [ ] The subtitle says "2 hosts · 25 servers · 14 queues · 48 of 82 workers busy"; above the grid, `hosts: delivery-server-774d66f9bd-…`, and the host columns read `9tms8` and `gvhmw` (the full name on hover)
+- [ ] 14 rows: `critical`, `default`, then the 12 `delivery_*` queues; `critical` and `default` show `—` on a dashed border under `gvhmw` (no server there serves them)
+- [ ] Each `delivery_*` row's **All hosts** cell reads twice the fleet's plan: `delivery_email` `10/10` full, `delivery_crm` `6/8` near full, `delivery_webhooks` `2/8` busy, `delivery_analytics` `0/4` idle; **All queues** reads `48/82` in total, and each host's column adds up to its servers' capacity (`…/43` with the seed's server, `…/39`)
+- [ ] Cells read clearly in light and dark mode
+- [ ] Sorting the table by each column header (Host:PID, Started, Status, Queues, Workers busy) works in both directions; the sorted header shows its arrow
+
+A server that is not running (status `stopped` or `closed`, e.g. one that got SIGTSTP) gives its cells and totals a red border; the UI tests cover it, the seed has no way to show it.
 
 ### `/schedulers`
 

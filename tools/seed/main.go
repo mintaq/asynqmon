@@ -7,6 +7,13 @@
 //	go run ./tools/seed --redis-db 3          # another DB
 //	go run ./tools/seed --redis-addr redis:6379 --force
 //
+// With --fleet it seeds nothing and deletes nothing but its own leftovers:
+// it runs 12 more servers, one per delivery_* queue, with some workers held
+// busy, for the Servers grid. Run it next to the seed, and once more in a
+// container (another host name) against the same Redis for a second host:
+//
+//	go run ./tools/seed --redis-db 2 --fleet
+//
 // See docs/manual-testing.md for the checklist that uses this data.
 package main
 
@@ -29,10 +36,14 @@ func main() {
 	addr := flag.String("redis-addr", "127.0.0.1:6379", "address of the Redis server to seed")
 	db := flag.Int("redis-db", 0, "Redis database number")
 	password := flag.String("redis-password", "", "Redis password")
-	force := flag.Bool("force", false, "allow wiping a Redis that is not on a loopback address")
+	force := flag.Bool("force", false, "allow wiping (or with --fleet, adding servers to) a Redis that is not on a loopback address")
+	runFleet := flag.Bool("fleet", false, "seed nothing: run 12 servers, one per delivery_* queue, next to a seeded scene")
 	flag.Parse()
 
 	if err := checkWipeTarget(*addr, *force); err != nil {
+		if *runFleet {
+			log.Fatal("seed: refusing to add servers and tasks to a non-loopback Redis; pass --force if you mean it")
+		}
 		log.Fatalf("seed: %v", err)
 	}
 
@@ -41,10 +52,27 @@ func main() {
 
 	startCtx, cancel := context.WithTimeout(ctx, time.Minute)
 	defer cancel()
-	s, err := startScene(startCtx, sceneConfig{
+	cfg := sceneConfig{
 		Redis: asynq.RedisClientOpt{Addr: *addr, DB: *db, Password: *password},
 		Logf:  log.Printf,
-	})
+	}
+	if *runFleet {
+		f, err := startFleet(startCtx, cfg)
+		if err != nil {
+			log.Fatalf("seed: %v", err)
+		}
+		host, _ := os.Hostname()
+		fmt.Printf(`
+Running %d servers on %s, one per delivery_* queue, against %s db %d.
+Open /servers in asynqmon. Run this once more in a container (another host
+name) against the same Redis to see a second host. Ctrl-C stops them.
+`, len(fleetPlan), host, *addr, *db)
+		<-ctx.Done()
+		log.Print("seed: shutting down the fleet")
+		f.Stop()
+		return
+	}
+	s, err := startScene(startCtx, cfg)
 	if err != nil {
 		log.Fatalf("seed: %v", err)
 	}

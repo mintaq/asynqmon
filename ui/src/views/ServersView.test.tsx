@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useLocation } from "react-router";
 import { AxiosError, AxiosHeaders } from "axios";
 import * as api from "../api";
 import { renderView } from "../testing";
@@ -59,7 +60,7 @@ describe("ServersView", () => {
   it("shows a row per server with its status, queues and busy workers", async () => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [server] });
 
-    renderView(<ServersView />, { url: "/servers" });
+    renderView(<ServersView />, { url: "/servers?view=table" });
 
     const row = await serverRow("web-1:4242");
     expect(within(row).getByText("running")).toBeInTheDocument();
@@ -78,14 +79,14 @@ describe("ServersView", () => {
     expect(busy).toHaveAttribute("aria-valuemax", "10");
     expect(busy).toHaveTextContent("2/10");
     expect(
-      screen.getByText(byTextContent("1 worker server · 2 of 10 workers busy"))
+      screen.getByText(byTextContent("1 host · 1 server · 3 queues · 2 of 10 workers busy"))
     ).toBeInTheDocument();
   });
 
   it("opens every server to its running tasks, each linked to its details", async () => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [server] });
 
-    renderView(<ServersView />, { url: "/servers" });
+    renderView(<ServersView />, { url: "/servers?view=table" });
 
     const workers = await screen.findByRole("table", {
       name: "Active workers on web-1:4242",
@@ -119,7 +120,7 @@ describe("ServersView", () => {
       servers: [{ ...server, strict_priority_enabled: true }],
     });
 
-    renderView(<ServersView />, { url: "/servers" });
+    renderView(<ServersView />, { url: "/servers?view=table" });
 
     const priorities = await screen.findByRole("list", {
       name: "Queue priorities on web-1:4242",
@@ -178,7 +179,7 @@ describe("ServersView", () => {
 
     it("sorts by host and PID at first, and says so on the header", async () => {
       vi.mocked(api.listServers).mockResolvedValue({ servers: sortable });
-      renderView(<ServersView />, { url: "/servers" });
+      renderView(<ServersView />, { url: "/servers?view=table" });
       await serverRow("web-2:1");
       expect(serverOrder()).toEqual(["web-1:3", "web-1:20", "web-2:1"]);
       expect(header("Host:PID")).toHaveAttribute("aria-sort", "ascending");
@@ -193,7 +194,7 @@ describe("ServersView", () => {
       ["Workers busy", ["web-1:3", "web-2:1", "web-1:20"]],
     ])("sorts by %s, and flips on a second click", async (column, order) => {
       vi.mocked(api.listServers).mockResolvedValue({ servers: sortable });
-      renderView(<ServersView />, { url: "/servers" });
+      renderView(<ServersView />, { url: "/servers?view=table" });
       await serverRow("web-2:1");
       if (column !== "Host:PID") {
         fireEvent.click(within(header(column)).getByRole("button"));
@@ -212,20 +213,20 @@ describe("ServersView", () => {
       servers: [{ ...server, active_workers: [] }],
     });
 
-    renderView(<ServersView />, { url: "/servers" });
+    renderView(<ServersView />, { url: "/servers?view=table" });
 
     expect(await screen.findByText("Idle")).toBeInTheDocument();
   });
 
-  it("says when no server is running", async () => {
+  it.each(["/servers", "/servers?view=table"])("says when no server is running (%s)", async (url) => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [] });
 
-    renderView(<ServersView />, { url: "/servers" });
+    renderView(<ServersView />, { url });
 
     expect(await screen.findByText("No servers running")).toBeInTheDocument();
   });
 
-  it("shows the load error when the servers can't be fetched", async () => {
+  it.each(["/servers", "/servers?view=table"])("shows the load error when the servers can't be fetched (%s)", async (url) => {
     vi.mocked(api.listServers).mockRejectedValue(
       new AxiosError("Request failed", "ERR_BAD_RESPONSE", undefined, null, {
         status: 500,
@@ -236,12 +237,268 @@ describe("ServersView", () => {
       })
     );
 
-    renderView(<ServersView />, { url: "/servers" });
+    renderView(<ServersView />, { url });
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(
         "Could not load servers: redis is down"
       )
     );
+  });
+
+  describe("the queue × host grid", () => {
+    const pod1 = "delivery-server-774d66f9bd-9tms8";
+    const pod2 = "delivery-server-774d66f9bd-gvhmw";
+    const busyOn = (queue: string, n: number): api.WorkerInfo[] =>
+      Array.from({ length: n }, (_, i) => ({
+        task_id: `${queue}-${i}`,
+        queue,
+        task_type: "deliver",
+        task_payload: "{}",
+        start_time: startedAt,
+      }));
+    const fleet: api.ServerInfo[] = [
+      {
+        ...server,
+        id: "s1",
+        host: pod1,
+        pid: 11,
+        concurrency: 1,
+        queue_priorities: { delivery_facebook: 1 },
+        active_workers: busyOn("delivery_facebook", 1),
+      },
+      {
+        ...server,
+        id: "s2",
+        host: pod1,
+        pid: 12,
+        concurrency: 5,
+        queue_priorities: { delivery_google_ads: 1 },
+        active_workers: [],
+      },
+      {
+        ...server,
+        id: "s3",
+        host: pod2,
+        pid: 21,
+        concurrency: 1,
+        status: "stopped",
+        queue_priorities: { delivery_facebook: 1 },
+        active_workers: [],
+      },
+      {
+        ...server,
+        id: "s4",
+        host: pod2,
+        pid: 22,
+        concurrency: 4,
+        queue_priorities: { delivery_google_ads: 2, delivery_tiktok: 1 },
+        active_workers: busyOn("delivery_google_ads", 2),
+      },
+    ];
+
+    function LocationProbe() {
+      const location = useLocation();
+      return <div data-testid="location">{location.pathname + location.search}</div>;
+    }
+    const renderServers = (url = "/servers") =>
+      renderView(
+        <>
+          <ServersView />
+          <LocationProbe />
+        </>,
+        { url }
+      );
+    const location = () => screen.getByTestId("location").textContent;
+    const grid = () =>
+      screen.findByRole("table", { name: "Workers busy by queue and host" });
+
+    it("is the default view: a row per queue, a column per host, the common start of the host names shown once", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      renderServers();
+
+      const table = await grid();
+      expect(
+        screen.getByText(byTextContent("2 hosts · 4 servers · 3 queues · 3 of 11 workers busy"))
+      ).toBeInTheDocument();
+      expect(screen.getByText(byTextContent("hosts: delivery-server-774d66f9bd-…"))).toBeInTheDocument();
+      expect(
+        within(table).getAllByRole("columnheader").map((h) => h.textContent)
+      ).toEqual(["Queue", "9tms8", "gvhmw", "All hosts"]);
+      const rows = within(table).getAllByRole("row").slice(1);
+      expect(rows.map((r) => within(r).getByRole("rowheader").textContent)).toEqual([
+        "delivery_facebook",
+        "delivery_google_ads",
+        "delivery_tiktok",
+        "All queues",
+      ]);
+      expect(within(rows[0]).getByRole("link", { name: "delivery_facebook" })).toHaveAttribute(
+        "href",
+        "/queues/delivery_facebook"
+      );
+      // Busy/capacity per cell, "—" where no server serves the queue, a
+      // star on shared capacity.
+      expect(rows.map((r) => within(r).getAllByRole("cell").map((c) => c.textContent))).toEqual([
+        ["1/1", "0/1", "1/2"],
+        ["0/5", "2/4*", "2/9*"],
+        ["—", "0/4*", "0/4*"],
+        ["1/6", "2/5", "3/11"],
+      ]);
+      expect(screen.queryByRole("table", { name: "Worker servers" })).not.toBeInTheDocument();
+    });
+
+    it("names every cell with its numbers, level and warnings", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      renderServers();
+      await grid();
+
+      for (const name of [
+        `delivery_facebook on ${pod1}: 1 of 1 workers busy, full`,
+        `delivery_facebook on ${pod2}: 0 of 1 workers busy, idle, a server is not running`,
+        `delivery_google_ads on ${pod2}: 2 of 4 workers busy (shared capacity), busy`,
+        `delivery_facebook on all hosts: 1 of 2 workers busy, busy, a server is not running`,
+        `All queues on ${pod2}: 2 of 5 workers busy, busy, a server is not running`,
+      ]) {
+        expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+      }
+      expect(
+        screen.getByRole("img", { name: `delivery_tiktok on ${pod1}: no server` })
+      ).toHaveTextContent("—");
+      expect(
+        screen.getByRole("img", { name: "All queues on all hosts: 3 of 11 workers busy, busy, a server is not running" })
+      ).toBeInTheDocument();
+      const legend = screen.getByRole("list", { name: "Legend" });
+      expect(within(legend).getAllByRole("listitem").map((i) => i.textContent)).toEqual([
+        "idle",
+        "busy",
+        "near full",
+        "full",
+        "—no server",
+        "server not running",
+        "*shared capacity: the server also serves other queues, so this is an upper bound",
+      ]);
+    });
+
+    it("lists the servers behind a cell in its tooltip", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      renderServers();
+      await grid();
+
+      fireEvent.mouseOver(
+        screen.getByRole("button", { name: new RegExp(`^delivery_facebook on ${pod2}:`) })
+      );
+      const tooltip = await screen.findByRole("tooltip");
+      expect(tooltip).toHaveTextContent("delivery_facebook");
+      expect(tooltip).toHaveTextContent(pod2);
+      expect(tooltip).toHaveTextContent("0/1");
+      expect(tooltip).toHaveTextContent("PID 21");
+      expect(tooltip).toHaveTextContent("stopped");
+    });
+
+    // The servers shown below the grid, by Host:PID.
+    const selectedServers = (region: HTMLElement) =>
+      within(region)
+        .getAllByRole("button", { name: /^(Show|Hide) workers of / })
+        .map((b) => b.getAttribute("aria-label")!.split(" of ")[1]);
+    const cellButton = (name: string) =>
+      screen.getByRole("button", { name: new RegExp(`^${name}:`) });
+
+    it("shows a cell's servers below the grid, in ?host=&queue=, until clicked again", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      renderServers();
+      await grid();
+
+      fireEvent.click(cellButton(`delivery_google_ads on ${pod2}`));
+      expect(location()).toBe(
+        `/servers?host=${pod2}&queue=delivery_google_ads`
+      );
+      expect(cellButton(`delivery_google_ads on ${pod2}`)).toHaveAttribute("aria-pressed", "true");
+      const region = screen.getByRole("region", {
+        name: `Servers on ${pod2} serving delivery_google_ads`,
+      });
+      expect(selectedServers(region)).toEqual([`${pod2}:22`]);
+      // The servers' rows as in the table: every worker of the server.
+      expect(
+        within(region).getByRole("table", { name: `Active workers on ${pod2}:22` })
+      ).toBeInTheDocument();
+
+      fireEvent.click(cellButton(`delivery_google_ads on ${pod2}`));
+      expect(location()).toBe("/servers");
+      expect(screen.queryByRole("region", { name: /^Servers / })).not.toBeInTheDocument();
+    });
+
+    it("shows a queue's or a host's servers from its total, and hides them on Close", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      renderServers();
+      await grid();
+
+      fireEvent.click(cellButton("delivery_facebook on all hosts"));
+      expect(location()).toBe("/servers?queue=delivery_facebook");
+      let region = screen.getByRole("region", { name: "Servers serving delivery_facebook" });
+      expect(selectedServers(region)).toEqual([`${pod1}:11`, `${pod2}:21`]);
+
+      fireEvent.click(cellButton(`All queues on ${pod1}`));
+      expect(location()).toBe(`/servers?host=${pod1}`);
+      expect(cellButton("delivery_facebook on all hosts")).toHaveAttribute("aria-pressed", "false");
+      region = screen.getByRole("region", { name: `Servers on ${pod1}` });
+      expect(selectedServers(region)).toEqual([`${pod1}:11`, `${pod1}:12`]);
+
+      fireEvent.click(within(region).getByRole("button", { name: "Close" }));
+      expect(location()).toBe("/servers");
+      expect(screen.queryByRole("region", { name: /^Servers / })).not.toBeInTheDocument();
+    });
+
+    it("keeps the selection on reload and across polls, and says when no server matches it any more", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      const { client } = renderServers(`/servers?host=${pod2}&queue=delivery_facebook`);
+      await grid();
+      const region = () =>
+        screen.getByRole("region", { name: `Servers on ${pod2} serving delivery_facebook` });
+      expect(selectedServers(region())).toEqual([`${pod2}:21`]);
+
+      // The next poll: pod2's facebook server is gone.
+      vi.mocked(api.listServers).mockResolvedValue({
+        servers: fleet.filter((s) => s.id !== "s3"),
+      });
+      await act(() => client.refetchQueries());
+
+      expect(location()).toBe(`/servers?host=${pod2}&queue=delivery_facebook`);
+      await waitFor(() =>
+        expect(region()).toHaveTextContent(
+          `No server on ${pod2} serves delivery_facebook right now.`
+        )
+      );
+      expect(screen.getByRole("img", { name: `delivery_facebook on ${pod2}: no server` })).toBeInTheDocument();
+      fireEvent.click(within(region()).getByRole("button", { name: "Close" }));
+      expect(location()).toBe("/servers");
+    });
+
+    it("ignores the selection in the table view", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      renderServers(`/servers?view=table&queue=delivery_facebook`);
+      const table = await screen.findByRole("table", { name: "Worker servers" });
+      expect(
+        await within(table).findAllByRole("button", { name: /^(Show|Hide) workers of / })
+      ).toHaveLength(4);
+      expect(screen.queryByRole("region", { name: /^Servers / })).not.toBeInTheDocument();
+    });
+
+    it("switches to the table and back, in ?view=", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      renderServers();
+      await grid();
+
+      fireEvent.click(screen.getByRole("button", { name: "Table" }));
+      expect(location()).toBe("/servers?view=table");
+      expect(await screen.findByRole("table", { name: "Worker servers" })).toBeInTheDocument();
+      expect(
+        screen.queryByRole("table", { name: "Workers busy by queue and host" })
+      ).not.toBeInTheDocument();
+      expect(screen.getByRole("button", { name: "Table" })).toHaveAttribute("aria-pressed", "true");
+
+      fireEvent.click(screen.getByRole("button", { name: "Grid" }));
+      expect(location()).toBe("/servers");
+      expect(await grid()).toBeInTheDocument();
+    });
   });
 });
