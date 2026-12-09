@@ -1,6 +1,7 @@
 // Sidebar is the app's fixed left column (there is no top bar): the logo,
 // the screens, every queue as a jump list, and the poll interval at the
-// bottom. The current screen and queue have aria-current="page".
+// bottom. The current screen, or on a queue's pages the queue, has
+// aria-current="page".
 import { ReactNode } from "react";
 import { Link as RouterLink, useLocation } from "react-router";
 import Box from "@mui/material/Box";
@@ -104,20 +105,24 @@ const itemSx = (current: boolean) =>
       : undefined,
   }) as const;
 
+// A queue's page shows Queues as current, but only the queue's own item
+// says so to a screen reader (ariaCurrent false): one current page.
 function NavItem({
   to,
   current,
+  ariaCurrent = current,
   children,
 }: {
   to: string;
   current: boolean;
+  ariaCurrent?: boolean;
   children: ReactNode;
 }) {
   return (
     <Box
       component={RouterLink}
       to={to}
-      aria-current={current ? "page" : undefined}
+      aria-current={ariaCurrent ? "page" : undefined}
       sx={{
         ...itemSx(current),
         gap: 1.25,
@@ -222,6 +227,7 @@ export default function Sidebar() {
   const currentQueue = pathname.startsWith("/queues/")
     ? decodeURIComponent(pathname.split("/")[2] ?? "")
     : null;
+  const queueIsCurrent = queues.some((q) => q.queue === currentQueue);
   return (
     <Box
       sx={{
@@ -254,7 +260,12 @@ export default function Sidebar() {
         sx={{ display: "flex", flexDirection: "column", gap: 0.25, pt: 0.5 }}
       >
         {navEntries().map(({ to, label, Icon, isCurrent }) => (
-          <NavItem key={to} to={to} current={isCurrent(pathname)}>
+          <NavItem
+            key={to}
+            to={to}
+            current={isCurrent(pathname)}
+            ariaCurrent={isCurrent(pathname) && !queueIsCurrent}
+          >
             <Icon sx={{ fontSize: 17, opacity: 0.85 }} />
             {label}
           </NavItem>
