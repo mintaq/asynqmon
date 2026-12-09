@@ -526,7 +526,7 @@ describe("TaskDetailsView", () => {
       expect(screen.getByRole("status")).toHaveTextContent("Retry task deleted");
     });
 
-    it("cancels an active task once confirmed", async () => {
+    it("cancels an active task without asking", async () => {
       mocked.getTaskInfo.mockResolvedValue(
         task({ id: "active01", state: "active" })
       );
@@ -535,13 +535,9 @@ describe("TaskDetailsView", () => {
       await heading("active01");
 
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
-      const dialog = screen.getByRole("dialog", {
-        name: "Cancel task active01?",
-      });
-      fireEvent.click(
-        within(dialog).getByRole("button", { name: "Cancel task" })
-      );
 
+      // Only deletes confirm, as on the queue page.
+      expect(screen.queryByRole("dialog")).toBeNull();
       expect(await screen.findByRole("status")).toHaveTextContent(
         "Cancelation signal sent to task active01"
       );

@@ -1,6 +1,7 @@
 // TaskActionButtons are the actions the task's state offers, in the task
-// details header: Run, Archive, Cancel, Delete. Delete and Cancel ask
-// through ConfirmDialog first. The page hides them in read-only mode.
+// details header: Run, Archive, Cancel, Delete. Delete asks through
+// ConfirmDialog first; the others run at once, as on the queue page. The
+// page hides them in read-only mode.
 import { useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
@@ -27,28 +28,6 @@ const meta: Record<
   delete: { label: "Delete", Icon: DeleteOutlinedIcon, destructive: true },
 };
 
-// What the confirmation of each destructive action says.
-interface Confirmation {
-  verb: string;
-  body: string;
-  confirm: string; // the confirm button
-  keep: string; // the button that leaves the task alone
-}
-const confirmation: Partial<Record<TaskActionKind, Confirmation>> = {
-  delete: {
-    verb: "Delete",
-    body: "The task is removed from the queue. This can't be undone.",
-    confirm: "Delete",
-    keep: "Cancel",
-  },
-  cancel: {
-    verb: "Cancel",
-    body: "A cancelation signal is sent to the worker processing the task.",
-    confirm: "Cancel task",
-    keep: "Keep running",
-  },
-};
-
 export default function TaskActionButtons({
   taskId,
   state,
@@ -62,9 +41,8 @@ export default function TaskActionButtons({
   pendingKind?: TaskActionKind;
   onAction: (kind: TaskActionKind) => void;
 }) {
-  const [confirming, setConfirming] = useState<TaskActionKind | null>(null);
+  const [confirmingDelete, setConfirmingDelete] = useState(false);
   const kinds = order.filter((k) => taskActionKinds(state).includes(k));
-  const asked = confirming && confirmation[confirming];
   return (
     <Box sx={{ display: "flex", gap: 1 }}>
       {kinds.map((kind) => {
@@ -84,7 +62,7 @@ export default function TaskActionButtons({
               )
             }
             onClick={() =>
-              confirmation[kind] ? setConfirming(kind) : onAction(kind)
+              kind === "delete" ? setConfirmingDelete(true) : onAction(kind)
             }
             sx={destructive ? undefined : { borderColor: "divider" }}
           >
@@ -92,26 +70,23 @@ export default function TaskActionButtons({
           </Button>
         );
       })}
-      {asked && confirming && (
-        <ConfirmDialog
-          open
-          destructive
-          title={
-            <>
-              {asked.verb} task <Mono>{taskId}</Mono>?
-            </>
-          }
-          confirmLabel={asked.confirm}
-          cancelLabel={asked.keep}
-          onConfirm={() => {
-            setConfirming(null);
-            onAction(confirming);
-          }}
-          onCancel={() => setConfirming(null)}
-        >
-          {asked.body}
-        </ConfirmDialog>
-      )}
+      <ConfirmDialog
+        open={confirmingDelete}
+        destructive
+        title={
+          <>
+            Delete task <Mono>{taskId}</Mono>?
+          </>
+        }
+        confirmLabel="Delete"
+        onConfirm={() => {
+          setConfirmingDelete(false);
+          onAction("delete");
+        }}
+        onCancel={() => setConfirmingDelete(false)}
+      >
+        The task is removed from the queue. This can't be undone.
+      </ConfirmDialog>
     </Box>
   );
 }

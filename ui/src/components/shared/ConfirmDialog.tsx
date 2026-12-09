@@ -1,7 +1,8 @@
-// ConfirmDialog asks before an action runs. Every destructive action (delete,
-// cancel) goes through it: it then focuses Cancel, so Enter never destroys,
-// and its confirm button is red. Put the queue or task name in the title in
-// <Mono>.
+// ConfirmDialog asks before an action runs. Every delete (a task, the
+// selected tasks, all tasks of a list, a queue) goes through it with
+// destructive: it then focuses Cancel, so Enter never destroys, and its
+// confirm button is red. Cancel, run and archive never ask. Put the queue or
+// task name in the title in <Mono>.
 import { ReactNode, useId } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
