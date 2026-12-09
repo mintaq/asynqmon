@@ -17,13 +17,7 @@ import { useNotify } from "../notifications";
 import { paths } from "../paths";
 import { invalidateQueue } from "../queryClient";
 import { logRequestError, toErrorString } from "../utils";
-
-const num = (n: number) => n.toLocaleString();
-
-// The share of today's processed tasks that failed, one decimal.
-function errorRate(processed: number, failed: number): string {
-  return processed === 0 ? "—" : `${((failed / processed) * 100).toFixed(1)}%`;
-}
+import { errorRate, formatCount as num } from "./queueFormat";
 
 function Breadcrumb({ qname }: { qname: string }) {
   return (
@@ -121,7 +115,7 @@ function Stats({ queue }: { queue: Queue }) {
           {num(queue.failed)}
         </Box>
         <Box component="span" sx={{ color: "text.secondary" }}>
-          {` (${errorRate(queue.processed, queue.failed)})`}
+          {` (${errorRate(queue.failed, queue.processed)})`}
         </Box>
       </Stat>
     </Box>
