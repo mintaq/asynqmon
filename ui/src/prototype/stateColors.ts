@@ -9,6 +9,8 @@ const hues = {
   zinc: { l: ["#fafafa", "#e4e4e7", "#71717a", "#3f3f46"], d: ["#18181b", "#3f3f46", "#a1a1aa", "#d4d4d8"] },
   blue: { l: ["#eff6ff", "#bfdbfe", "#3b82f6", "#1d4ed8"], d: ["#172554", "#1e40af", "#60a5fa", "#93c5fd"] },
   sky: { l: ["#f0f9ff", "#bae6fd", "#0ea5e9", "#0369a1"], d: ["#082f49", "#075985", "#38bdf8", "#7dd3fc"] },
+  indigo: { l: ["#eef2ff", "#c7d2fe", "#6366f1", "#4338ca"], d: ["#1e1b4b", "#3730a3", "#818cf8", "#a5b4fc"] },
+  fuchsia: { l: ["#fdf4ff", "#f5d0fe", "#d946ef", "#a21caf"], d: ["#4a044e", "#86198f", "#e879f9", "#f0abfc"] },
   violet: { l: ["#f5f3ff", "#ddd6fe", "#8b5cf6", "#6d28d9"], d: ["#2e1065", "#5b21b6", "#a78bfa", "#c4b5fd"] },
   amber: { l: ["#fffbeb", "#fde68a", "#f59e0b", "#b45309"], d: ["#451a03", "#92400e", "#fbbf24", "#fcd34d"] },
   orange: { l: ["#fff7ed", "#fed7aa", "#f97316", "#c2410c"], d: ["#431407", "#9a3412", "#fb923c", "#fdba74"] },
@@ -25,12 +27,12 @@ export type Hue = keyof typeof hues;
 //
 // - active: sky, "running now", in the blue family but lighter and greener
 //   than the accent, which stays for links, selection and primary buttons.
-// - pending: zinc. It is the bulk of most queues and means "normal, waiting";
-//   grey keeps the distribution bars calm, so the states that need attention
-//   stand out against it.
-// - aggregating (teal) and scheduled (violet): waiting too, but on a
-//   condition (a group, a time); distinct cool hues, so each still reads in
-//   a bar.
+// - pending: indigo, "ready, waiting for a worker". It is the bulk of most
+//   queues, so it gets a calm cool hue rather than grey (grey read as
+//   disabled and looked dull in the distribution bars).
+// - aggregating (teal) and scheduled (fuchsia): waiting too, but on a
+//   condition (a group, a time). Scheduled moved from violet to fuchsia
+//   because violet sat too close to indigo pending in the bars.
 // - retry: amber, failing but will try again. archived: rose, gave up. Told
 //   apart at a glance, and rose rather than red so it never reads as the
 //   error colour of failed counts and delete buttons.
@@ -48,9 +50,9 @@ export type Hue = keyof typeof hues;
 //   background?
 const stateHue: Record<TaskState, Hue> = {
   active: "sky",
-  pending: "zinc",
+  pending: "indigo",
   aggregating: "teal",
-  scheduled: "violet",
+  scheduled: "fuchsia",
   retry: "amber",
   archived: "rose",
   completed: "emerald",
