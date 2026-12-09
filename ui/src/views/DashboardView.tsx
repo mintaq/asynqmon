@@ -2,6 +2,8 @@ import { ReactNode, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
+import ToggleButton, { toggleButtonClasses } from "@mui/material/ToggleButton";
+import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import {
   DailyStat,
@@ -17,9 +19,7 @@ import { useNotify } from "../notifications";
 import { logRequestError, toErrorString } from "../utils";
 import { DailyStatsKey, useSettings, useUpdateSettings } from "../settings";
 import QueueSizeChart from "../components/QueueSizeChart";
-import ProcessedTasksChart from "../components/ProcessedTasksChart";
 import QueuesOverviewTable from "../components/QueuesOverviewTable";
-import SplitButton from "../components/SplitButton";
 import { useQueues } from "../hooks/queueQueries";
 import DailyStatsChart from "../components/DailyStatsChart";
 import QueueTotals from "../components/QueueTotals";
@@ -27,8 +27,6 @@ import { Page, PageHeader, Panel } from "../components/shared/Panel";
 import StaleDataNotice from "../components/shared/StaleDataNotice";
 import { StateDot } from "../components/shared/StateChip";
 import { taskStateLabel, taskStates } from "../types/taskState";
-
-const chartContainerSx = { width: "100%", height: "300px" } as const;
 
 // useRefetchOnChange calls refetch whenever value changes, except when it is
 // first defined (the query has just fetched on mount).
@@ -120,6 +118,41 @@ function useQueueActions() {
     resume: run("resume"),
     remove: run("delete"),
   };
+}
+
+// The day ranges of the processed chart, as saved in Settings.
+const dailyRanges: { key: DailyStatsKey; label: string; days: number }[] = [
+  { key: "last-7d", label: "7d", days: 7 },
+  { key: "last-30d", label: "30d", days: 30 },
+  { key: "last-90d", label: "90d", days: 90 },
+];
+
+function DailyStatsLegend() {
+  const item = { display: "flex", alignItems: "center", gap: 0.75 } as const;
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        gap: 2,
+        typography: "caption",
+        color: "text.secondary",
+        mt: 1,
+        pl: 1,
+      }}
+    >
+      <Box sx={item}>
+        <StateDot state="completed" size={7} />
+        Succeeded
+      </Box>
+      <Box sx={item}>
+        <Box
+          aria-hidden="true"
+          sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: "error.main" }}
+        />
+        Failed
+      </Box>
+    </Box>
+  );
 }
 
 // PanelMessage fills a panel that has nothing to show: no queue yet, or the
@@ -216,6 +249,9 @@ export default function DashboardView() {
     statsQuery.refetch
   );
 
+  // "today" was v0.7.2's bar chart of today's counts by queue, which the
+  // totals strip and the table now show; a saved "today" shows 7 days.
+  const range = dailyStatsKey === "today" ? "last-7d" : dailyStatsKey;
   const queueStats = withTodayFrom(queues, statsQuery.data?.stats ?? {});
   const actions = useQueueActions();
   const pausedCount = queues.filter((q) => q.paused).length;
@@ -264,47 +300,57 @@ export default function DashboardView() {
           />
         )}
       </Panel>
-      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
-        <Panel title="Queue size by state">
-          <Box sx={chartContainerSx}>
-            <QueueSizeChart data={queues} />
-          </Box>
-        </Panel>
-        <Panel title="Processed / failed per day">
-          <SplitButton
-            options={[
-              { label: "Today", key: "today" },
-              { label: "Last 7d", key: "last-7d" },
-              { label: "Last 30d", key: "last-30d" },
-              { label: "Last 90d", key: "last-90d" },
-            ]}
-            initialSelectedKey={dailyStatsKey}
-            onSelect={(key) =>
-              updateSettings({ dailyStatsChartType: key as DailyStatsKey })
+      {queues.length > 0 && (
+        <Box
+          sx={(theme) => ({
+            display: "grid",
+            gridTemplateColumns: "1fr 1fr",
+            gap: theme.shell.gap,
+          })}
+        >
+          <Panel title="Queue size by state">
+            <Box sx={{ p: 1.5, pt: 2 }}>
+              <QueueSizeChart data={queues} />
+            </Box>
+          </Panel>
+          <Panel
+            title="Processed / failed per day"
+            actions={
+              <ToggleButtonGroup
+                size="small"
+                exclusive
+                value={range}
+                onChange={(_, key: DailyStatsKey | null) => {
+                  if (key) updateSettings({ dailyStatsChartType: key });
+                }}
+                aria-label="Days shown"
+                sx={(theme) => ({
+                  [`& .${toggleButtonClasses.root}`]: {
+                    ...theme.typography.mono,
+                    py: 0.125,
+                    px: 1,
+                    lineHeight: 1.6,
+                  },
+                })}
+              >
+                {dailyRanges.map((r) => (
+                  <ToggleButton key={r.key} value={r.key}>
+                    {r.label}
+                  </ToggleButton>
+                ))}
+              </ToggleButtonGroup>
             }
-          />
-          <Box sx={chartContainerSx}>
-            {dailyStatsKey === "today" && (
-              <ProcessedTasksChart
-                data={queues.map((q) => ({
-                  queue: q.queue,
-                  succeeded: q.processed - q.failed,
-                  failed: q.failed,
-                }))}
+          >
+            <Box sx={{ p: 1.5, pt: 2 }}>
+              <DailyStatsChart
+                data={queueStats}
+                numDays={dailyRanges.find((r) => r.key === range)!.days}
               />
-            )}
-            {dailyStatsKey === "last-7d" && (
-              <DailyStatsChart data={queueStats} numDays={7} />
-            )}
-            {dailyStatsKey === "last-30d" && (
-              <DailyStatsChart data={queueStats} numDays={30} />
-            )}
-            {dailyStatsKey === "last-90d" && (
-              <DailyStatsChart data={queueStats} numDays={90} />
-            )}
-          </Box>
-        </Panel>
-      </Box>
+              <DailyStatsLegend />
+            </Box>
+          </Panel>
+        </Box>
+      )}
     </Page>
   );
 }

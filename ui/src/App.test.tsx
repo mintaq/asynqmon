@@ -10,7 +10,6 @@ vi.mock("./api");
 
 // recharts draws nothing in jsdom; the dashboard's charts are not under test.
 vi.mock("./components/QueueSizeChart", () => ({ default: () => null }));
-vi.mock("./components/ProcessedTasksChart", () => ({ default: () => null }));
 vi.mock("./components/DailyStatsChart", () => ({ default: () => null }));
 
 const mocked = vi.mocked(api);

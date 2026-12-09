@@ -32,9 +32,6 @@ function chartStub(name: string) {
   };
 }
 vi.mock("../components/QueueSizeChart", () => chartStub("queue-size-chart"));
-vi.mock("../components/ProcessedTasksChart", () =>
-  chartStub("processed-tasks-chart")
-);
 vi.mock("../components/DailyStatsChart", () =>
   chartStub("daily-stats-chart")
 );
@@ -96,7 +93,7 @@ function httpError(status: number, data: string) {
 }
 
 function renderDashboard(
-  settings: Record<string, unknown> = { dailyStatsChartType: "today" }
+  settings: Record<string, unknown> = { dailyStatsChartType: "last-7d" }
 ) {
   // The app's shared client, because invalidateQueue works on it; it is
   // emptied before every test.
@@ -462,23 +459,28 @@ describe("DashboardView", () => {
       queues: [queue({ pending: 4, retry: 2 })],
     });
     renderDashboard();
-    await screen.findByRole("link", { name: "default" });
+    await screen.findByRole("region", { name: "Queue size by state" });
     const { data } = chartProps("queue-size-chart");
     expect(data).toEqual([
       expect.objectContaining({ queue: "default", pending: 4, retry: 2 }),
     ]);
   });
 
-  it("charts today's processed counts from the queue list", async () => {
-    mocked.listQueues.mockResolvedValue({
-      queues: [queue({ processed: 10, failed: 3 })],
-    });
+  it("shows a saved \"today\" range, which is gone, as the last 7 days", async () => {
+    mocked.listQueues.mockResolvedValue({ queues: [queue()] });
     renderDashboard({ dailyStatsChartType: "today" });
-    await screen.findByRole("link", { name: "default" });
-    expect(chartProps("processed-tasks-chart").data).toEqual([
-      { queue: "default", succeeded: 7, failed: 3 },
-    ]);
-    expect(screen.queryByTestId("daily-stats-chart")).not.toBeInTheDocument();
+    await waitFor(() =>
+      expect(chartProps("daily-stats-chart").numDays).toBe(7)
+    );
+    expect(screen.getByRole("button", { name: "7d" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    // Left as saved until another range is picked.
+    expect(
+      JSON.parse(localStorage.getItem("asynqmon:state")!).settings
+        .dailyStatsChartType
+    ).toBe("today");
   });
 
   it.each([
@@ -529,24 +531,37 @@ describe("DashboardView", () => {
         ],
       },
     });
-    renderDashboard({ dailyStatsChartType: "today" });
-    await screen.findByTestId("processed-tasks-chart");
-    fireEvent.click(screen.getByRole("button", { name: "select option" }));
-    fireEvent.click(
-      await screen.findByRole("menuitem", { name: "Last 30d" })
-    );
+    renderDashboard({ dailyStatsChartType: "last-7d" });
+    const panel = await screen.findByRole("region", {
+      name: "Processed / failed per day",
+    });
+    expect(
+      within(panel)
+        .getAllByRole("button")
+        .map((b) => b.textContent)
+    ).toEqual(["7d", "30d", "90d"]);
+    fireEvent.click(within(panel).getByRole("button", { name: "30d" }));
     await waitFor(() =>
       expect(chartProps("daily-stats-chart").numDays).toBe(30)
     );
     expect(chartProps("daily-stats-chart").data.default).toHaveLength(1);
-    expect(
-      screen.queryByTestId("processed-tasks-chart")
-    ).not.toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "30d" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
     // The choice is a saved setting.
     expect(
       JSON.parse(localStorage.getItem("asynqmon:state")!).settings
         .dailyStatsChartType
     ).toBe("last-30d");
+  });
+
+  it("charts nothing while there is no queue", async () => {
+    mocked.listQueues.mockResolvedValue({ queues: [] });
+    renderDashboard();
+    await screen.findByText("No queues yet");
+    expect(screen.queryByTestId("queue-size-chart")).toBeNull();
+    expect(screen.queryByTestId("daily-stats-chart")).toBeNull();
   });
 
   it("reloads the daily stats when the set of queues changes", async () => {
