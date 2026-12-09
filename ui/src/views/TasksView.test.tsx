@@ -1092,6 +1092,46 @@ describe("task table", () => {
     expect(await screen.findByText("No aggregating tasks")).toBeInTheDocument();
   });
 
+  it("counts no tasks in the ⋯ menu once the selected group is gone", async () => {
+    // g1 has 2 tasks until it is emptied elsewhere; from then on the groups
+    // list (which only has groups with tasks) leaves it out.
+    let g1Emptied = false;
+    mocked.listGroups.mockImplementation(async () => ({
+      stats: queue(),
+      groups: [
+        ...(g1Emptied ? [] : [{ group: "g1", size: 2 }]),
+        { group: "g2", size: 1 },
+      ],
+    }));
+    mocked.listAggregatingTasks.mockImplementation(async () => ({
+      tasks: g1Emptied
+        ? []
+        : [
+            task("agg01", { state: "aggregating", group: "g1" }),
+            task("agg02", { state: "aggregating", group: "g1" }),
+          ],
+      stats: queue(),
+      groups: [],
+    }));
+    // A 50 ms poll interval.
+    renderQueuePage("/queues/default?status=aggregating", 0.05);
+    await selectGroup("g1");
+    expect(await screen.findByText("agg01")).toBeInTheDocument();
+
+    g1Emptied = true;
+    expect(
+      await screen.findByText("Its tasks have been run, archived or deleted.")
+    ).toBeInTheDocument();
+    openAllMenu();
+    for (const label of ["Run", "Archive", "Delete"]) {
+      const item = screen.getByRole("menuitem", {
+        name: new RegExp(`^${label} all`),
+      });
+      expect(item).toHaveTextContent(`${label} all 0`);
+      expect(item).toHaveAttribute("aria-disabled", "true");
+    }
+  });
+
   it("keeps the rows when a poll fails, with a line saying so", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
     mocked.listPendingTasks

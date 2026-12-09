@@ -75,9 +75,14 @@ export default function AggregatingTasksTableContainer({ queue }: Props) {
   }
 
   // The selection keeps the group it was made with; its size comes from the
-  // latest poll while the group still exists.
+  // latest poll. A group missing from the poll has no tasks left (the list
+  // only has groups with tasks), so its size is 0, not its last known one.
   const currentGroup =
-    groups.find((g) => g.group === selectedGroup?.group) ?? selectedGroup;
+    selectedGroup &&
+    (groups.find((g) => g.group === selectedGroup.group) ?? {
+      ...selectedGroup,
+      size: 0,
+    });
   const toolbar = (
     <>
       {search}
