@@ -352,20 +352,26 @@ describe("ServersView", () => {
       renderServers();
       await grid();
 
+      // The numbers, then every server behind the cell, as in its tooltip.
+      const started = "started \\S+ ago";
       for (const name of [
-        `delivery_facebook on ${pod1}: 1 of 1 workers busy, full`,
-        `delivery_facebook on ${pod2}: 0 of 1 workers busy, idle, a server is not running`,
-        `delivery_google_ads on ${pod2}: 2 of 4 workers busy (shared capacity), busy`,
-        `delivery_facebook on all hosts: 1 of 2 workers busy, busy, a server is not running`,
-        `All queues on ${pod2}: 2 of 5 workers busy, busy, a server is not running`,
+        `delivery_facebook on ${pod1}: 1 of 1 worker busy, full; servers: PID 11 running, 1/1 busy, ${started}`,
+        `delivery_facebook on ${pod2}: 0 of 1 worker busy, idle, a server is not running; servers: PID 21 stopped, 0/1 busy, ${started}`,
+        `delivery_google_ads on ${pod2}: 2 of 4 workers busy \\(shared capacity\\), busy; servers: PID 22 running, 2/4 busy, ${started}`,
+        `delivery_facebook on all hosts: 1 of 2 workers busy, busy, a server is not running; servers: ${pod1}:11 running, 1/1 busy, ${started}; ${pod2}:21 stopped, 0/1 busy, ${started}`,
+        `All queues on ${pod2}: 2 of 5 workers busy, busy, a server is not running; servers: PID 21 stopped, 0/1 busy, ${started}; PID 22 running, 2/4 busy, ${started}`,
       ]) {
-        expect(screen.getByRole("button", { name })).toHaveAttribute("aria-pressed", "false");
+        expect(
+          screen.getByRole("button", { name: new RegExp(`^${name}$`) })
+        ).toHaveAttribute("aria-pressed", "false");
       }
       expect(
         screen.getByRole("img", { name: `delivery_tiktok on ${pod1}: no server` })
       ).toHaveTextContent("—");
       expect(
-        screen.getByRole("img", { name: "All queues on all hosts: 3 of 11 workers busy, busy, a server is not running" })
+        screen.getByRole("img", {
+          name: /^All queues on all hosts: 3 of 11 workers busy, busy, a server is not running; servers: /,
+        })
       ).toBeInTheDocument();
       const legend = screen.getByRole("list", { name: "Legend" });
       expect(within(legend).getAllByRole("listitem").map((i) => i.textContent)).toEqual([
@@ -377,6 +383,26 @@ describe("ServersView", () => {
         "server not running",
         "*shared capacity: the server also serves other queues, so this is an upper bound",
       ]);
+    });
+
+    it("says why a cell is full when its shared servers are out of workers", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({
+        servers: [
+          {
+            ...server,
+            concurrency: 2,
+            queue_priorities: { a: 1, b: 1 },
+            active_workers: [...busyOn("a", 1), ...busyOn("b", 1)],
+          },
+        ],
+      });
+      renderServers();
+      await grid();
+      expect(
+        screen.getByRole("button", {
+          name: /^a on web-1: 1 of 2 workers busy \(shared capacity\), full \(every server here is out of workers\); servers: PID 4242 running, 2\/2 busy, /,
+        })
+      ).toHaveTextContent("1/2*");
     });
 
     it("lists the servers behind a cell in its tooltip", async () => {
@@ -391,8 +417,7 @@ describe("ServersView", () => {
       expect(tooltip).toHaveTextContent("delivery_facebook");
       expect(tooltip).toHaveTextContent(pod2);
       expect(tooltip).toHaveTextContent("0/1");
-      expect(tooltip).toHaveTextContent("PID 21");
-      expect(tooltip).toHaveTextContent("stopped");
+      expect(tooltip).toHaveTextContent("PID 21 stopped, 0/1 busy, started");
     });
 
     // The servers shown below the grid, by Host:PID.
@@ -470,6 +495,20 @@ describe("ServersView", () => {
       );
       expect(screen.getByRole("img", { name: `delivery_facebook on ${pod2}: no server` })).toBeInTheDocument();
       fireEvent.click(within(region()).getByRole("button", { name: "Close" }));
+      expect(location()).toBe("/servers");
+    });
+
+    it("keeps the selection and its Close when no server is left at all", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: fleet });
+      const { client } = renderServers(`/servers?queue=delivery_facebook`);
+      await grid();
+      vi.mocked(api.listServers).mockResolvedValue({ servers: [] });
+      await act(() => client.refetchQueries());
+
+      await screen.findByText("No servers running");
+      const region = screen.getByRole("region", { name: "Servers serving delivery_facebook" });
+      expect(region).toHaveTextContent("No server serves delivery_facebook right now.");
+      fireEvent.click(within(region).getByRole("button", { name: "Close" }));
       expect(location()).toBe("/servers");
     });
 

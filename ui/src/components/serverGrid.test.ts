@@ -3,6 +3,7 @@ import { ServerInfo } from "../api";
 import {
   buildServerGrid,
   GridCell,
+  selectedServers,
   splitHostNames,
   utilizationLevel,
 } from "./serverGrid";
@@ -234,5 +235,32 @@ describe("utilizationLevel", () => {
   it("is full when every server behind it is out of workers, whatever the queue's own share", () => {
     expect(utilizationLevel(2, 4, true)).toBe("full");
     expect(utilizationLevel(0, 4, true)).toBe("full");
+  });
+
+  it("is idle with no Capacity and nothing Busy, and full with something Busy", () => {
+    expect(utilizationLevel(0, 0)).toBe("idle");
+    expect(utilizationLevel(1, 0)).toBe("full");
+  });
+});
+
+describe("selectedServers", () => {
+  const ids = (servers: ServerInfo[]) => servers.map((s) => s.id);
+  const a1 = server("web-1", ["a"], 1);
+  const ab1 = server("web-1", ["a", "b"], 2);
+  const b2 = server("web-2", ["b"], 1);
+  const grid = buildServerGrid([a1, ab1, b2]);
+
+  it("gives the Servers behind a cell, a queue's total or a Host's total", () => {
+    expect(ids(selectedServers(grid, { host: "web-1", queue: "b" }))).toEqual([ab1.id]);
+    expect(ids(selectedServers(grid, { host: null, queue: "b" }))).toEqual([ab1.id, b2.id]);
+    expect(ids(selectedServers(grid, { host: "web-1", queue: null }))).toEqual([a1.id, ab1.id]);
+  });
+
+  it("gives none for a selection that matches no Server", () => {
+    expect(selectedServers(grid, { host: "web-2", queue: "a" })).toEqual([]);
+    expect(selectedServers(grid, { host: "web-9", queue: "a" })).toEqual([]);
+    expect(selectedServers(grid, { host: null, queue: "zzz" })).toEqual([]);
+    expect(selectedServers(grid, { host: "web-9", queue: null })).toEqual([]);
+    expect(selectedServers(buildServerGrid([]), { host: null, queue: "a" })).toEqual([]);
   });
 });

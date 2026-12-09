@@ -18,10 +18,11 @@ import Tooltip from "@mui/material/Tooltip";
 import { Theme } from "@mui/material/styles";
 import { ServerInfo } from "../api";
 import { queueDetailsPath } from "../paths";
-import { radius } from "../theme";
+import { iconSize, radius } from "../theme";
 import { timeAgo } from "../utils";
 import {
   GridCell,
+  GridSelection,
   ServerGrid,
   splitHostNames,
   UtilizationLevel,
@@ -29,12 +30,10 @@ import {
 import { formatCount } from "./queueFormat";
 import Mono from "./shared/Mono";
 
-// What is selected: a cell (host and queue), a queue's total (queue
-// alone) or a Host's total (host alone).
-export interface GridSelection {
-  host: string | null;
-  queue: string | null;
-}
+// The names a total cell gives its queue and host, for its label and
+// tooltip.
+const ALL_QUEUES = "All queues";
+const ALL_HOSTS = "all hosts";
 
 const levelLabels: Record<UtilizationLevel, string> = {
   idle: "idle",
@@ -43,18 +42,19 @@ const levelLabels: Record<UtilizationLevel, string> = {
   full: "full",
 };
 
-// The fill and text of a cell at each level, from the active state's tones.
+// The fill, text and border of a cell at each level, from the active
+// state's tones. Only an idle cell keeps the divider border.
 function levelColors(theme: Theme, level: UtilizationLevel) {
   const tone = theme.palette.taskStates.active;
   switch (level) {
     case "idle":
       return { bgcolor: "background.paper", color: "text.secondary" };
     case "busy":
-      return { bgcolor: tone.bg, color: "text.primary" };
+      return { bgcolor: tone.bg, color: "text.primary", borderColor: "transparent" };
     case "nearFull":
-      return { bgcolor: tone.border, color: "text.primary" };
+      return { bgcolor: tone.border, color: "text.primary", borderColor: "transparent" };
     case "full":
-      return { bgcolor: tone.solid, color: "background.paper" };
+      return { bgcolor: tone.solid, color: "background.paper", borderColor: "transparent" };
   }
 }
 
@@ -75,23 +75,36 @@ const cellBoxSx = (theme: Theme) => ({
   fontVariantNumeric: "tabular-nums",
 });
 
-// cellLabel names a cell for screen readers and its button.
-function cellLabel(what: string, cell: GridCell): string {
-  let label = `${what}: ${cell.busy} of ${cell.capacity} workers busy`;
-  if (cell.shared) label += " (shared capacity)";
-  label += `, ${levelLabels[cell.level]}`;
-  if (cell.warning) label += ", a server is not running";
-  return label;
+// "1 worker", "4 workers".
+const workers = (n: number) => `${n} worker${n === 1 ? "" : "s"}`;
+
+// What a cell says about its numbers: "2 of 4 workers busy (shared
+// capacity), full (every server here is out of workers)".
+function cellNumbers(cell: GridCell): string {
+  let text = `${cell.busy} of ${workers(cell.capacity)} busy`;
+  if (cell.shared) text += " (shared capacity)";
+  text += `, ${levelLabels[cell.level]}`;
+  if (cell.saturated && cell.busy < cell.capacity) {
+    text += " (every server here is out of workers)";
+  }
+  return text;
 }
 
-function ServerLine({ server }: { server: ServerInfo }) {
-  return (
-    <Box component="li" sx={{ whiteSpace: "nowrap" }}>
-      PID {server.pid} · {server.status === "active" ? "running" : server.status} ·{" "}
-      {server.active_workers.length}/{server.concurrency} busy · started{" "}
-      {timeAgo(server.start_time)}
-    </Box>
-  );
+// One server of a cell: "PID 21 stopped, 0/1 busy, started 2m ago", with
+// its host first in a total over every host.
+function serverSummary(server: ServerInfo, withHost: boolean): string {
+  const who = withHost ? `${server.host}:${server.pid}` : `PID ${server.pid}`;
+  const status = server.status === "active" ? "running" : server.status;
+  return `${who} ${status}, ${server.active_workers.length}/${server.concurrency} busy, started ${timeAgo(server.start_time)}`;
+}
+
+// cellLabel names a cell for screen readers: everything its tooltip says.
+function cellLabel(queue: string, host: string, cell: GridCell): string {
+  let label = `${queue} on ${host}: ${cellNumbers(cell)}`;
+  if (cell.warning) label += ", a server is not running";
+  const withHost = host === ALL_HOSTS;
+  label += `; servers: ${cell.servers.map((s) => serverSummary(s, withHost)).join("; ")}`;
+  return label;
 }
 
 function CellTooltip({
@@ -108,21 +121,15 @@ function CellTooltip({
       <Box sx={{ fontWeight: 600 }}>
         <Mono>{queue}</Mono> on <Mono>{host}</Mono>
       </Box>
-      <Box>
-        <Mono>
-          {cell.busy}/{cell.capacity}
-        </Mono>{" "}
-        workers busy, {levelLabels[cell.level]}
-        {cell.saturated && cell.busy < cell.capacity && (
-          <> (every server here is out of workers: shared capacity)</>
-        )}
-      </Box>
+      <Box>{cellNumbers(cell)}</Box>
       {cell.shared && (
         <Box>* Shared capacity: the servers also serve other queues.</Box>
       )}
       <Box component="ul" sx={{ m: 0, mt: 0.5, pl: 2 }}>
         {cell.servers.map((s) => (
-          <ServerLine key={s.id} server={s} />
+          <Box component="li" key={s.id} sx={{ whiteSpace: "nowrap" }}>
+            {serverSummary(s, host === ALL_HOSTS)}
+          </Box>
         ))}
       </Box>
     </Box>
@@ -131,21 +138,13 @@ function CellTooltip({
 
 interface CellProps {
   cell: GridCell;
-  label: string; // what the cell is, for its name
-  queue: string; // for the tooltip: "All queues" on a Host's total
-  host: string; // for the tooltip: "all hosts" on a queue's total
+  queue: string; // ALL_QUEUES on a Host's total
+  host: string; // ALL_HOSTS on a queue's total
   selected?: boolean;
   onClick?: () => void; // none: the grand total, not selectable
 }
 
-function Cell({ cell, label, queue, host, selected, onClick }: CellProps) {
-  const name = cellLabel(label, cell);
-  const content = (
-    <>
-      {formatCount(cell.busy)}/{formatCount(cell.capacity)}
-      {cell.shared && "*"}
-    </>
-  );
+function Cell({ cell, queue, host, selected, onClick }: CellProps) {
   return (
     <TableCell sx={{ px: 0.5 }}>
       <Tooltip
@@ -155,7 +154,7 @@ function Cell({ cell, label, queue, host, selected, onClick }: CellProps) {
         <Box
           component={onClick ? "button" : "div"}
           type={onClick ? "button" : undefined}
-          aria-label={name}
+          aria-label={cellLabel(queue, host, cell)}
           aria-pressed={onClick ? Boolean(selected) : undefined}
           role={onClick ? undefined : "img"}
           onClick={onClick}
@@ -165,7 +164,6 @@ function Cell({ cell, label, queue, host, selected, onClick }: CellProps) {
           sx={(theme) => ({
             ...cellBoxSx(theme),
             ...levelColors(theme, cell.level),
-            ...(cell.level !== "idle" && { borderColor: "transparent" }),
             ...(cell.warning && {
               borderColor: "error.main",
               borderWidth: 2,
@@ -175,13 +173,11 @@ function Cell({ cell, label, queue, host, selected, onClick }: CellProps) {
             ...(selected && {
               boxShadow: `0 0 0 2px ${theme.palette.background.paper}, 0 0 0 4px ${theme.palette.text.primary}`,
             }),
-            font: "inherit",
-            fontFamily: theme.typography.mono.fontFamily,
-            fontSize: theme.typography.mono.fontSize,
             cursor: onClick ? "pointer" : "default",
           })}
         >
-          {content}
+          {formatCount(cell.busy)}/{formatCount(cell.capacity)}
+          {cell.shared && "*"}
         </Box>
       </Tooltip>
     </TableCell>
@@ -189,20 +185,23 @@ function Cell({ cell, label, queue, host, selected, onClick }: CellProps) {
 }
 
 function EmptyCell({ queue, host }: { queue: string; host: string }) {
+  const label = `${queue} on ${host}: no server`;
   return (
     <TableCell sx={{ px: 0.5 }}>
-      <Box
-        role="img"
-        aria-label={`${queue} on ${host}: no server`}
-        sx={(theme) => ({
-          ...cellBoxSx(theme),
-          borderStyle: "dashed",
-          borderColor: "borderStrong",
-          color: "text.secondary",
-        })}
-      >
-        —
-      </Box>
+      <Tooltip title={label} placement="top">
+        <Box
+          role="img"
+          aria-label={label}
+          sx={(theme) => ({
+            ...cellBoxSx(theme),
+            borderStyle: "dashed",
+            borderColor: "borderStrong",
+            color: "text.secondary",
+          })}
+        >
+          —
+        </Box>
+      </Tooltip>
     </TableCell>
   );
 }
@@ -219,8 +218,8 @@ function LegendItem({ swatch, children }: { swatch: ReactNode; children: ReactNo
 const swatchSx = (theme: Theme) => ({
   ...cellBoxSx(theme),
   minWidth: 0,
-  width: 14,
-  height: 14,
+  width: iconSize("xs")(theme),
+  height: iconSize("xs")(theme),
   px: 0,
   borderRadius: radius("indicator")(theme),
 });
@@ -251,7 +250,6 @@ function Legend() {
               sx={(theme) => ({
                 ...swatchSx(theme),
                 ...levelColors(theme, level),
-                ...(level !== "idle" && { borderColor: "transparent" }),
               })}
             />
           }
@@ -389,7 +387,6 @@ export default function ServersGrid({ grid, selection, onSelect }: Props) {
                     <Cell
                       key={host}
                       cell={cell}
-                      label={`${row.queue} on ${host}`}
                       queue={row.queue}
                       host={host}
                       selected={isSelected(host, row.queue)}
@@ -401,9 +398,8 @@ export default function ServersGrid({ grid, selection, onSelect }: Props) {
                 })}
                 <Cell
                   cell={row.total}
-                  label={`${row.queue} on all hosts`}
                   queue={row.queue}
-                  host="all hosts"
+                  host={ALL_HOSTS}
                   selected={isSelected(null, row.queue)}
                   onClick={() => onSelect({ host: null, queue: row.queue })}
                 />
@@ -419,8 +415,7 @@ export default function ServersGrid({ grid, selection, onSelect }: Props) {
                   <Cell
                     key={host}
                     cell={cell}
-                    label={`All queues on ${host}`}
-                    queue="All queues"
+                    queue={ALL_QUEUES}
                     host={host}
                     selected={isSelected(host, null)}
                     onClick={() => onSelect({ host, queue: null })}
@@ -429,9 +424,8 @@ export default function ServersGrid({ grid, selection, onSelect }: Props) {
               })}
               <Cell
                 cell={grid.total}
-                label="All queues on all hosts"
-                queue="All queues"
-                host="all hosts"
+                queue={ALL_QUEUES}
+                host={ALL_HOSTS}
               />
             </TableRow>
           </TableBody>

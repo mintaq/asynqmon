@@ -4,14 +4,19 @@ import { useSearchParams } from "react-router";
 import Button from "@mui/material/Button";
 import Skeleton from "@mui/material/Skeleton";
 import ServersTable from "../components/ServersTable";
-import ServersGrid, { GridSelection } from "../components/ServersGrid";
-import { buildServerGrid } from "../components/serverGrid";
+import ServersGrid from "../components/ServersGrid";
+import {
+  buildServerGrid,
+  GridSelection,
+  selectedServers,
+  ServerGrid,
+} from "../components/serverGrid";
 import SegmentedControl from "../components/SegmentedControl";
 import { Page, PageHeader, Panel } from "../components/shared/Panel";
 import Message from "../components/shared/Message";
 import Mono from "../components/shared/Mono";
 import StaleDataNotice from "../components/shared/StaleDataNotice";
-import { listServers, ServerInfo } from "../api";
+import { listServers } from "../api";
 import { queryKeys } from "../queryKeys";
 import { usePollIntervalMs } from "../hooks";
 import { toErrorString } from "../utils";
@@ -57,6 +62,15 @@ export default function ServersView() {
       else next.delete("view");
       return next;
     });
+  const noSelection = selection.host === null && selection.queue === null;
+  const clearSelection = () =>
+    setSearchParams((prev) => {
+      const next = new URLSearchParams(prev);
+      next.delete("host");
+      next.delete("queue");
+      return next;
+    });
+  // A click on the selected cell clears the selection.
   const select = (s: GridSelection) =>
     setSearchParams((prev) => {
       const next = new URLSearchParams(prev);
@@ -73,14 +87,13 @@ export default function ServersView() {
 
   let subtitle;
   if (servers && grid) {
-    const busy = servers.reduce((n, s) => n + s.active_workers.length, 0);
-    const capacity = servers.reduce((n, s) => n + s.concurrency, 0);
     subtitle = (
       <>
         {counted(grid.hosts.length, "host")} ·{" "}
         {counted(servers.length, "server")} ·{" "}
-        {counted(grid.rows.length, "queue")} · <Mono>{formatCount(busy)}</Mono>{" "}
-        of <Mono>{formatCount(capacity)}</Mono> workers busy
+        {counted(grid.rows.length, "queue")} ·{" "}
+        <Mono>{formatCount(grid.total.busy)}</Mono> of{" "}
+        {counted(grid.total.capacity, "worker")} busy
       </>
     );
   } else if (!error) {
@@ -96,7 +109,7 @@ export default function ServersView() {
   } else if (servers.length === 0) {
     gridBody = (
       <Message title="No servers running">
-        A worker server shows up here while it is connected to this Redis (it
+        A server shows up here while it is connected to this Redis (it
         sends a heartbeat every few seconds).
       </Message>
     );
@@ -126,23 +139,10 @@ export default function ServersView() {
           gridBody
         )}
       </Panel>
-      {view === "grid" && servers && servers.length > 0 && (selection.host !== null || selection.queue !== null) && (
-        <SelectedServers servers={servers} selection={selection} onClose={() => select(selection)} />
+      {view === "grid" && grid && !noSelection && (
+        <SelectedServers grid={grid} selection={selection} onClose={clearSelection} />
       )}
     </Page>
-  );
-}
-
-// The Servers behind the selected cell, queue total or Host total.
-function selectedServers(
-  servers: ServerInfo[],
-  { host, queue }: GridSelection
-): ServerInfo[] {
-  return servers.filter(
-    (s) =>
-      (host === null || s.host === host) &&
-      (queue === null ||
-        Object.prototype.hasOwnProperty.call(s.queue_priorities, queue))
   );
 }
 
@@ -150,16 +150,16 @@ function selectedServers(
 // table's rows. A selection no Server matches any more (a pod gone in a
 // rolling deploy) stays, and says so, until closed.
 function SelectedServers({
-  servers,
+  grid,
   selection,
   onClose,
 }: {
-  servers: ServerInfo[];
+  grid: ServerGrid;
   selection: GridSelection;
   onClose: () => void;
 }) {
   const { host, queue } = selection;
-  const matching = selectedServers(servers, selection);
+  const matching = selectedServers(grid, selection);
   let title;
   let none;
   if (host !== null && queue !== null) {

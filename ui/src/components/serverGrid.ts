@@ -102,6 +102,28 @@ export function buildServerGrid(servers: ServerInfo[]): ServerGrid {
   return { hosts, rows, hostTotals, total: serversCell(servers) };
 }
 
+// What is selected in the grid: a cell (host and queue), a queue's total
+// (queue alone) or a Host's total (host alone).
+export interface GridSelection {
+  host: string | null;
+  queue: string | null;
+}
+
+// selectedServers gives the Servers behind the selected cell or total;
+// none when nothing in the grid matches it any more.
+export function selectedServers(
+  grid: ServerGrid,
+  { host, queue }: GridSelection
+): ServerInfo[] {
+  const h = host === null ? -1 : grid.hosts.indexOf(host);
+  const row = grid.rows.find((r) => r.queue === queue);
+  if (host !== null && queue !== null) {
+    return (row && h >= 0 && row.cells[h]?.servers) || [];
+  }
+  if (queue !== null) return row?.total.servers ?? [];
+  return (h >= 0 && grid.hostTotals[h].servers) || [];
+}
+
 // How much of a cell's Capacity is Busy. Full means a new task of the
 // queue has to wait for a Worker.
 export type UtilizationLevel = "idle" | "busy" | "nearFull" | "full";
@@ -145,7 +167,7 @@ export function utilizationLevel(
   capacity: number,
   saturated = false
 ): UtilizationLevel {
-  if (capacity > 0 && (saturated || busy >= capacity)) return "full";
-  if (busy === 0) return "idle";
+  if (busy === 0 && !(capacity > 0 && saturated)) return "idle";
+  if (saturated || busy >= capacity) return "full";
   return busy / capacity >= NEAR_FULL ? "nearFull" : "busy";
 }

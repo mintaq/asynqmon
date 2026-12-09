@@ -2,7 +2,6 @@ package main
 
 import (
 	"context"
-	"sort"
 	"testing"
 	"time"
 
@@ -123,7 +122,6 @@ func TestFleetLeavesTheSeededDataAlone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	sort.Strings(queues)
 	if len(queues) != len(queuesBefore)+len(fleetPlan) {
 		t.Errorf("queues = %v, want the seeded ones plus the %d delivery_* queues", queues, len(fleetPlan))
 	}
