@@ -159,11 +159,9 @@ describe("SchedulersView", () => {
 
     expect(await historyTaskIds("newer")).toEqual(["newer", "older"]);
     expect(api.listSchedulerEnqueueEvents).toHaveBeenCalledWith("entry1");
-    // Each task links to its details, in the queue the entry enqueues to.
-    expect(screen.getByRole("link", { name: "newer" })).toHaveAttribute(
-      "href",
-      "/queues/reports/tasks/newer"
-    );
+    // Plain text, as in v0.7.2: the task may be long gone, and its queue
+    // is only a guess from the entry's options.
+    expect(screen.queryByRole("link", { name: "newer" })).toBeNull();
     expect(location()).toBe("/schedulers?entry=entry1");
     const definition = screen.getByRole("region", {
       name: "Definition of report:daily",

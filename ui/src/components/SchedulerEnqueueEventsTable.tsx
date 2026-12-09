@@ -1,6 +1,4 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link } from "react-router";
-import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -13,7 +11,6 @@ import {
   SchedulerEnqueueEvent,
   SchedulerEntry,
 } from "../api";
-import { taskDetailsPath } from "../paths";
 import { queryKeys } from "../queryKeys";
 import { durationBefore, localTime, timeAgo, toErrorString } from "../utils";
 import { Panel } from "./shared/Panel";
@@ -34,15 +31,6 @@ function mergeEvents(
   return Array.from(byTaskId.values()).sort(
     (e1, e2) => Date.parse(e2.enqueued_at) - Date.parse(e1.enqueued_at)
   );
-}
-
-// The queue an entry enqueues to, from its options (`Queue("low")`).
-export function entryQueue(entry: SchedulerEntry): string {
-  for (const opt of entry.options) {
-    const m = /^Queue\("(.*)"\)$/.exec(opt);
-    if (m) return m[1];
-  }
-  return "default";
 }
 
 const monoCellSx = { typography: "mono", whiteSpace: "nowrap" } as const;
@@ -69,7 +57,6 @@ export default function SchedulerEnqueueEventsTable({ entry }: Props) {
       ),
     gcTime: Infinity,
   });
-  const queue = entryQueue(entry);
 
   let body;
   if (events === undefined && error) {
@@ -100,19 +87,7 @@ export default function SchedulerEnqueueEventsTable({ entry }: Props) {
         <TableCell sx={{ ...monoCellSx, color: "text.secondary" }}>
           {timeAgo(e.enqueued_at)}
         </TableCell>
-        <TableCell sx={monoCellSx}>
-          <Box
-            component={Link}
-            to={taskDetailsPath(queue, e.task_id)}
-            sx={{
-              color: "inherit",
-              textDecoration: "none",
-              "&:hover": { color: "primary.main", textDecoration: "underline" },
-            }}
-          >
-            {e.task_id}
-          </Box>
-        </TableCell>
+        <TableCell sx={monoCellSx}>{e.task_id}</TableCell>
       </TableRow>
     ));
   }
