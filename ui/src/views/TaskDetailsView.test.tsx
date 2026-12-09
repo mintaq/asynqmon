@@ -13,6 +13,7 @@ import { AxiosError, AxiosHeaders } from "axios";
 import * as api from "../api";
 import { TaskInfo } from "../api";
 import { createAppTheme } from "../theme";
+import { tokens } from "../theme/tokens";
 import { paths, taskDetailsPath } from "../paths";
 import { queryClient } from "../queryClient";
 import { SettingsProvider } from "../settings";
@@ -263,6 +264,29 @@ describe("TaskDetailsView", () => {
     );
     // Only a completed task has a result.
     expect(screen.queryByRole("region", { name: "Result" })).toBeNull();
+  });
+
+  it("highlights JSON in neutral colours, never a state's", async () => {
+    mocked.getTaskInfo.mockResolvedValue(task({}));
+    renderView("default", "pending01");
+    await heading("pending01");
+
+    const code = screen
+      .getByRole("region", { name: "Payload" })
+      .querySelector("code")!;
+    const colorOf = (text: string) =>
+      Array.from(code.querySelectorAll("span")).find(
+        (span) => span.textContent === text
+      )!.style.color;
+    // jsdom writes inline colours as rgb().
+    const rgb = (hex: string) => {
+      const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+      return `rgb(${r}, ${g}, ${b})`;
+    };
+    const light = tokens.modes.light;
+    expect(colorOf('"to"')).toBe(rgb(light.text));
+    expect(colorOf('"a@example.com"')).toBe(rgb(light.accentText));
+    expect(colorOf("1")).toBe(rgb(light.textMuted));
   });
 
   it("counts the size in bytes, and shows text as is", async () => {

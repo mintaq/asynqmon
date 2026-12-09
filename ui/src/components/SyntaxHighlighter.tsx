@@ -15,9 +15,9 @@ interface Props {
 ReactSyntaxHighlighter.registerLanguage("json", json);
 
 // The highlight.js style, from the theme's tokens: mono text on the sunken
-// background, keys in the text colour, strings and numbers in two state hues
-// (their chip text colour, which reads at AA on the sunken background in
-// both modes).
+// background, in neutral colours only (task-state hues are for state data):
+// keys in the text colour, strings in the link colour (accentText), numbers,
+// true, false and null in textMuted.
 function codeStyle(theme: Theme): Record<string, CSSProperties> {
   const { palette, typography } = theme;
   return {
@@ -32,9 +32,9 @@ function codeStyle(theme: Theme): Record<string, CSSProperties> {
       lineHeight: 1.6,
     },
     "hljs-attr": { color: palette.text.primary },
-    "hljs-string": { color: palette.taskStates.completed.fg },
-    "hljs-number": { color: palette.taskStates.active.fg },
-    "hljs-literal": { color: palette.taskStates.active.fg },
+    "hljs-string": { color: palette.primary.main },
+    "hljs-number": { color: palette.text.secondary },
+    "hljs-literal": { color: palette.text.secondary },
   };
 }
 
