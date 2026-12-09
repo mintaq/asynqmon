@@ -1,80 +1,76 @@
+// QueueSizeChart is the size of every queue split by task state: one
+// horizontal stacked bar per queue, in the state colours. Clicking a bar
+// opens the queue.
 import {
-  BarChart,
   Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
 } from "recharts";
 import { useNavigate } from "react-router";
 import { useTheme } from "@mui/material/styles";
+import { Queue } from "../api";
 import { queueDetailsPath } from "../paths";
+import { taskStateLabel, taskStates } from "../types/taskState";
+import { useDashboardChartStyle } from "./dashboardChartStyle";
 
 interface Props {
-  data: TaskBreakdown[];
+  data: Queue[];
 }
 
-interface TaskBreakdown {
-  queue: string; // name of the queue.
-  active: number; // number of active tasks in the queue.
-  pending: number; // number of pending tasks in the queue.
-  aggregating: number; // number of aggregating tasks in the queue.
-  scheduled: number; // number of scheduled tasks in the queue.
-  retry: number; // number of retry tasks in the queue.
-  archived: number; // number of archived tasks in the queue.
-  completed: number; // number of completed tasks in the queue.
-}
-
-// Bar segments, bottom to top.
-const stateKeys = [
-  "active",
-  "pending",
-  "aggregating",
-  "scheduled",
-  "retry",
-  "archived",
-  "completed",
-] as const;
-
-function QueueSizeChart(props: Props) {
+export default function QueueSizeChart({ data }: Props) {
   const theme = useTheme();
+  const style = useDashboardChartStyle();
+  const navigate = useNavigate();
   const handleClick = (params: { activeLabel?: string } | null) => {
-    const allQueues = props.data.map((b) => b.queue);
-    if (
-      params &&
-      params.activeLabel &&
-      allQueues.includes(params.activeLabel)
-    ) {
-      navigate(queueDetailsPath(params.activeLabel));
+    const qname = params?.activeLabel;
+    if (qname && data.some((q) => q.queue === qname)) {
+      navigate(queueDetailsPath(qname));
     }
   };
-  const navigate = useNavigate();
   return (
-    <ResponsiveContainer>
+    <ResponsiveContainer width="100%" height={Math.max(160, data.length * 34 + 30)}>
       <BarChart
-        data={props.data}
-        maxBarSize={120}
+        data={data}
+        layout="vertical"
+        margin={{ top: 4, right: 12, bottom: 0, left: 0 }}
+        barCategoryGap={8}
         onClick={handleClick}
         style={{ cursor: "pointer" }}
       >
-        <CartesianGrid strokeDasharray="3 3" />
-        <XAxis dataKey="queue" stroke={theme.palette.text.secondary} />
-        <YAxis stroke={theme.palette.text.secondary} />
-        <Tooltip />
-        <Legend />
-        {stateKeys.map((state) => (
+        <CartesianGrid horizontal={false} stroke={style.line} />
+        <XAxis
+          type="number"
+          tick={style.tick}
+          axisLine={{ stroke: style.line }}
+          tickLine={false}
+          allowDecimals={false}
+        />
+        <YAxis
+          type="category"
+          dataKey="queue"
+          tick={style.tick}
+          axisLine={{ stroke: style.line }}
+          tickLine={false}
+          width={80}
+        />
+        <Tooltip {...style.tooltip} />
+        {taskStates.map((state) => (
           <Bar
             key={state}
             dataKey={state}
-            stackId="a"
+            name={taskStateLabel[state]}
+            stackId="size"
             fill={theme.palette.taskStates[state].solid}
+            stroke={theme.palette.background.paper}
+            strokeWidth={1}
+            isAnimationActive={false}
           />
         ))}
       </BarChart>
     </ResponsiveContainer>
   );
 }
-
-export default QueueSizeChart;

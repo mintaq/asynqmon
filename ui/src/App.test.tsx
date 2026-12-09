@@ -10,7 +10,6 @@ vi.mock("./api");
 
 // recharts draws nothing in jsdom; the dashboard's charts are not under test.
 vi.mock("./components/QueueSizeChart", () => ({ default: () => null }));
-vi.mock("./components/ProcessedTasksChart", () => ({ default: () => null }));
 vi.mock("./components/DailyStatsChart", () => ({ default: () => null }));
 
 const mocked = vi.mocked(api);
@@ -106,7 +105,7 @@ describe("App", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
     fireEvent.click(within(nav).getByRole("link", { name: "Servers" }));
     expect(
-      await screen.findByText("No servers found at this time.")
+      await screen.findByText("No servers running")
     ).toBeInTheDocument();
     expect(mocked.listServers).toHaveBeenCalled();
   });
