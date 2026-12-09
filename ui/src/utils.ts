@@ -128,25 +128,25 @@ export function currentUnixtime(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-const durationRegex = /([0-9]*(\.[0-9]*)?)[s|m|h]/;
-// Parses the given string and returns the number of seconds if the input is valid.
-// Otherwise, it throws an error
-// Supported time units are "s", "m", "h"
+const durationRegex = /^(\d+(?:\.\d+)?)([smh])$/;
+const durationUnits: Record<string, number> = { s: 1, m: 60, h: 60 * 60 };
+// parseDuration reads a duration of one unit ("45s", "90m", "1.5h") as a
+// number of seconds, and throws for anything else or for zero.
 export function parseDuration(s: string): number {
-  if (!durationRegex.test(s)) {
-    throw new Error("invalid duration");
+  const m = durationRegex.exec(s.trim());
+  const seconds = m ? parseFloat(m[1]) * durationUnits[m[2]] : 0;
+  if (!(seconds > 0)) {
+    throw new Error(`invalid duration: ${s}`);
   }
-  const val = parseFloat(s.slice(0, -1));
-  switch (s.slice(-1)) {
-    case "s":
-      return val;
-    case "m":
-      return val * 60;
-    case "h":
-      return val * 60 * 60;
-    default:
-      throw new Error("invalid duration unit");
-  }
+  return seconds;
+}
+
+// formatDuration writes seconds in the largest unit parseDuration reads
+// back exactly: 5400 is "90m", 7200 "2h", 45 "45s".
+export function formatDuration(seconds: number): string {
+  if (seconds % 3600 === 0) return `${seconds / 3600}h`;
+  if (seconds % 60 === 0) return `${seconds / 60}m`;
+  return `${seconds}s`;
 }
 
 // localTime formats a timestamp as a date and time in the browser's time

@@ -235,6 +235,123 @@ describe("MetricsView", () => {
     expect(nowSec() - liveEnd).toBeLessThanOrEqual(1);
   });
 
+  describe("custom window", () => {
+    // The popover of the custom window controls, opened.
+    async function openCustom() {
+      await screen.findByText("Tasks processed /s");
+      fireEvent.click(screen.getByRole("button", { name: /^Custom window/ }));
+      return screen.findByRole("dialog", { name: "Custom window" });
+    }
+    const type = (box: HTMLElement, text: string) => {
+      fireEvent.change(box, { target: { value: text } });
+      fireEvent.keyDown(box, { key: "Enter" });
+    };
+
+    it("fixes the end at a typed time, and says when it can't read one", async () => {
+      vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+      vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
+      renderMetrics(<MetricsView />);
+      const dialog = await openCustom();
+      const box = within(dialog).getByRole("textbox", { name: /^End time/ });
+
+      type(box, "next tuesday");
+      expect(within(dialog).getByText("End time invalid")).toBeInTheDocument();
+      expect(search()).toBe("");
+
+      const end = Date.parse("2025-12-08T08:00:00Z") / 1000;
+      type(box, "2025-12-08T08:00:00Z");
+      await vi.waitFor(() =>
+        expect(api.getMetrics).toHaveBeenLastCalledWith(end, hour, [])
+      );
+      expect(search()).toBe(`?duration=${hour}&end=${end}`);
+      // The popover stays open for more changes; Escape closes it.
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute(
+        "aria-pressed",
+        "false"
+      );
+    });
+
+    it("sets a typed duration, which no preset button matches", async () => {
+      vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+      vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
+      renderMetrics(<MetricsView />);
+      const dialog = await openCustom();
+      const box = within(dialog).getByRole("textbox", { name: /^Duration/ });
+
+      type(box, "an hour");
+      expect(within(dialog).getByText("Duration invalid")).toBeInTheDocument();
+
+      type(box, "90m");
+      await vi.waitFor(() =>
+        expect(api.getMetrics).toHaveBeenLastCalledWith(
+          expect.any(Number),
+          90 * 60,
+          []
+        )
+      );
+      // Still live: only the length changed.
+      expect(search()).toBe("?duration=5400");
+      fireEvent.keyDown(dialog, { key: "Escape" });
+      await vi.waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+      for (const name of ["1h", "6h", "1d", "8d", "30d"]) {
+        expect(screen.getByRole("button", { name })).toHaveAttribute(
+          "aria-pressed",
+          "false"
+        );
+      }
+      expect(
+        screen.getByRole("button", { name: /^Custom window/ })
+      ).toHaveTextContent("90m");
+    });
+
+    it("shifts the window by 5m to 2h, and goes live once it reaches now", async () => {
+      vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+      vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
+      renderMetrics(<MetricsView />);
+      const dialog = await openCustom();
+      expect(
+        within(dialog)
+          .getAllByRole("button", { name: /^(Back|Forward) / })
+          .map((b) => b.getAttribute("aria-label"))
+      ).toEqual([
+        "Back 2h",
+        "Back 1h",
+        "Back 30m",
+        "Back 15m",
+        "Back 5m",
+        "Forward 5m",
+        "Forward 15m",
+        "Forward 30m",
+        "Forward 1h",
+        "Forward 2h",
+      ]);
+
+      const now = nowSec();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Back 30m" }));
+      await vi.waitFor(() => expect(search()).toMatch(/end=/));
+      const end = Number(new URLSearchParams(search()!).get("end"));
+      expect(Math.abs(now - 30 * 60 - end)).toBeLessThanOrEqual(1);
+
+      fireEvent.click(within(dialog).getByRole("button", { name: "Forward 1h" }));
+      await vi.waitFor(() => expect(search()).toBe(`?duration=${hour}`));
+    });
+
+    it("freezes the end at now", async () => {
+      vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+      vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
+      renderMetrics(<MetricsView />);
+      const dialog = await openCustom();
+
+      const now = nowSec();
+      fireEvent.click(within(dialog).getByRole("button", { name: "Freeze at now" }));
+      await vi.waitFor(() => expect(search()).toMatch(/end=/));
+      const end = Number(new URLSearchParams(search()!).get("end"));
+      expect(Math.abs(now - end)).toBeLessThanOrEqual(1);
+    });
+  });
+
   it("fetches only the queues picked in the filter", async () => {
     vi.mocked(api.listQueues).mockResolvedValue({
       queues: [queue("default"), queue("critical"), queue("low")],

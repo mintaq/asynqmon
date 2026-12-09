@@ -1,22 +1,42 @@
 // MetricsFetchControls is the Metrics page's control bar: the window length
 // (1h … 30d), a step back or forward by one window, Live (the window ends
-// now and follows the clock), and the queue filter.
+// now and follows the clock), v0.7.2's custom window controls (a typed end
+// time or duration, shifts of 5m to 2h, freeze at now) and the queue
+// filter.
 import React from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import ButtonBase from "@mui/material/ButtonBase";
 import IconButton from "@mui/material/IconButton";
+import InputBase from "@mui/material/InputBase";
+import Popover from "@mui/material/Popover";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import TuneIcon from "@mui/icons-material/Tune";
 import dayjs from "dayjs";
 import { focusManager } from "@tanstack/react-query";
-import { currentUnixtime } from "../utils";
+import {
+  currentUnixtime,
+  formatDuration,
+  localTime,
+  parseDuration,
+} from "../utils";
 import { useSettings } from "../settings";
 import SegmentedControl from "./SegmentedControl";
 import { iconSize, microFontSize, radius } from "../theme";
 
-const hour = 60 * 60;
+const minute = 60;
+const hour = 60 * minute;
 const day = 24 * hour;
+
+// The shifts of the custom window, largest first (v0.7.2's).
+const shiftSteps = [
+  ["2h", 2 * hour],
+  ["1h", hour],
+  ["30m", 30 * minute],
+  ["15m", 15 * minute],
+  ["5m", 5 * minute],
+] as const;
 
 export const durationOptions = [
   ["1h", hour],
@@ -92,18 +112,19 @@ export default function MetricsFetchControls(props: Props) {
     };
   }, [live, pollInterval]);
 
-  // A step that reaches now goes live. Within one poll interval of now
+  // A move that reaches now goes live. Within one poll interval of now
   // counts: a step back and then forward lands where Live was a few seconds
   // ago, and Live would have moved no further yet.
-  const step = (direction: -1 | 1) => {
+  const moveEnd = (deltaSec: number) => {
     const now = currentUnixtime();
-    const end = endTimeSec + direction * durationSec;
+    const end = endTimeSec + deltaSec;
     if (end >= now - pollInterval) {
       props.onEndTimeChange(now, /*isEndTimeFixed=*/ false);
     } else {
       props.onEndTimeChange(end, /*isEndTimeFixed=*/ true);
     }
   };
+  const step = (direction: -1 | 1) => moveEnd(direction * durationSec);
 
   const preset = durationOptions.find(([, d]) => d === durationSec);
   return (
@@ -175,10 +196,272 @@ export default function MetricsFetchControls(props: Props) {
           />
           Live
         </Button>
+        <CustomWindow
+          endTimeSec={endTimeSec}
+          durationSec={durationSec}
+          live={live}
+          isPreset={preset !== undefined}
+          moveEnd={moveEnd}
+          onEndTimeChange={props.onEndTimeChange}
+          onDurationChange={props.onDurationChange}
+        />
       </Box>
       <Box sx={{ flex: 1 }} />
       <QueueFilter {...props} />
     </Box>
+  );
+}
+
+interface CustomWindowProps {
+  endTimeSec: number;
+  durationSec: number;
+  live: boolean;
+  isPreset: boolean; // the duration is one of the window buttons
+  moveEnd: (deltaSec: number) => void;
+  onEndTimeChange: (t: number, isEndTimeFixed: boolean) => void;
+  onDurationChange: (d: number) => void;
+}
+
+// CustomWindow is v0.7.2's custom time controls, in a popover: shifts of
+// 5m to 2h either way, a typed end time (or freeze at now), and a typed
+// duration. Its button names a custom duration.
+function CustomWindow(props: CustomWindowProps) {
+  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  const titleId = React.useId();
+  const custom = props.isPreset ? null : formatDuration(props.durationSec);
+  return (
+    <>
+      <Button
+        size="small"
+        variant="outlined"
+        color="inherit"
+        aria-label={custom ? `Custom window: ${custom}` : "Custom window"}
+        aria-haspopup="dialog"
+        aria-expanded={anchor !== null}
+        startIcon={<TuneIcon />}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        sx={{
+          height: 28,
+          borderColor: custom ? "borderStrong" : "divider",
+          bgcolor: custom ? "background.sunken" : undefined,
+          fontWeight: custom ? 600 : 500,
+          typography: custom ? "mono" : undefined,
+        }}
+      >
+        {custom ?? "Custom"}
+      </Button>
+      <Popover
+        open={anchor !== null}
+        anchorEl={anchor}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "left" }}
+        slotProps={{
+          paper: {
+            role: "dialog",
+            "aria-labelledby": titleId,
+            variant: "outlined",
+            elevation: 0,
+            sx: { mt: 0.5, p: 2, width: 440 },
+          },
+        }}
+      >
+        <Box component="h2" id={titleId} sx={{ typography: "h3", m: 0, mb: 1.5 }}>
+          Custom window
+        </Box>
+        <CustomWindowForm {...props} />
+      </Popover>
+    </>
+  );
+}
+
+// Mounted while the popover is open, so its fields start from the window
+// on screen each time it opens.
+function CustomWindowForm(props: CustomWindowProps) {
+  const [endText, setEndText] = React.useState(
+    props.live ? "" : localTime(dayjs.unix(props.endTimeSec).toISOString())
+  );
+  const [durationText, setDurationText] = React.useState(
+    formatDuration(props.durationSec)
+  );
+  const [endError, setEndError] = React.useState("");
+  const [durationError, setDurationError] = React.useState("");
+
+  const applyEnd = () => {
+    const t = dayjs(endText.trim());
+    if (!endText.trim() || !t.isValid()) {
+      setEndError("End time invalid");
+      return;
+    }
+    setEndError("");
+    props.onEndTimeChange(t.unix(), /*isEndTimeFixed=*/ true);
+  };
+  const applyDuration = () => {
+    try {
+      props.onDurationChange(parseDuration(durationText));
+      setDurationError("");
+    } catch {
+      setDurationError("Duration invalid");
+    }
+  };
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <Box>
+        <FieldLabel>Shift the window</FieldLabel>
+        <Box
+          role="group"
+          aria-label="Shift the window"
+          sx={{ display: "flex", alignItems: "center", gap: 0.25 }}
+        >
+          {shiftSteps.map(([label, sec]) => (
+            <ShiftButton
+              key={`back-${label}`}
+              label={label}
+              direction="back"
+              onClick={() => props.moveEnd(-sec)}
+            />
+          ))}
+          <Box sx={{ flex: 1 }} />
+          {[...shiftSteps].reverse().map(([label, sec]) => (
+            <ShiftButton
+              key={`forward-${label}`}
+              label={label}
+              direction="forward"
+              onClick={() => props.moveEnd(sec)}
+            />
+          ))}
+        </Box>
+      </Box>
+      <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
+        <TextField
+          label="End time (local)"
+          value={endText}
+          onChange={setEndText}
+          onEnter={applyEnd}
+          placeholder={props.live ? "now (live)" : "YYYY-MM-DD HH:mm:ss"}
+          hint="YYYY-MM-DD HH:mm:ss, then Enter"
+          error={endError}
+        />
+        <Button
+          size="small"
+          variant="outlined"
+          color="inherit"
+          onClick={() =>
+            props.onEndTimeChange(currentUnixtime(), /*isEndTimeFixed=*/ true)
+          }
+          sx={{ mt: 2.5, height: 28, flexShrink: 0, borderColor: "divider" }}
+        >
+          Freeze at now
+        </Button>
+      </Box>
+      <TextField
+        label="Duration"
+        value={durationText}
+        onChange={setDurationText}
+        onEnter={applyDuration}
+        placeholder="90m"
+        hint="45s, 90m or 2h, then Enter"
+        error={durationError}
+      />
+    </Box>
+  );
+}
+
+function FieldLabel({ children, htmlFor }: { children: string; htmlFor?: string }) {
+  return (
+    <Box
+      component={htmlFor ? "label" : "div"}
+      htmlFor={htmlFor}
+      sx={{ display: "block", typography: "caption", color: "text.secondary", mb: 0.5 }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+// A labelled one-line text box that applies on Enter, with a hint under it
+// that turns into the error once the text can't be read.
+function TextField(props: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  onEnter: () => void;
+  placeholder: string;
+  hint: string;
+  error: string;
+}) {
+  const id = React.useId();
+  return (
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <InputBase
+        id={id}
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") props.onEnter();
+        }}
+        placeholder={props.placeholder}
+        error={props.error !== ""}
+        slotProps={{
+          input: { "aria-describedby": `${id}-hint`, "aria-invalid": props.error !== "" },
+        }}
+        sx={{
+          width: "100%",
+          height: 28,
+          px: 1,
+          border: 1,
+          borderColor: props.error ? "error.main" : "divider",
+          borderRadius: 1,
+          typography: "mono",
+          "& input": { p: 0 },
+        }}
+      />
+      <Box
+        id={`${id}-hint`}
+        sx={{
+          mt: 0.5,
+          typography: "caption",
+          color: props.error ? "error.main" : "text.secondary",
+        }}
+      >
+        {props.error || props.hint}
+      </Box>
+    </Box>
+  );
+}
+
+function ShiftButton({
+  label,
+  direction,
+  onClick,
+}: {
+  label: string;
+  direction: "back" | "forward";
+  onClick: () => void;
+}) {
+  const Icon = direction === "back" ? ChevronLeftIcon : ChevronRightIcon;
+  return (
+    <ButtonBase
+      aria-label={`${direction === "back" ? "Back" : "Forward"} ${label}`}
+      onClick={onClick}
+      sx={(theme) => ({
+        height: 24,
+        px: 0.5,
+        typography: "mono",
+        fontSize: microFontSize,
+        color: "text.secondary",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${theme.shell.radius.chip}px`,
+        flexDirection: direction === "back" ? "row" : "row-reverse",
+        "&:hover": { color: "text.primary", borderColor: "borderStrong" },
+      })}
+    >
+      <Icon sx={{ fontSize: iconSize("xs") }} />
+      {label}
+    </ButtonBase>
   );
 }
 
