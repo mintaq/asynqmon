@@ -3,11 +3,11 @@ import Box from "@mui/material/Box";
 import { alpha } from "@mui/material/styles";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import { isDarkTheme } from "../../theme";
-import { timeAgo } from "../../utils";
+import { localTime, timeAgo } from "../../utils";
 import CopyButton from "./CopyButton";
 
 // LastError is the task's last error in full, across the page: every line
-// in mono, when it failed and a copy button.
+// in mono, when it failed (local time, then how long ago) and a copy button.
 export default function LastError({
   message,
   at,
@@ -62,7 +62,10 @@ export default function LastError({
             component="span"
             sx={{ typography: "caption", color: "text.secondary" }}
           >
-            {timeAgo(at)}
+            <Box component="time" dateTime={at} sx={{ typography: "mono" }}>
+              {localTime(at)}
+            </Box>
+            {` · ${timeAgo(at)}`}
           </Box>
         )}
         <Box sx={{ flex: 1 }} />

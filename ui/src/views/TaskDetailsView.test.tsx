@@ -237,6 +237,11 @@ describe("TaskDetailsView", () => {
     const block = screen.getByRole("region", { name: "Last error" });
     // Every line, as the server sent it.
     expect(block.querySelector("pre")!.textContent).toBe(message);
+    // When it failed, in local time (the zone of the test machine), then how
+    // long ago.
+    const at = block.querySelector("time")!;
+    expect(at).toHaveAttribute("datetime", "2026-12-08T08:54:11Z");
+    expect(at.textContent).toMatch(/^2026-12-0\d \d{2}:\d{2}:11$/);
     expect(block).toHaveTextContent("1h5m49s ago");
     expect(fact("Retried")).toHaveTextContent("1 / 3");
     expect(fact("Last failed at")).toHaveTextContent("1h5m49s ago");
