@@ -15,7 +15,7 @@ export default function PageNotFoundView() {
   const { data: queues = [] } = useQueueNames({ poll: false });
   return (
     <Page>
-      <Box sx={{ maxWidth: 664, mx: "auto", mt: 3 }}>
+      <Box sx={{ maxWidth: 664, mx: "auto", mt: 6 }}>
         <Panel>
           <Box sx={{ px: 2.5, py: 2.5 }}>
             <Box sx={{ typography: "mono", color: "text.secondary" }}>404</Box>
@@ -40,6 +40,7 @@ export default function PageNotFoundView() {
             </Box>
             <Button
               variant="contained"
+              size="small"
               component={RouterLink}
               to={paths.HOME}
               sx={{ mt: 2 }}

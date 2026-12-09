@@ -309,9 +309,11 @@ function InfoTable({ title, raw }: { title: string; raw: string }) {
         <Table stickyHeader size="small" aria-label={title}>
           <TableHead>
             <TableRow>
-              {hasSections && <TableCell sx={{ width: 120 }}>Section</TableCell>}
-              <TableCell sx={{ width: "34%" }}>Key</TableCell>
-              <TableCell>Value</TableCell>
+              {hasSections && (
+                <TableCell sx={{ width: 120, px: 1.5 }}>Section</TableCell>
+              )}
+              <TableCell sx={{ width: "34%", px: 1.5 }}>Key</TableCell>
+              <TableCell sx={{ px: 1.5 }}>Value</TableCell>
             </TableRow>
           </TableHead>
           <TableBody>
