@@ -5,7 +5,6 @@ import {
   useEffect,
   useState,
 } from "react";
-import { defaultPageSize } from "./components/TablePaginationActions";
 import { loadSettings, saveSettings } from "./localStorage";
 
 export enum ThemePreference {
@@ -13,6 +12,11 @@ export enum ThemePreference {
   Always,
   Never,
 }
+
+// The page sizes a task table offers (TasksPagination, Settings) and the
+// default one (taskRowsPerPage).
+export const rowsPerPageOptions = [10, 20, 30, 60, 100];
+export const defaultPageSize = 20;
 
 // Time range of the "Processed Tasks" chart on the dashboard.
 export type DailyStatsKey = "today" | "last-7d" | "last-30d" | "last-90d";

@@ -26,6 +26,7 @@ import { SortDirection } from "../types/table";
 import DeleteQueueConfirmationDialog from "./DeleteQueueConfirmationDialog";
 import StateDistribution from "./shared/StateDistribution";
 import { errorRate, formatCount } from "./queueFormat";
+import { numCellSx } from "./tableStyles";
 import { iconSize, microFontSize } from "../theme";
 
 interface Props {
@@ -79,15 +80,7 @@ const numberColumns: { key: SortKey; label: string; width: number }[] = [
   { key: "errorRate", label: "Err %", width: 80 },
 ];
 
-// A number cell: mono, right-aligned so the digits line up (as numCellSx in
-// tableStyles.ts, as an object so a cell can add its colour).
-const numSx = {
-  typography: "mono",
-  textAlign: "right",
-  fontVariantNumeric: "tabular-nums",
-} as const;
-
-const totalNumSx = { ...numSx, color: "text.secondary" } as const;
+const totalNumSx = { ...numCellSx, color: "text.secondary" } as const;
 
 const visuallyHiddenSx = {
   position: "absolute",
@@ -203,7 +196,7 @@ export default function QueuesOverviewTable(props: Props) {
                 Total
               </TableCell>
               <TableCell />
-              <TableCell sx={{ ...numSx, fontWeight: 500 }}>
+              <TableCell sx={{ ...numCellSx, fontWeight: 500 }}>
                 {formatCount(total.size)}
               </TableCell>
               <TableCell />
@@ -302,22 +295,22 @@ function QueueRow({
       <TableCell>
         <StateDistribution queue={q} />
       </TableCell>
-      <TableCell sx={{ ...numSx, fontWeight: 500 }}>
+      <TableCell sx={{ ...numCellSx, fontWeight: 500 }}>
         {formatCount(q.size)}
       </TableCell>
-      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+      <TableCell sx={{ ...numCellSx, color: "text.secondary" }}>
         {q.display_latency}
       </TableCell>
-      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+      <TableCell sx={{ ...numCellSx, color: "text.secondary" }}>
         {prettyBytes(q.memory_usage_bytes)}
       </TableCell>
-      <TableCell sx={numSx}>{formatCount(q.processed)}</TableCell>
+      <TableCell sx={numCellSx}>{formatCount(q.processed)}</TableCell>
       <TableCell
-        sx={{ ...numSx, color: q.failed ? "error.main" : "text.secondary" }}
+        sx={{ ...numCellSx, color: q.failed ? "error.main" : "text.secondary" }}
       >
         {formatCount(q.failed)}
       </TableCell>
-      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+      <TableCell sx={{ ...numCellSx, color: "text.secondary" }}>
         {errorRate(q.failed, q.processed)}
       </TableCell>
       {!window.READ_ONLY && (

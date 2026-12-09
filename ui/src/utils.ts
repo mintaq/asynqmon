@@ -93,14 +93,6 @@ export function timeAgoUnix(unixtime: number): string {
   return stringifyDuration(duration) + " ago";
 }
 
-export function getCurrentUTCDate(): string {
-  const today = new Date();
-  const dd = today.getUTCDate().toString().padStart(2, "0");
-  const mm = (today.getMonth() + 1).toString().padStart(2, "0");
-  const yyyy = today.getFullYear();
-  return `${yyyy}-${mm}-${dd}`;
-}
-
 export function uuidPrefix(uuid: string): string {
   const idx = uuid.indexOf("-");
   if (idx === -1) {

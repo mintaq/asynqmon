@@ -9,7 +9,7 @@ import LastPageIcon from "@mui/icons-material/LastPage";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useId } from "react";
-import { rowsPerPageOptions } from "./TablePaginationActions";
+import { rowsPerPageOptions } from "../settings";
 import { iconSize } from "../theme";
 
 interface Props {

@@ -4,7 +4,6 @@
 //
 // Densities (#5, step 2): data rows 36px under a 32px header (set for every
 // MUI TableCell in theme/index.ts), panel headers 40px, key/value rows 28px.
-import { tableCellClasses } from "@mui/material/TableCell";
 import { tableRowClasses } from "@mui/material/TableRow";
 import { alpha, SxProps, Theme } from "@mui/material/styles";
 import { isDarkTheme } from "../theme";
@@ -12,39 +11,13 @@ import { isDarkTheme } from "../theme";
 // A cell of mono text: IDs, task types, queue names.
 export const monoCellSx: SxProps<Theme> = { typography: "mono" };
 
-// A number in a table: mono, right-aligned so the digits line up.
-export const numCellSx: SxProps<Theme> = {
+// A number in a table: mono, right-aligned so the digits line up. A plain
+// object, so a cell can spread it and add its colour.
+export const numCellSx = {
   typography: "mono",
   textAlign: "right",
   fontVariantNumeric: "tabular-nums",
-};
-
-// A row of a key/value list (task details, Redis info).
-export const kvRowSx: SxProps<Theme> = (theme) => ({
-  display: "flex",
-  alignItems: "center",
-  minHeight: theme.shell.density.kvRow,
-  borderBottom: 1,
-  borderColor: "divider",
-});
-
-// A count in a small badge: task counts in the state tabs, group sizes in
-// the group selector.
-export const countBadgeSx = (theme: Theme) => ({
-  ...theme.typography.mono,
-  color: "text.secondary",
-  bgcolor: "background.sunken",
-  textAlign: "center",
-  padding: "2px 6px",
-  borderRadius: `${theme.shell.radius.chip}px`,
-});
-
-// An Alert that sits flush under a table header or the breadcrumb has square
-// top corners.
-export const flushAlertSx: SxProps<Theme> = {
-  borderTopLeftRadius: 0,
-  borderTopRightRadius: 0,
-};
+} as const;
 
 // Class name of the "copy full ID" button in a task row's ID cell. The row's
 // styles show it only while the row is hovered or the button focused.
@@ -90,9 +63,3 @@ export const taskRowSx: SxProps<Theme> = [
   },
 ] as SxProps<Theme>;
 
-// A table row whose own cells draw no bottom border (servers and scheduler
-// entries tables). Names the cells, because a plain "& > *" would lose to
-// TableCell's own border style.
-export const borderlessRowSx = {
-  [`& > .${tableCellClasses.root}`]: { borderBottom: "unset" },
-} as const;
