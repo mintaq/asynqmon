@@ -7,8 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-09
+
+Version 0.9 works with asynq v0.26. The fork's 0.8.x releases are described in their [GitHub release notes](https://github.com/mintaq/asynqmon/releases).
+
+### Changed
+
+- (pkg): Requires asynq v0.26.0, go-redis v9.24.1 and Go 1.26. `go get` raises a consumer's versions to these. The REST API and its JSON are unchanged (#42)
+- (cmd): The CORS preflight answers 204 instead of 200, and `/metrics` follows client_golang v1.25's default Go and process collectors (#42)
+
 ### Added
 
+- (ui): The Servers page opens on a queue × host grid of busy and total workers; the previous table is at `?view=table` (#37)
 - (pkg): Added `Options.Username` and `Options.Password`. Setting both puts a login screen in front of the UI: every `/api` route except `POST /api/login` then needs a session cookie signed with HMAC-SHA256, valid for 24 hours, and `POST /api/logout` clears it. Setting only one makes `New` panic. Both fields are optional, so existing code builds and behaves as before (#35)
 - (cmd): Added the `--auth-username` and `--auth-password` flags (env `AUTH_USERNAME`, `AUTH_PASSWORD`). The `/metrics` exporter stays without login (#35)
 - (ui): Added the login screen, shown at the current URL whenever the API answers 401, and a Log out button in the sidebar when credentials are set (#35)
