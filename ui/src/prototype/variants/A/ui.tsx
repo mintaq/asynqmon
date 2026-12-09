@@ -512,7 +512,7 @@ export function LoadError({ what, error }: { what: string; error: Error }) {
 
 // Page is the content column every screen uses.
 export function Page({ children, maxWidth = 1480 }: { children: ReactNode; maxWidth?: number }) {
-  return <Box sx={{ px: 3.5, py: 3, maxWidth }}>{children}</Box>;
+  return <Box sx={{ px: 3.5, py: 3, maxWidth, mx: "auto" }}>{children}</Box>;
 }
 
 // Inline mono text.

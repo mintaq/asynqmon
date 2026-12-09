@@ -295,7 +295,7 @@ export default function TaskDetails() {
 
   if (notFound) {
     return (
-      <Box sx={{ px: 3.5, py: 3, maxWidth: 1480 }}>
+      <Box sx={{ px: 3.5, py: 3, maxWidth: 1480, mx: "auto" }}>
         <BackLink qname={qname} />
         <Panel sx={{ mt: 1, py: 7, textAlign: "center" }}>
           <SearchOffIcon aria-hidden sx={{ fontSize: 28, color: "text.secondary" }} />
@@ -318,7 +318,7 @@ export default function TaskDetails() {
   }
 
   return (
-    <Box sx={{ px: 3.5, py: 3, maxWidth: 1480 }}>
+    <Box sx={{ px: 3.5, py: 3, maxWidth: 1480, mx: "auto" }}>
       <BackLink qname={qname} state={state} />
 
       <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3, minHeight: 34 }}>
