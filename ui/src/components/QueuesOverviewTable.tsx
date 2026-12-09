@@ -86,6 +86,8 @@ const numSx = {
   fontVariantNumeric: "tabular-nums",
 } as const;
 
+const totalNumSx = { ...numSx, color: "text.secondary" } as const;
+
 const visuallyHiddenSx = {
   position: "absolute",
   width: 1,
@@ -98,7 +100,7 @@ const visuallyHiddenSx = {
 const tableSx: SxProps<Theme> = {
   minWidth: 960,
   tableLayout: "fixed",
-  [`& .${tableCellClasses.root}`]: { px: 1.5, py: 0 },
+  [`& .${tableCellClasses.root}`]: { px: 1.5, py: 0, whiteSpace: "nowrap" },
   // The total row closes the table: no border under it.
   "& tbody tr:last-of-type > *": { borderBottom: 0 },
 };
@@ -131,6 +133,8 @@ export default function QueuesOverviewTable(props: Props) {
       direction={sortBy === key ? sortDir : SortDirection.Asc}
       onClick={sortClick(key)}
       IconComponent={KeyboardArrowDownIcon}
+      // Only the sorted column shows its arrow, so no header wraps.
+      hideSortIcon
     >
       {label}
     </TableSortLabel>
@@ -189,28 +193,25 @@ export default function QueuesOverviewTable(props: Props) {
                 onDeleteClick={() => setQueueToDelete(q)}
               />
             ))}
-            <TableRow
-              sx={{
-                [`& > .${tableCellClasses.root}`]: {
-                  color: "text.secondary",
-                  typography: "caption",
-                },
-              }}
-            >
-              <TableCell component="th" scope="row">
+            <TableRow>
+              <TableCell
+                component="th"
+                scope="row"
+                sx={{ typography: "caption", color: "text.secondary" }}
+              >
                 Total
               </TableCell>
               <TableCell />
-              <TableCell
-                sx={{ ...numSx, color: "text.primary", fontWeight: 500 }}
-              >
+              <TableCell sx={{ ...numSx, fontWeight: 500 }}>
                 {formatCount(total.size)}
               </TableCell>
               <TableCell />
-              <TableCell sx={numSx}>{prettyBytes(total.memory)}</TableCell>
-              <TableCell sx={numSx}>{formatCount(total.processed)}</TableCell>
-              <TableCell sx={numSx}>{formatCount(total.failed)}</TableCell>
-              <TableCell sx={numSx}>
+              <TableCell sx={totalNumSx}>{prettyBytes(total.memory)}</TableCell>
+              <TableCell sx={totalNumSx}>
+                {formatCount(total.processed)}
+              </TableCell>
+              <TableCell sx={totalNumSx}>{formatCount(total.failed)}</TableCell>
+              <TableCell sx={totalNumSx}>
                 {errorRate(total.failed, total.processed)}
               </TableCell>
               {!window.READ_ONLY && <TableCell />}
@@ -247,7 +248,7 @@ function PausedBadge() {
         borderColor: "borderStrong",
         color: "text.secondary",
         fontFamily: theme.typography.fontFamily,
-        fontSize: "0.6875rem",
+        fontSize: 11,
         fontWeight: 600,
         letterSpacing: "0.04em",
         textTransform: "uppercase",
@@ -275,17 +276,15 @@ function QueueRow({
   onDeleteClick,
 }: QueueRowProps) {
   return (
-    <TableRow
-      sx={{ "&:hover": { bgcolor: "background.sunken" } }}
-    >
+    <TableRow sx={{ "&:hover": { bgcolor: "background.sunken" } }}>
       <TableCell component="th" scope="row">
-        <Box sx={{ display: "flex", alignItems: "center", gap: 1, minWidth: 0 }}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Box
             component={Link}
             to={queueDetailsPath(q.queue)}
             sx={{
               typography: "mono",
-              fontSize: "0.8125rem",
+              fontSize: (theme) => theme.typography.body1.fontSize,
               fontWeight: 500,
               color: "text.primary",
               textDecoration: "none",
@@ -322,7 +321,7 @@ function QueueRow({
         {errorRate(q.failed, q.processed)}
       </TableCell>
       {!window.READ_ONLY && (
-        <TableCell align="right" sx={{ px: "8px !important" }}>
+        <TableCell align="right">
           <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25 }}>
             {q.paused ? (
               <Tooltip title="Resume">
