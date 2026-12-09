@@ -4,6 +4,7 @@ interface Window {
   FLAG_ROOT_PATH: string;
   FLAG_PROMETHEUS_SERVER_ADDRESS: string;
   FLAG_READ_ONLY: string;
+  FLAG_AUTH_ENABLED: string;
 
   // Root URL path for asynqmon app.
   // ROOT_PATH should not have the tailing slash.
@@ -15,6 +16,11 @@ interface Window {
 
   // If true, app hides buttons/links to make non-GET requests to the API server.
   READ_ONLY: boolean;
+
+  // If true, the server has Credentials set: a 401 from the API shows the
+  // login screen, and the sidebar has a Log out button. The server enforces
+  // access either way.
+  AUTH_ENABLED: boolean;
 }
 
 // Asset files imported from JS resolve to their URL (see vite.config.mts).

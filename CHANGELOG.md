@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- (pkg): Added `Options.Username` and `Options.Password`. Setting both puts a login screen in front of the UI: every `/api` route except `POST /api/login` then needs a session cookie signed with HMAC-SHA256, valid for 24 hours, and `POST /api/logout` clears it. Setting only one makes `New` panic. Both fields are optional, so existing code builds and behaves as before (#35)
+- (cmd): Added the `--auth-username` and `--auth-password` flags (env `AUTH_USERNAME`, `AUTH_PASSWORD`). The `/metrics` exporter stays without login (#35)
+- (ui): Added the login screen, shown at the current URL whenever the API answers 401, and a Log out button in the sidebar when credentials are set (#35)
+
 ## [0.7.0] - 2022-04-11
 
 Version 0.7 added support for [Task Aggregation](https://github.com/hibiken/asynq/wiki/Task-aggregation) feature

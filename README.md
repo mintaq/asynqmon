@@ -116,6 +116,8 @@ _Note_: Use `--redis-url` to specify address, db-number, and password with one f
 | `--enable-metrics-exporter`(bool) | `ENABLE_METRICS_EXPORTER` | enable prometheus metrics exporter to expose queue metrics                                                                   | false            |
 | `--prometheus-addr`(string)       | `PROMETHEUS_ADDR`         | address of prometheus server to query time series                                                                            | ""               |
 | `--read-only`(bool)               | `READ_ONLY`               | use web UI in read-only mode                                                                                                 | false            |
+| `--auth-username`(string)         | `AUTH_USERNAME`           | username to log in to the web UI with; requires `--auth-password`                                                            | ""               |
+| `--auth-password`(string)         | `AUTH_PASSWORD`           | password to log in to the web UI with; requires `--auth-username`                                                            | ""               |
 
 ### Connecting to Redis
 
@@ -144,6 +146,21 @@ Example:
 ```sh
 $ ./asynqmon --redis-cluster-nodes=localhost:7000,localhost:7001,localhost:7002,localhost:7003,localhost:7004,localhost:7006
 ```
+
+### Login
+
+Without credentials, anyone who can reach asynqmon can delete queues and tasks. Set a username and a password to put a login screen in front of it:
+
+```sh
+$ AUTH_USERNAME=admin AUTH_PASSWORD="$(openssl rand -base64 24)" ./asynqmon
+```
+
+- Set both or neither: one without the other is an error, so a missing variable cannot leave the console open by accident. The variables are `AUTH_USERNAME` and `AUTH_PASSWORD`, not `USERNAME`, which many systems already set.
+- Use a long random password. There is no account lockout (it would let anyone lock you out); each failed attempt only waits about a second.
+- A login lasts 24 hours and is not extended by use. **Restarting the process ends every session**, because sessions are signed with a key generated at startup; for the same reason, a session from one replica is not accepted by another. Logging out clears the cookie in that browser only.
+- The cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` when the request arrives over HTTPS (directly, or with `X-Forwarded-Proto: https` from a proxy). Serve asynqmon over HTTPS so the password and the cookie are not sent in the clear.
+- The login covers the web UI and its API only. The Prometheus exporter at `/metrics` (`--enable-metrics-exporter`) stays open, so that Prometheus can scrape it.
+- `--read-only` still applies after login.
 
 ### Integration with Prometheus
 
@@ -206,6 +223,7 @@ package main
 import (
 	"log"
 	"net/http"
+	"os"
 
 	"github.com/hibiken/asynq"
 	"github.com/mintaq/asynqmon"
@@ -215,6 +233,10 @@ func main() {
 	h := asynqmon.New(asynqmon.Options{
 		RootPath: "/monitoring", // RootPath specifies the root for asynqmon app
 		RedisConnOpt: asynq.RedisClientOpt{Addr: ":6379"},
+		// Optional: put a login screen in front of the UI. Set both or
+		// neither; New panics on one alone. See "Login" above.
+		Username: os.Getenv("ASYNQMON_USERNAME"),
+		Password: os.Getenv("ASYNQMON_PASSWORD"),
 	})
 
     // Note: We need the tailing slash when using net/http.ServeMux.

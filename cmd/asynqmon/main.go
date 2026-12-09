@@ -40,6 +40,10 @@ type Config struct {
 	MaxPayloadLength int
 	MaxResultLength  int
 
+	// Credentials the Operator logs in with. Both or neither.
+	AuthUsername string
+	AuthPassword string
+
 	// Prometheus related configs
 	EnableMetricsExporter bool
 	PrometheusServerAddr  string
@@ -73,6 +77,9 @@ func parseFlags(progname string, args []string) (cfg *Config, output string, err
 	flags.BoolVar(&conf.EnableMetricsExporter, "enable-metrics-exporter", getEnvOrDefaultBool("ENABLE_METRICS_EXPORTER", false), "enable prometheus metrics exporter to expose queue metrics")
 	flags.StringVar(&conf.PrometheusServerAddr, "prometheus-addr", getEnvDefaultString("PROMETHEUS_ADDR", ""), "address of prometheus server to query time series")
 	flags.BoolVar(&conf.ReadOnly, "read-only", getEnvOrDefaultBool("READ_ONLY", false), "restrict to read-only mode")
+	// Not USERNAME/PASSWORD: some operating systems and shells already set those.
+	flags.StringVar(&conf.AuthUsername, "auth-username", getEnvDefaultString("AUTH_USERNAME", ""), "username to log in to the web UI with; requires --auth-password")
+	flags.StringVar(&conf.AuthPassword, "auth-password", getEnvDefaultString("AUTH_PASSWORD", ""), "password to log in to the web UI with; requires --auth-username")
 
 	err = flags.Parse(args)
 	if err != nil {
@@ -143,6 +150,11 @@ func main() {
 		os.Exit(1)
 	}
 
+	// asynqmon.New panics on this; say it without a stack trace.
+	if (cfg.AuthUsername == "") != (cfg.AuthPassword == "") {
+		log.Fatal("error: --auth-username and --auth-password (AUTH_USERNAME, AUTH_PASSWORD) must be set together")
+	}
+
 	redisConnOpt, err := makeRedisConnOpt(cfg)
 	if err != nil {
 		log.Fatal(err)
@@ -154,6 +166,8 @@ func main() {
 		ResultFormatter:   asynqmon.ResultFormatterFunc(resultFormatterFunc(cfg)),
 		PrometheusAddress: cfg.PrometheusServerAddr,
 		ReadOnly:          cfg.ReadOnly,
+		Username:          cfg.AuthUsername,
+		Password:          cfg.AuthPassword,
 	})
 	defer h.Close()
 
@@ -162,6 +176,8 @@ func main() {
 	})
 	mux := http.NewServeMux()
 	mux.Handle("/", c.Handler(h))
+	// The exporter sits outside the library handler, so the login does not
+	// cover it: it is scraped by a machine.
 	if cfg.EnableMetricsExporter {
 		// Using NewPedanticRegistry here to test the implementation of Collectors and Metrics.
 		reg := prometheus.NewPedanticRegistry()
