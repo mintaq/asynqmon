@@ -16,14 +16,16 @@ Asynqmon is both a library that you can include in your web application, as well
 
 Please make sure the version compatibility with the Asynq package you are using.
 
-| Asynq version  | WebUI (asynqmon) version |
-| -------------- | ------------------------ |
-| 0.23.x         | 0.7.x                    |
-| 0.22.x         | 0.6.x                    |
-| 0.20.x, 0.21.x | 0.5.x                    |
-| 0.19.x         | 0.4.x                    |
-| 0.18.x         | 0.2.x, 0.3.x             |
-| 0.16.x, 0.17.x | 0.1.x                    |
+| Asynq version  | WebUI (asynqmon) version                       |
+| -------------- | ---------------------------------------------- |
+| 0.26.x         | next release of this fork (requires Go 1.26+)  |
+| 0.24.x         | 0.8.x (this fork)                              |
+| 0.23.x         | 0.7.x                                          |
+| 0.22.x         | 0.6.x                                          |
+| 0.20.x, 0.21.x | 0.5.x                                          |
+| 0.19.x         | 0.4.x                                          |
+| 0.18.x         | 0.2.x, 0.3.x                                   |
+| 0.16.x, 0.17.x | 0.1.x                                          |
 
 ## Install the binary
 
@@ -52,7 +54,7 @@ docker pull hibiken/asynqmon[:tag]
 
 ### Building from source
 
-To build Asynqmon from source code, make sure you have Go installed ([download](https://golang.org/dl/)). Version `1.16` or higher is required. You also need [Node.js](https://nodejs.org/) and [Yarn](https://yarnpkg.com/) installed in order to build the frontend assets.
+To build Asynqmon from source code, make sure you have Go installed ([download](https://golang.org/dl/)). Version `1.26` or higher is required. You also need [Node.js](https://nodejs.org/) and [Yarn](https://yarnpkg.com/) installed in order to build the frontend assets.
 
 Download the source code of this repository and then run:
 
