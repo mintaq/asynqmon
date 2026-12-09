@@ -3,21 +3,23 @@
 import { TaskState } from "../types/taskState";
 import { ProtoMode } from "./theme";
 
-// A few hues, each in the steps the chips need (Tailwind's 50/200/500/700 for
-// light mode, 950/800/400/300 for dark mode).
+// A few hues, each in the steps the chips need (Tailwind's 50/200/600/700 for
+// light mode, 950/800/400/300 for dark mode). The light solid is the 600 step
+// so dots and bar segments reach 3:1 on white (500 gave 2.15-2.77 for amber,
+// teal, emerald and sky); zinc keeps 500 (4.83).
 const hues = {
   zinc: { l: ["#fafafa", "#e4e4e7", "#71717a", "#3f3f46"], d: ["#18181b", "#3f3f46", "#a1a1aa", "#d4d4d8"] },
-  blue: { l: ["#eff6ff", "#bfdbfe", "#3b82f6", "#1d4ed8"], d: ["#172554", "#1e40af", "#60a5fa", "#93c5fd"] },
-  sky: { l: ["#f0f9ff", "#bae6fd", "#0ea5e9", "#0369a1"], d: ["#082f49", "#075985", "#38bdf8", "#7dd3fc"] },
-  indigo: { l: ["#eef2ff", "#c7d2fe", "#6366f1", "#4338ca"], d: ["#1e1b4b", "#3730a3", "#818cf8", "#a5b4fc"] },
-  fuchsia: { l: ["#fdf4ff", "#f5d0fe", "#d946ef", "#a21caf"], d: ["#4a044e", "#86198f", "#e879f9", "#f0abfc"] },
-  violet: { l: ["#f5f3ff", "#ddd6fe", "#8b5cf6", "#6d28d9"], d: ["#2e1065", "#5b21b6", "#a78bfa", "#c4b5fd"] },
-  amber: { l: ["#fffbeb", "#fde68a", "#f59e0b", "#b45309"], d: ["#451a03", "#92400e", "#fbbf24", "#fcd34d"] },
-  orange: { l: ["#fff7ed", "#fed7aa", "#f97316", "#c2410c"], d: ["#431407", "#9a3412", "#fb923c", "#fdba74"] },
-  red: { l: ["#fef2f2", "#fecaca", "#ef4444", "#b91c1c"], d: ["#450a0a", "#991b1b", "#f87171", "#fca5a5"] },
-  rose: { l: ["#fff1f2", "#fecdd3", "#f43f5e", "#be123c"], d: ["#4c0519", "#9f1239", "#fb7185", "#fda4af"] },
-  emerald: { l: ["#ecfdf5", "#a7f3d0", "#10b981", "#047857"], d: ["#022c22", "#065f46", "#34d399", "#6ee7b7"] },
-  teal: { l: ["#f0fdfa", "#99f6e4", "#14b8a6", "#0f766e"], d: ["#042f2e", "#115e59", "#2dd4bf", "#5eead4"] },
+  blue: { l: ["#eff6ff", "#bfdbfe", "#2563eb", "#1d4ed8"], d: ["#172554", "#1e40af", "#60a5fa", "#93c5fd"] },
+  sky: { l: ["#f0f9ff", "#bae6fd", "#0284c7", "#0369a1"], d: ["#082f49", "#075985", "#38bdf8", "#7dd3fc"] },
+  indigo: { l: ["#eef2ff", "#c7d2fe", "#4f46e5", "#4338ca"], d: ["#1e1b4b", "#3730a3", "#818cf8", "#a5b4fc"] },
+  fuchsia: { l: ["#fdf4ff", "#f5d0fe", "#c026d3", "#a21caf"], d: ["#4a044e", "#86198f", "#e879f9", "#f0abfc"] },
+  violet: { l: ["#f5f3ff", "#ddd6fe", "#7c3aed", "#6d28d9"], d: ["#2e1065", "#5b21b6", "#a78bfa", "#c4b5fd"] },
+  amber: { l: ["#fffbeb", "#fde68a", "#d97706", "#b45309"], d: ["#451a03", "#92400e", "#fbbf24", "#fcd34d"] },
+  orange: { l: ["#fff7ed", "#fed7aa", "#ea580c", "#c2410c"], d: ["#431407", "#9a3412", "#fb923c", "#fdba74"] },
+  red: { l: ["#fef2f2", "#fecaca", "#dc2626", "#b91c1c"], d: ["#450a0a", "#991b1b", "#f87171", "#fca5a5"] },
+  rose: { l: ["#fff1f2", "#fecdd3", "#e11d48", "#be123c"], d: ["#4c0519", "#9f1239", "#fb7185", "#fda4af"] },
+  emerald: { l: ["#ecfdf5", "#a7f3d0", "#059669", "#047857"], d: ["#022c22", "#065f46", "#34d399", "#6ee7b7"] },
+  teal: { l: ["#f0fdfa", "#99f6e4", "#0d9488", "#0f766e"], d: ["#042f2e", "#115e59", "#2dd4bf", "#5eead4"] },
 } as const;
 
 export type Hue = keyof typeof hues;

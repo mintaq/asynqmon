@@ -22,18 +22,25 @@ import {
   PageHeader,
   Panel,
   PanelHeader,
+  Count,
+  GAP,
+  GridTable,
+  KV_H,
+  LoadError,
+  SECTION_GAP,
+  StaleNotice,
 } from "./ui";
 
 function Facts({ title, rows }: { title: string; rows: [string, string | undefined][] }) {
   return (
     <Panel>
       <PanelHeader title={title} />
-      <Box component="dl" sx={{ m: 0, px: 1.5, py: 1, display: "grid", gridTemplateColumns: "1fr auto", rowGap: 0.75, columnGap: 2, fontSize: 12 }}>
+      <Box component="dl" sx={{ m: 0, px: 1.5, py: 0.5, display: "grid", gridTemplateColumns: "1fr auto", gridAutoRows: `${KV_H}px`, alignItems: "center", columnGap: 2, fontSize: 12 }}>
         {rows.map(([k, v]) => (
           <Box key={k} sx={{ display: "contents" }}>
             <Box component="dt" sx={{ color: "text.secondary" }}>{k}</Box>
             <Box component="dd" sx={{ m: 0, fontFamily: monoFont, textAlign: "right" }}>
-              {v ?? <Box component="span" sx={{ color: "text.disabled" }}>—</Box>}
+              {v ?? <Box component="span" sx={{ color: "text.secondary" }}>—</Box>}
             </Box>
           </Box>
         ))}
@@ -68,19 +75,20 @@ function RawInfo({ raw }: { raw: string }) {
   const grid = "120px minmax(220px, 1fr) minmax(0, 2fr)";
   return (
     <Panel>
-      <PanelHeader title={<>INFO <Box component="span" sx={{ color: "text.disabled", fontFamily: monoFont, fontWeight: 400, ml: 0.5 }}>{shown.length}/{rows.length}</Box></>}>
-        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, height: 28, width: 240, px: 1, border: `1px solid ${tokens.border}`, borderRadius: "5px", "&:focus-within": { borderColor: "primary.main" } }}>
-          <SearchIcon sx={{ fontSize: 15, color: "text.disabled" }} />
-          <InputBase value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter keys and values" sx={{ flex: 1, fontSize: 12, fontFamily: monoFont, "& input": { p: 0 } }} />
+      <PanelHeader title={<>INFO <Count>{shown.length}/{rows.length}</Count></>}>
+        <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, height: 28, width: 240, px: 1, border: `1px solid ${tokens.border}`, borderRadius: "5px", "&:focus-within": { borderColor: tokens.accent }, "& input:focus-visible": { outline: "none" } }}>
+          <SearchIcon sx={{ fontSize: 15, color: "text.secondary" }} />
+          <InputBase value={filter} onChange={(e) => setFilter(e.target.value)} placeholder="Filter keys and values" inputProps={{ "aria-label": "Filter INFO keys and values" }} sx={{ flex: 1, fontSize: 12, fontFamily: monoFont, "& input": { p: 0 } }} />
         </Box>
       </PanelHeader>
-      <Box sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", px: 1.5, py: 1, borderBottom: 1, borderColor: "divider" }}>
+      <Box role="group" aria-label="INFO section" sx={{ display: "flex", gap: 0.5, flexWrap: "wrap", px: 1.5, py: 1, borderBottom: 1, borderColor: "divider" }}>
         {[null, ...sections].map((s) => {
           const active = s === section;
           return (
             <Box
               key={s ?? "all"}
               component="button"
+              aria-pressed={active}
               onClick={() => setSection(s)}
               sx={{
                 all: "unset",
@@ -102,6 +110,7 @@ function RawInfo({ raw }: { raw: string }) {
           );
         })}
       </Box>
+      <GridTable label="Redis INFO">
       <HeadRow grid={grid}>
         <Box sx={cellSx}>Section</Box>
         <Box sx={cellSx}>Key</Box>
@@ -112,14 +121,15 @@ function RawInfo({ raw }: { raw: string }) {
           <EmptyState title="No match">Nothing in INFO matches <M>{filter}</M>.</EmptyState>
         ) : (
           shown.map((r) => (
-            <BodyRow key={r.section + r.key} grid={grid} height={28}>
-              <Box sx={{ ...cellSx, fontSize: 12, color: "text.disabled" }}>{r.section}</Box>
+            <BodyRow key={r.section + r.key} grid={grid} height={KV_H}>
+              <Box sx={{ ...cellSx, fontSize: 12, color: "text.secondary" }}>{r.section}</Box>
               <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12, color: "text.secondary" }}>{r.key}</Box>
               <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12, wordBreak: "break-all", py: 0.5 }}>{r.value}</Box>
             </BodyRow>
           ))
         )}
       </Box>
+      </GridTable>
     </Panel>
   );
 }
@@ -127,7 +137,7 @@ function RawInfo({ raw }: { raw: string }) {
 function Summary({ info }: { info: RedisInfo }) {
   const lastSave = parseInt(info.rdb_last_save_time);
   return (
-    <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 2, mb: 2.5 }}>
+    <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, minmax(0, 1fr))", gap: 2, mb: SECTION_GAP }}>
       <Facts
         title="Server"
         rows={[
@@ -170,7 +180,7 @@ function Summary({ info }: { info: RedisInfo }) {
 
 export default function Redis() {
   const pollMs = usePollIntervalMs();
-  const { data, isPending, error } = useQuery({
+  const { data, isPending, error, dataUpdatedAt } = useQuery({
     queryKey: ["proto-A-redis"],
     queryFn: getRedisInfo,
     refetchInterval: pollMs,
@@ -193,10 +203,17 @@ export default function Redis() {
           ) : null
         }
       />
-      {error ? (
-        <Panel sx={{ p: 3, color: "error.main" }}>Could not load Redis info: {String(error.message)}</Panel>
+      {data && error && (
+        <Panel sx={{ mb: GAP }}>
+          <StaleNotice error={error} updatedAt={dataUpdatedAt} />
+        </Panel>
+      )}
+      {error && !data ? (
+        <Panel>
+          <LoadError what="Redis info" error={error} />
+        </Panel>
       ) : isPending ? (
-        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 2 }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: GAP }}>
           {[0, 1, 2, 3].map((i) => (
             <Skeleton key={i} variant="rounded" height={150} />
           ))}
@@ -211,7 +228,7 @@ export default function Redis() {
         <>
           {data.info && !data.cluster && <Summary info={data.info} />}
           {data.cluster && data.queue_locations && (
-            <Panel sx={{ mb: 2.5 }}>
+            <Panel sx={{ mb: SECTION_GAP }}>
               <PanelHeader title="Queue locations" />
               <HeadRow grid="minmax(160px, 1fr) 120px minmax(0, 3fr)">
                 <Box sx={cellSx}>Queue</Box>
@@ -228,7 +245,7 @@ export default function Redis() {
             </Panel>
           )}
           {data.cluster && data.raw_cluster_nodes && (
-            <Panel sx={{ mb: 2.5 }}>
+            <Panel sx={{ mb: SECTION_GAP }}>
               <PanelHeader title="CLUSTER NODES" />
               <Box component="pre" sx={{ m: 0, p: 1.5, fontFamily: monoFont, fontSize: 12, lineHeight: 1.6, overflow: "auto" }}>
                 {data.raw_cluster_nodes}

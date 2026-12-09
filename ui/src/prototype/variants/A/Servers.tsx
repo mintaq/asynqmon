@@ -31,6 +31,11 @@ import {
   Panel,
   PanelHeader,
   SectionLabel,
+  GridTable,
+  LoadError,
+  monoCellSx,
+  ROW_H,
+  StaleNotice,
 } from "./ui";
 
 const grid = "36px minmax(240px, 2fr) 130px 110px minmax(200px, 2fr) 170px";
@@ -43,13 +48,13 @@ function Busy({ busy, total }: { busy: number; total: number }) {
         {Array.from({ length: total }, (_, i) => (
           <Box
             key={i}
-            sx={{ width: 6, height: 12, borderRadius: "1px", bgcolor: i < busy ? "primary.main" : tokens.border }}
+            sx={{ width: 6, height: 12, borderRadius: "1px", bgcolor: i < busy ? tokens.textMuted : tokens.border }}
           />
         )).slice(0, 32)}
       </Box>
       <span>
         {busy}
-        <Box component="span" sx={{ color: "text.disabled" }}>/{total}</Box>
+        <Box component="span" sx={{ color: "text.secondary" }}>/{total}</Box>
       </span>
     </Box>
   );
@@ -57,11 +62,12 @@ function Busy({ busy, total }: { busy: number; total: number }) {
 
 function Status({ status }: { status: string }) {
   const { tokens } = useProto();
+  // Neutral: the accent is for links and selection, not for data.
   const ok = status === "active";
   return (
     <Box sx={{ display: "inline-flex", alignItems: "center", gap: 0.75 }}>
-      <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: ok ? "primary.main" : tokens.textFaint }} />
-      {status}
+      <Box sx={{ width: 7, height: 7, borderRadius: "50%", bgcolor: ok ? tokens.textMuted : "transparent", border: `1.5px solid ${tokens.textMuted}` }} />
+      {ok ? "running" : status}
     </Box>
   );
 }
@@ -86,7 +92,7 @@ function Priorities({ s }: { s: ServerInfo }) {
           }}
         >
           {q}
-          <Box component="span" sx={{ color: "text.disabled" }}>:{p}</Box>
+          <Box component="span" sx={{ color: "text.secondary" }}>:{p}</Box>
         </Box>
       ))}
     </Box>
@@ -102,6 +108,7 @@ function Expanded({ s }: { s: ServerInfo }) {
       <Box>
         <SectionLabel>Active workers · {s.active_workers.length}</SectionLabel>
         <Panel sx={{ mt: 1 }}>
+          <GridTable label={`Active workers on ${s.host}:${s.pid}`}>
           <HeadRow grid={wgrid}>
             <Box sx={cellSx}>Task ID</Box>
             <Box sx={cellSx}>Type</Box>
@@ -113,13 +120,13 @@ function Expanded({ s }: { s: ServerInfo }) {
             <EmptyState title="Idle">No task is running on this server right now.</EmptyState>
           ) : (
             s.active_workers.map((w) => (
-              <BodyRow key={w.task_id} grid={wgrid} height={34}>
+              <BodyRow key={w.task_id} grid={wgrid}>
                 <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12 }}>
                   <Box component={ProtoLink} to={taskDetailsPath(w.queue, w.task_id)} sx={{ color: "text.primary", fontWeight: 500, textDecoration: "none", overflow: "hidden", textOverflow: "ellipsis", "&:hover": { color: "primary.main", textDecoration: "underline" } }}>
                     {w.task_id}
                   </Box>
                 </Box>
-                <Box sx={cellSx}>{w.task_type}</Box>
+                <Box sx={monoCellSx}>{w.task_type}</Box>
                 <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12 }}>
                   <Box component={ProtoLink} to={queueDetailsPath(w.queue, "active")} sx={{ color: "text.secondary", textDecoration: "none", "&:hover": { color: "primary.main" } }}>
                     {w.queue}
@@ -136,6 +143,7 @@ function Expanded({ s }: { s: ServerInfo }) {
               </BodyRow>
             ))
           )}
+          </GridTable>
         </Panel>
       </Box>
       <Box>
@@ -162,8 +170,9 @@ function Expanded({ s }: { s: ServerInfo }) {
 }
 
 export default function Servers() {
+  const { tokens } = useProto();
   const pollMs = usePollIntervalMs();
-  const { data, isPending, error } = useQuery({
+  const { data, isPending, error, dataUpdatedAt } = useQuery({
     queryKey: ["proto-A-servers"],
     queryFn: listServers,
     refetchInterval: pollMs,
@@ -192,6 +201,8 @@ export default function Servers() {
       />
       <Panel>
         <PanelHeader title="Worker servers" />
+        {data && <StaleNotice error={error} updatedAt={dataUpdatedAt} />}
+        <GridTable label="Worker servers">
         <HeadRow grid={grid}>
           <Box sx={cellSx} />
           <Box sx={cellSx}>Host:PID</Box>
@@ -200,12 +211,12 @@ export default function Servers() {
           <Box sx={cellSx}>Queues (priority)</Box>
           <Box sx={{ ...cellSx, justifyContent: "flex-end" }}>Workers busy</Box>
         </HeadRow>
-        {error ? (
-          <Box sx={{ p: 3, color: "error.main" }}>Could not load servers: {String(error.message)}</Box>
+        {error && !data ? (
+          <LoadError what="servers" error={error} />
         ) : isPending ? (
           <Box sx={{ p: 1.5 }}>
-            <Skeleton height={34} />
-            <Skeleton height={34} />
+            <Skeleton height={ROW_H} />
+            <Skeleton height={ROW_H} />
           </Box>
         ) : servers.length === 0 ? (
           <EmptyState title="No servers running">
@@ -216,9 +227,20 @@ export default function Servers() {
             const isOpen = !closed.includes(s.id);
             return (
               <Box key={s.id}>
-                <BodyRow grid={grid} onClick={() => toggle(s.id)} selected={isOpen} height={40}>
+                <BodyRow grid={grid} onClick={() => toggle(s.id)} sx={isOpen ? { bgcolor: tokens.sunken } : undefined}>
                   <Box sx={{ ...cellSx, justifyContent: "center", px: 0 }}>
+                    <Box
+                      component="button"
+                      aria-expanded={isOpen}
+                      aria-label={`${isOpen ? "Collapse" : "Expand"} ${s.host}:${s.pid}`}
+                      onClick={(e: React.MouseEvent) => {
+                        e.stopPropagation();
+                        toggle(s.id);
+                      }}
+                      sx={{ all: "unset", cursor: "pointer", display: "grid", placeItems: "center", borderRadius: "4px" }}
+                    >
                     <KeyboardArrowRightIcon sx={{ fontSize: 18, color: "text.secondary", transition: "transform 120ms", transform: isOpen ? "rotate(90deg)" : "none" }} />
+                    </Box>
                   </Box>
                   <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12, fontWeight: 500 }}>
                     <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
@@ -246,6 +268,7 @@ export default function Servers() {
             );
           })
         )}
+        </GridTable>
       </Panel>
     </Page>
   );

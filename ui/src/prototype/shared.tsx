@@ -125,7 +125,29 @@ export function useQueueStats() {
   ../notifications' useNotify inside a variant.
  **************************************************************/
 
-type Toast = (message: string) => void;
+export interface ToastOptions {
+  // An error stays until dismissed (role="alert"); anything else auto-hides
+  // after 4s, the timer paused while hovered or focused.
+  error?: boolean;
+}
+type Toast = (message: string, opts?: ToastOptions) => void;
+
+// What the variant's Toast can read about the toast it shows: whether it is
+// an error, and pause/resume for its auto-hide timer (call them on hover and
+// focus). Variants that ignore it still auto-hide.
+export interface ToastMeta {
+  error: boolean;
+  pause: () => void;
+  resume: () => void;
+}
+const ToastMetaContext = createContext<ToastMeta>({
+  error: false,
+  pause: () => {},
+  resume: () => {},
+});
+export function useToastMeta(): ToastMeta {
+  return useContext(ToastMetaContext);
+}
 interface ConfirmRequest {
   title: string;
   body: ReactNode;
@@ -163,23 +185,33 @@ export function ProtoFeedbackProvider({
   }>;
   children: ReactNode;
 }) {
-  const [toast, setToast] = useState<{ message: string; n: number } | null>(
-    null
-  );
+  const [toast, setToast] = useState<{
+    message: string;
+    n: number;
+    error: boolean;
+  } | null>(null);
+  const [paused, setPaused] = useState(false);
   const [confirm, setConfirm] = useState<
     (ConfirmRequest & { resolve: (ok: boolean) => void }) | null
   >(null);
   const [open, setOpen] = useState(false);
 
   const showToast = useCallback<Toast>(
-    (message) => setToast((t) => ({ message, n: (t?.n ?? 0) + 1 })),
+    (message, opts) => {
+      setPaused(false);
+      setToast((t) => ({ message, n: (t?.n ?? 0) + 1, error: !!opts?.error }));
+    },
     []
   );
+  // Restarts on a new toast and on resume (a full 4s after the pointer or
+  // focus leaves); errors never auto-hide.
   useEffect(() => {
-    if (!toast) return;
-    const id = setTimeout(() => setToast(null), 6000);
+    if (!toast || toast.error || paused) return;
+    const id = setTimeout(() => setToast(null), 4000);
     return () => clearTimeout(id);
-  }, [toast]);
+  }, [toast, paused]);
+  const pause = useCallback(() => setPaused(true), []);
+  const resume = useCallback(() => setPaused(false), []);
 
   const ask = useCallback<Confirm>(
     (req) =>
@@ -199,11 +231,18 @@ export function ProtoFeedbackProvider({
       <ConfirmContext.Provider value={ask}>
         {children}
         {toast && (
-          <ToastView
-            key={toast.n}
-            message={toast.message}
-            onClose={() => setToast(null)}
-          />
+          <ToastMetaContext.Provider
+            value={{ error: toast.error, pause, resume }}
+          >
+            <ToastView
+              key={toast.n}
+              message={toast.message}
+              onClose={() => {
+                setToast(null);
+                setPaused(false);
+              }}
+            />
+          </ToastMetaContext.Provider>
         )}
         {confirm && (
           <ConfirmDialog

@@ -148,11 +148,11 @@ export default function Settings() {
           <Box component="dt" sx={{ color: "text.secondary" }}>Read-only mode</Box>
           <Box component="dd" sx={{ m: 0, fontFamily: monoFont }}>{window.READ_ONLY ? "on" : "off"}</Box>
           <Box component="dt" sx={{ color: "text.secondary" }}>Prometheus</Box>
-          <Box component="dd" sx={{ m: 0, fontFamily: monoFont }}>{window.PROMETHEUS_SERVER_ADDRESS || <Box component="span" sx={{ color: "text.disabled" }}>not configured</Box>}</Box>
+          <Box component="dd" sx={{ m: 0, fontFamily: monoFont }}>{window.PROMETHEUS_SERVER_ADDRESS || <Box component="span" sx={{ color: "text.secondary" }}>not configured</Box>}</Box>
           <Box component="dt" sx={{ color: "text.secondary" }}>Root path</Box>
           <Box component="dd" sx={{ m: 0, fontFamily: monoFont }}>{window.ROOT_PATH || "/"}</Box>
         </Box>
-        <Box sx={{ px: 2, pb: 1.5, fontSize: 12, color: "text.disabled" }}>Set by the flags asynqmon was started with.</Box>
+        <Box sx={{ px: 2, pb: 1.5, fontSize: 12, color: "text.secondary" }}>Set by the flags asynqmon was started with.</Box>
       </Panel>
     </Page>
   );

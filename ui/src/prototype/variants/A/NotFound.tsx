@@ -14,7 +14,7 @@ export default function NotFound() {
     <Page maxWidth={720}>
       <Panel sx={{ mt: 6 }}>
         <Box sx={{ px: 2.5, py: 2.5 }}>
-          <Box sx={{ fontFamily: monoFont, fontSize: 12, color: "text.disabled" }}>404</Box>
+          <Box sx={{ fontFamily: monoFont, fontSize: 12, color: "text.secondary" }}>404</Box>
           <Box sx={{ fontSize: 18, fontWeight: 600, mt: 0.5 }}>Page not found</Box>
           <Box sx={{ color: "text.secondary", mt: 0.75 }}>
             Nothing lives at{" "}

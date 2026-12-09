@@ -36,14 +36,30 @@ import {
   useStubAction,
 } from "../../shared";
 import {
-  PageHeader,
+  BodyRow,
   bytes,
+  cellSx,
+  Count,
+  EmptyState,
   errorRate,
+  GAP,
+  GridTable,
+  HeadRow,
+  LoadError,
   num,
+  numCellSx,
+  Page,
+  PageHeader,
   Panel,
   PanelHeader,
   PausedBadge,
+  ROW_H,
+  SECTION_GAP,
+  SortDir,
+  SortHeader,
+  StaleNotice,
   StateDistribution,
+  visuallyHidden,
 } from "./ui";
 import { useAct } from "./Feedback";
 
@@ -51,12 +67,14 @@ function Kpi({
   label,
   value,
   sub,
-  tone,
+  color,
+  dot,
 }: {
   label: string;
   value: React.ReactNode;
   sub?: React.ReactNode;
-  tone?: "error";
+  color?: string; // value colour when it needs attention
+  dot?: string; // a state colour
 }) {
   return (
     <Box
@@ -68,7 +86,10 @@ function Kpi({
         "& + &": { borderLeft: 1, borderColor: "divider" },
       }}
     >
-      <Box sx={{ fontSize: 12, color: "text.secondary", fontWeight: 500 }}>{label}</Box>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, fontSize: 12, color: "text.secondary", fontWeight: 500 }}>
+        {dot && <Box sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: dot }} />}
+        {label}
+      </Box>
       <Box
         sx={{
           fontFamily: monoFont,
@@ -76,25 +97,49 @@ function Kpi({
           fontWeight: 500,
           letterSpacing: "-0.02em",
           mt: 0.5,
-          color: tone === "error" ? "error.main" : "text.primary",
+          color: color ?? "text.primary",
         }}
       >
         {value}
       </Box>
-      <Box sx={{ fontSize: 12, color: "text.disabled", mt: 0.25, minHeight: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
+      <Box sx={{ fontSize: 12, color: "text.secondary", mt: 0.25, minHeight: 18, whiteSpace: "nowrap", overflow: "hidden", textOverflow: "ellipsis" }}>
         {sub}
       </Box>
     </Box>
   );
 }
 
-const cols = "minmax(180px, 1.2fr) minmax(200px, 2fr) 80px 90px 90px 90px 80px 72px 76px";
+const cols = "minmax(180px, 1.2fr) minmax(200px, 2fr) 80px 96px 90px 100px 80px 76px 76px";
+
+type SortKey = "queue" | "size" | "latency" | "memory" | "processed" | "failed" | "errRate";
+const sortValue: Record<SortKey, (q: Queue) => number | string> = {
+  queue: (q) => q.queue,
+  size: (q) => q.size,
+  latency: (q) => q.latency_msec,
+  memory: (q) => q.memory_usage_bytes,
+  processed: (q) => q.processed,
+  failed: (q) => q.failed,
+  errRate: (q) => (q.processed ? q.failed / q.processed : -1),
+};
 
 function QueueTable({ queues }: { queues: Queue[] }) {
   const navigate = useNavigate();
-  const { link, tokens } = useProto();
+  const { link } = useProto();
   const stub = useStubAction();
   const act = useAct();
+  // v0.7.2 sorted the overview by any column; by queue name at first.
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: "queue", dir: "asc" });
+  const sorted = [...queues].sort((x, y) => {
+    const a = sortValue[sort.key](x);
+    const b = sortValue[sort.key](y);
+    const c = typeof a === "string" ? a.localeCompare(b as string) : (a as number) - (b as number);
+    return sort.dir === "asc" ? c : -c;
+  });
+  const by = (key: SortKey) => () =>
+    setSort((s) => (s.key === key ? { key, dir: s.dir === "asc" ? "desc" : "asc" } : { key, dir: key === "queue" ? "asc" : "desc" }));
+  const H = (key: SortKey, label: string, align?: "right") => (
+    <SortHeader label={label} active={sort.key === key} dir={sort.dir} onClick={by(key)} align={align} />
+  );
   const totals = queues.reduce(
     (t, q) => ({
       size: t.size + q.size,
@@ -104,53 +149,25 @@ function QueueTable({ queues }: { queues: Queue[] }) {
     }),
     { size: 0, memory: 0, processed: 0, failed: 0 }
   );
-  const cell = { px: 1.5, display: "flex", alignItems: "center", minWidth: 0 } as const;
-  const numCell = { ...cell, justifyContent: "flex-end", fontFamily: monoFont, fontSize: 12 } as const;
 
   return (
-    <Box role="table" sx={{ fontSize: 13 }}>
-      <Box
-        role="row"
-        sx={{
-          display: "grid",
-          gridTemplateColumns: cols,
-          height: 32,
-          bgcolor: tokens.sunken,
-          borderBottom: 1,
-          borderColor: "divider",
-          color: "text.secondary",
-          fontSize: 12,
-          fontWeight: 500,
-        }}
-      >
-        <Box sx={cell}>Queue</Box>
-        <Box sx={cell}>State distribution</Box>
-        <Box sx={numCell}>Size</Box>
-        <Box sx={numCell}>Latency</Box>
-        <Box sx={numCell}>Memory</Box>
-        <Box sx={numCell}>Processed</Box>
-        <Box sx={numCell}>Failed</Box>
-        <Box sx={numCell}>Err %</Box>
-        <Box sx={cell} />
-      </Box>
-      {queues.map((q) => (
-        <Box
-          key={q.queue}
-          role="row"
-          onClick={() => navigate(link(queueDetailsPath(q.queue)))}
-          sx={{
-            display: "grid",
-            gridTemplateColumns: cols,
-            height: 40,
-            borderBottom: 1,
-            borderColor: "divider",
-            cursor: "pointer",
-            "& .row-actions": { visibility: "hidden" },
-            "&:hover": { bgcolor: tokens.sunken },
-            "&:hover .row-actions, &:focus-within .row-actions": { visibility: "visible" },
-          }}
-        >
-          <Box sx={{ ...cell, gap: 1 }}>
+    <GridTable label="Queues">
+      <HeadRow grid={cols}>
+        {H("queue", "Queue")}
+        <Box sx={cellSx}>State distribution</Box>
+        {H("size", "Size", "right")}
+        {H("latency", "Latency", "right")}
+        {H("memory", "Memory", "right")}
+        {H("processed", "Processed", "right")}
+        {H("failed", "Failed", "right")}
+        {H("errRate", "Err %", "right")}
+        <Box sx={cellSx}>
+          <Box component="span" sx={visuallyHidden}>Actions</Box>
+        </Box>
+      </HeadRow>
+      {sorted.map((q) => (
+        <BodyRow key={q.queue} grid={cols} onClick={() => navigate(link(queueDetailsPath(q.queue)))}>
+          <Box sx={{ ...cellSx, gap: 1 }}>
             <Box
               component={ProtoLink}
               to={queueDetailsPath(q.queue)}
@@ -159,7 +176,7 @@ function QueueTable({ queues }: { queues: Queue[] }) {
                 fontFamily: monoFont,
                 fontSize: 13,
                 fontWeight: 500,
-                color: q.paused ? "text.secondary" : "text.primary",
+                color: "text.primary",
                 textDecoration: "none",
                 overflow: "hidden",
                 textOverflow: "ellipsis",
@@ -170,26 +187,26 @@ function QueueTable({ queues }: { queues: Queue[] }) {
             </Box>
             {q.paused && <PausedBadge />}
           </Box>
-          <Box sx={{ ...cell, opacity: q.paused ? 0.55 : 1 }}>
+          <Box sx={{ ...cellSx, overflow: "visible" }}>
             <StateDistribution queue={q} />
           </Box>
-          <Box sx={{ ...numCell, color: "text.primary", fontWeight: 500 }}>{num(q.size)}</Box>
-          <Box sx={numCell}>{q.display_latency}</Box>
-          <Box sx={numCell}>{bytes(q.memory_usage_bytes)}</Box>
-          <Box sx={numCell}>{num(q.processed)}</Box>
-          <Box sx={{ ...numCell, color: q.failed ? "error.main" : "text.disabled" }}>{num(q.failed)}</Box>
-          <Box sx={{ ...numCell, color: "text.secondary" }}>{errorRate(q.processed, q.failed)}</Box>
-          <Box className="row-actions" sx={{ ...cell, justifyContent: "flex-end", gap: 0.25, px: 1 }} onClick={(e) => e.stopPropagation()}>
+          <Box sx={{ ...numCellSx, color: "text.primary", fontWeight: 500 }}>{num(q.size)}</Box>
+          <Box sx={numCellSx}>{q.display_latency}</Box>
+          <Box sx={numCellSx}>{bytes(q.memory_usage_bytes)}</Box>
+          <Box sx={numCellSx}>{num(q.processed)}</Box>
+          <Box sx={{ ...numCellSx, color: q.failed ? "error.main" : "text.secondary" }}>{num(q.failed)}</Box>
+          <Box sx={{ ...numCellSx, color: "text.secondary" }}>{errorRate(q.processed, q.failed)}</Box>
+          <Box sx={{ ...cellSx, justifyContent: "flex-end", gap: 0.25, px: 1 }} onClick={(e) => e.stopPropagation()}>
             {q.paused ? (
               <Tooltip title="Resume">
-                <IconButton size="small" sx={{ p: 0.5, color: "text.secondary" }} onClick={stub(`Resume queue ${q.queue}`)}>
-                  <PlayCircleOutlineIcon sx={{ fontSize: 18 }} />
+                <IconButton size="small" className="row-action" aria-label={`Resume queue ${q.queue}`} sx={{ p: 0.5, color: "text.secondary" }} onClick={stub(`Resume queue ${q.queue}`)}>
+                  <PlayCircleOutlineIcon sx={{ fontSize: 17 }} />
                 </IconButton>
               </Tooltip>
             ) : (
               <Tooltip title="Pause">
-                <IconButton size="small" sx={{ p: 0.5, color: "text.secondary" }} onClick={stub(`Pause queue ${q.queue}`)}>
-                  <PauseCircleOutlineIcon sx={{ fontSize: 18 }} />
+                <IconButton size="small" className="row-action" aria-label={`Pause queue ${q.queue}`} sx={{ p: 0.5, color: "text.secondary" }} onClick={stub(`Pause queue ${q.queue}`)}>
+                  <PauseCircleOutlineIcon sx={{ fontSize: 17 }} />
                 </IconButton>
               </Tooltip>
             )}
@@ -197,42 +214,35 @@ function QueueTable({ queues }: { queues: Queue[] }) {
               <span>
                 <IconButton
                   size="small"
+                  className="row-action"
+                  aria-label={`Delete queue ${q.queue}`}
                   disabled={q.size > 0}
                   sx={{ p: 0.5, color: "text.secondary", "&:hover": { color: "error.main" } }}
                   onClick={act(`Delete queue ${q.queue}`, {
-                    title: `Delete queue "${q.queue}"?`,
+                    title: `Delete queue \`${q.queue}\`?`,
                     body: "The queue and its statistics are removed from Redis. This can't be undone.",
                     confirmLabel: "Delete queue",
                   })}
                 >
-                  <DeleteOutlineIcon sx={{ fontSize: 18 }} />
+                  <DeleteOutlineIcon sx={{ fontSize: 17 }} />
                 </IconButton>
               </span>
             </Tooltip>
           </Box>
-        </Box>
+        </BodyRow>
       ))}
-      <Box
-        role="row"
-        sx={{
-          display: "grid",
-          gridTemplateColumns: cols,
-          height: 34,
-          color: "text.secondary",
-          fontSize: 12,
-        }}
-      >
-        <Box sx={cell}>Total</Box>
-        <Box sx={cell} />
-        <Box sx={{ ...numCell, color: "text.primary", fontWeight: 500 }}>{num(totals.size)}</Box>
-        <Box sx={numCell} />
-        <Box sx={numCell}>{bytes(totals.memory)}</Box>
-        <Box sx={numCell}>{num(totals.processed)}</Box>
-        <Box sx={numCell}>{num(totals.failed)}</Box>
-        <Box sx={numCell}>{errorRate(totals.processed, totals.failed)}</Box>
-        <Box sx={cell} />
+      <Box role="row" sx={{ display: "grid", gridTemplateColumns: cols, height: ROW_H, color: "text.secondary", fontSize: 12 }}>
+        <Box role="rowheader" sx={cellSx}>Total</Box>
+        <Box role="cell" sx={cellSx} />
+        <Box role="cell" sx={{ ...numCellSx, color: "text.primary", fontWeight: 500 }}>{num(totals.size)}</Box>
+        <Box role="cell" sx={numCellSx} />
+        <Box role="cell" sx={numCellSx}>{bytes(totals.memory)}</Box>
+        <Box role="cell" sx={numCellSx}>{num(totals.processed)}</Box>
+        <Box role="cell" sx={numCellSx}>{num(totals.failed)}</Box>
+        <Box role="cell" sx={numCellSx}>{errorRate(totals.processed, totals.failed)}</Box>
+        <Box role="cell" sx={cellSx} />
       </Box>
-    </Box>
+    </GridTable>
   );
 }
 
@@ -253,7 +263,8 @@ function useChartStyle() {
   const theme = useTheme();
   const { tokens } = useProto();
   return {
-    axis: { stroke: tokens.textFaint, fontSize: 11, fontFamily: monoFont },
+    // fill only: a stroke on tick text made it bold and blurry.
+    axis: { fill: tokens.textMuted, fontSize: 11, fontFamily: monoFont },
     grid: tokens.border,
     tooltip: {
       contentStyle: {
@@ -277,8 +288,8 @@ function QueueSizeChart({ queues }: { queues: Queue[] }) {
     <ResponsiveContainer width="100%" height={Math.max(160, queues.length * 34 + 30)}>
       <BarChart data={queues} layout="vertical" margin={{ top: 4, right: 12, bottom: 0, left: 0 }} barCategoryGap={8}>
         <CartesianGrid horizontal={false} stroke={s.grid} />
-        <XAxis type="number" tick={s.axis} stroke={s.grid} tickLine={false} allowDecimals={false} />
-        <YAxis type="category" dataKey="queue" tick={s.axis} stroke={s.grid} tickLine={false} width={80} />
+        <XAxis type="number" tick={s.axis} axisLine={{ stroke: s.grid }} tickLine={false} allowDecimals={false} />
+        <YAxis type="category" dataKey="queue" tick={s.axis} axisLine={{ stroke: s.grid }} tickLine={false} width={80} />
         <ChartTooltip {...s.tooltip} />
         {taskStates.map((st) => (
           <Bar
@@ -326,8 +337,7 @@ function dailySeries(
 function ProcessedChart({ queues }: { queues: Queue[] }) {
   const [range, setRange] = useState<Range>(7);
   const { data, isPending } = useQueueStats();
-  const theme = useTheme();
-  const { mode } = useProto();
+  const { mode, tokens } = useProto();
   const s = useChartStyle();
   const series = useMemo(() => dailySeries(data?.stats, queues, range), [data, queues, range]);
   return (
@@ -361,11 +371,11 @@ function ProcessedChart({ queues }: { queues: Queue[] }) {
           <ResponsiveContainer width="100%" height={200}>
             <BarChart data={series} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
               <CartesianGrid vertical={false} stroke={s.grid} />
-              <XAxis dataKey="label" tick={s.axis} stroke={s.grid} tickLine={false} minTickGap={12} />
-              <YAxis tick={s.axis} stroke={s.grid} tickLine={false} axisLine={false} allowDecimals={false} />
+              <XAxis dataKey="label" tick={s.axis} axisLine={{ stroke: s.grid }} tickLine={false} minTickGap={12} />
+              <YAxis tick={s.axis} tickLine={false} axisLine={false} allowDecimals={false} />
               <ChartTooltip {...s.tooltip} />
               <Bar dataKey="succeeded" name="Succeeded" stackId="d" fill={stateTone("completed", mode).solid} isAnimationActive={false} />
-              <Bar dataKey="failed" name="Failed" stackId="d" fill={theme.palette.error.main} isAnimationActive={false} />
+              <Bar dataKey="failed" name="Failed" stackId="d" fill={tokens.error} isAnimationActive={false} />
             </BarChart>
           </ResponsiveContainer>
         )}
@@ -383,71 +393,91 @@ function ProcessedChart({ queues }: { queues: Queue[] }) {
 }
 
 export default function Dashboard() {
-  const { data, isPending, error } = useQueues();
+  const { mode } = useProto();
+  const { data, isPending, error, dataUpdatedAt } = useQueues();
   const queues = data?.queues ?? [];
 
-  const total = queues.reduce((s, q) => s + q.size, 0);
-  const processed = queues.reduce((s, q) => s + q.processed, 0);
-  const failed = queues.reduce((s, q) => s + q.failed, 0);
+  const sum = (f: (q: Queue) => number) => queues.reduce((s, q) => s + f(q), 0);
+  const total = sum((q) => q.size);
+  const processed = sum((q) => q.processed);
+  const failed = sum((q) => q.failed);
+  const retry = sum((q) => q.retry);
+  const archived = sum((q) => q.archived);
   const paused = queues.filter((q) => q.paused);
-  const retrying = queues.reduce((s, q) => s + q.retry, 0);
-  const archived = queues.reduce((s, q) => s + q.archived, 0);
+  const retryTone = stateTone("retry", mode);
+  const archivedTone = stateTone("archived", mode);
 
   return (
-    <Box sx={{ px: 3.5, py: 3, maxWidth: 1480 }}>
-      <PageHeader
-        title="Queues"
-        sub="Every queue on this Redis, refreshed every few seconds."
-      />
+    <Page>
+      <PageHeader title="Queues" sub="Every queue on this Redis, refreshed every few seconds." />
 
-      <Panel sx={{ display: "flex", mb: 2.5 }}>
+      <Panel sx={{ display: "flex", mb: SECTION_GAP }}>
         {isPending ? (
           <Box sx={{ p: 2, flex: 1 }}>
             <Skeleton height={56} />
           </Box>
         ) : (
           <>
-            <Kpi label="Total tasks" value={num(total)} sub={`${num(retrying)} retrying · ${num(archived)} archived`} />
+            <Kpi label="Total tasks" value={num(total)} sub={`${num(sum((q) => q.pending))} pending · ${num(sum((q) => q.active))} active`} />
+            <Kpi
+              label="Retry"
+              dot={retryTone.solid}
+              value={num(retry)}
+              color={retry ? retryTone.fg : undefined}
+              sub={retry ? "failed, will run again" : "nothing failing"}
+            />
+            <Kpi
+              label="Archived"
+              dot={archivedTone.solid}
+              value={num(archived)}
+              color={archived ? archivedTone.fg : undefined}
+              sub={archived ? "gave up: run or delete" : "none"}
+            />
             <Kpi label="Processed today" value={num(processed)} sub={`${num(processed - failed)} succeeded`} />
             <Kpi
               label="Failed today"
               value={num(failed)}
-              tone={failed ? "error" : undefined}
-              sub={processed ? `${errorRate(processed, failed)} error rate` : "no tasks processed"}
-            />
-            <Kpi label="Queues" value={num(queues.length)} sub={`${queues.length - paused.length} running`} />
-            <Kpi
-              label="Paused"
-              value={num(paused.length)}
-              sub={paused.length ? <Box component="span" sx={{ fontFamily: monoFont }}>{paused.map((q) => q.queue).join(", ")}</Box> : "none"}
+              color={failed ? "error.main" : undefined}
+              sub={processed ? `${errorRate(processed, failed)} error rate` : "nothing processed yet"}
             />
           </>
         )}
       </Panel>
 
-      <Panel sx={{ mb: 2.5 }}>
-        <PanelHeader title={<>Queues <Box component="span" sx={{ color: "text.disabled", fontFamily: monoFont, fontWeight: 400, ml: 0.5 }}>{queues.length}</Box></>}>
+      <Panel sx={{ mb: SECTION_GAP }}>
+        <PanelHeader
+          title={
+            <>
+              Queues
+              {data && (
+                <Count>
+                  {num(queues.length)}
+                  {paused.length > 0 && ` · ${paused.length} paused`}
+                </Count>
+              )}
+            </>
+          }
+        >
           <Legend />
         </PanelHeader>
-        {error ? (
-          <Box sx={{ p: 3, color: "error.main" }}>Could not load queues: {String(error.message)}</Box>
+        {data && <StaleNotice error={error} updatedAt={dataUpdatedAt} />}
+        {error && !data ? (
+          <LoadError what="queues" error={error} />
         ) : isPending ? (
           <Box sx={{ p: 1.5 }}>
             {[0, 1, 2, 3].map((i) => (
-              <Skeleton key={i} height={36} />
+              <Skeleton key={i} height={ROW_H} />
             ))}
           </Box>
         ) : queues.length === 0 ? (
-          <Box sx={{ p: 4, textAlign: "center", color: "text.secondary" }}>
-            No queues yet. A queue appears here once a task is enqueued to it.
-          </Box>
+          <EmptyState title="No queues yet">A queue appears here once a task is enqueued to it.</EmptyState>
         ) : (
           <QueueTable queues={queues} />
         )}
       </Panel>
 
       {queues.length > 0 && (
-        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2.5 }}>
+        <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: GAP }}>
           <Panel>
             <PanelHeader title="Queue size by state" />
             <Box sx={{ p: 1.5, pt: 2 }}>
@@ -457,6 +487,6 @@ export default function Dashboard() {
           <ProcessedChart queues={queues} />
         </Box>
       )}
-    </Box>
+    </Page>
   );
 }

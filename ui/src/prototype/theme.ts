@@ -23,8 +23,10 @@ const neutral = {
     borderStrong: "#d4d4d8",
     text: "#18181b",
     textMuted: "#71717a",
-    textFaint: "#a1a1aa",
-    accent: "#2f80ed",
+    textFaint: "#a1a1aa", // separators and disabled controls only (2.56:1)
+    accent: "#2f80ed", // logo, 2px indicators, focus ring (3.87:1: not text)
+    accentText: "#1f6fd6", // links, primary buttons, accent text (4.88:1)
+    error: "#dc2626", // red-600, 4.83:1 on surface
   },
   dark: {
     canvas: "#09090b",
@@ -34,12 +36,35 @@ const neutral = {
     borderStrong: "#3f3f46",
     text: "#fafafa",
     textMuted: "#a1a1aa",
-    textFaint: "#71717a",
-    accent: "#5b9cf5",
+    textFaint: "#71717a", // separators and disabled controls only (3.9:1)
+    accent: "#5b9cf5", // 6.75:1 on surface: indicator and text alike
+    accentText: "#5b9cf5",
+    error: "#f87171", // red-400, 6.82:1 on surface
   },
 } as const;
 
 export type ProtoTokens = (typeof neutral)[ProtoMode];
+
+// Chart series colours, one per queue (an exception to the one-accent rule
+// for chart series only). Same hue order in both modes, each at least 3:1 on
+// the surface (light 3.09-6.29, dark 6.82-12.66) and none the accent blue:
+// indigo/violet, amber, teal, fuchsia, rose, lime, sky, stone.
+const series = {
+  light: ["#4f46e5", "#d97706", "#0d9488", "#c026d3", "#e11d48", "#65a30d", "#0284c7", "#78716c"],
+  dark: ["#a78bfa", "#fbbf24", "#2dd4bf", "#e879f9", "#fb7185", "#a3e635", "#38bdf8", "#d6d3d1"],
+} as const;
+
+export function seriesColors(mode: ProtoMode): readonly string[] {
+  return series[mode];
+}
+
+// seriesColor gives a queue the same colour on every chart and every load:
+// its index among the sorted queue names.
+export function seriesColor(name: string, allNames: string[], mode: ProtoMode): string {
+  const sorted = [...allNames].sort();
+  const i = Math.max(0, sorted.indexOf(name));
+  return series[mode][i % series[mode].length];
+}
 
 export function protoTokens(mode: ProtoMode): ProtoTokens {
   return neutral[mode];
@@ -50,7 +75,8 @@ export function createProtoTheme(mode: ProtoMode): Theme {
   return createTheme({
     palette: {
       mode,
-      primary: { main: t.accent },
+      primary: { main: t.accentText },
+      error: { main: t.error },
       background: { default: t.canvas, paper: t.surface },
       text: { primary: t.text, secondary: t.textMuted, disabled: t.textFaint },
       divider: t.border,
@@ -69,6 +95,10 @@ export function createProtoTheme(mode: ProtoMode): Theme {
         styleOverrides: {
           body: { backgroundColor: t.canvas, fontSize: 13 },
           "code, pre, kbd": { fontFamily: monoFont },
+          // One focus ring for everything focusable; inset inside tables so
+          // it isn't clipped by the row.
+          ":focus-visible": { outline: `2px solid ${t.accent}`, outlineOffset: 2 },
+          "[role=table] :focus-visible, [role=row]:focus-visible": { outlineOffset: -2 },
         },
       },
       MuiPaper: {

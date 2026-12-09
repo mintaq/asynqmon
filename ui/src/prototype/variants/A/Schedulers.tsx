@@ -33,6 +33,12 @@ import {
   Panel,
   PanelHeader,
   SectionLabel,
+  GridTable,
+  KV_H,
+  LoadError,
+  monoCellSx,
+  ROW_H,
+  StaleNotice,
 } from "./ui";
 
 const grid = "36px minmax(110px, 0.8fr) 120px minmax(140px, 1fr) minmax(180px, 2fr) minmax(130px, 1fr) 110px 110px";
@@ -101,19 +107,22 @@ function History({ entry }: { entry: SchedulerEntry }) {
       <Box>
         <SectionLabel>Definition</SectionLabel>
         <Panel sx={{ mt: 1 }}>
-          <Box component="dl" sx={{ m: 0, px: 1.5, py: 1, display: "grid", gridTemplateColumns: "96px 1fr", rowGap: 0.75, columnGap: 1.5, fontSize: 12 }}>
+          <Box component="dl" sx={{ m: 0, px: 1.5, py: 0.5, display: "grid", gridTemplateColumns: "96px 1fr", gridAutoRows: `minmax(${KV_H}px, auto)`, alignItems: "center", columnGap: 1.5, fontSize: 12 }}>
             <Box component="dt" sx={{ color: "text.secondary" }}>Entry ID</Box>
             <Box component="dd" sx={{ m: 0, fontFamily: monoFont, wordBreak: "break-all" }}>{entry.id}</Box>
             <Box component="dt" sx={{ color: "text.secondary" }}>Spec</Box>
             <Box component="dd" sx={{ m: 0 }}>
               <M>{entry.spec}</M>
               {describeSpec(entry.spec) && <Box component="span" sx={{ color: "text.secondary", ml: 1 }}>{describeSpec(entry.spec)}</Box>}
+              {/* The spec runs in the scheduler's time zone, not the browser's. */}
+              <Box component="span" sx={{ fontSize: 11, color: "text.secondary", border: 1, borderColor: "divider", borderRadius: "3px", px: 0.5, ml: 0.75 }}>cron time</Box>
             </Box>
             <Box component="dt" sx={{ color: "text.secondary" }}>Options</Box>
-            <Box component="dd" sx={{ m: 0, fontFamily: monoFont }}>{entry.options.length ? entry.options.join(", ") : <Box component="span" sx={{ color: "text.disabled" }}>none</Box>}</Box>
+            <Box component="dd" sx={{ m: 0, fontFamily: monoFont }}>{entry.options.length ? entry.options.join(", ") : <Box component="span" sx={{ color: "text.secondary" }}>none</Box>}</Box>
             <Box component="dt" sx={{ color: "text.secondary" }}>Next enqueue</Box>
             <Box component="dd" sx={{ m: 0, fontFamily: monoFont }}>
-              {absTime(entry.next_enqueue_at)} <Box component="span" sx={{ color: "text.secondary" }}>{durationBefore(entry.next_enqueue_at)}</Box>
+              {absTime(entry.next_enqueue_at)}<Box component="span" sx={{ fontSize: 11, color: "text.secondary", border: 1, borderColor: "divider", borderRadius: "3px", px: 0.5, ml: 0.75 }}>local</Box>{" "}
+              <Box component="span" sx={{ color: "text.secondary" }}>{durationBefore(entry.next_enqueue_at)}</Box>
             </Box>
           </Box>
           <Box component="pre" sx={{ m: 0, px: 1.5, py: 1.25, borderTop: 1, borderColor: "divider", fontFamily: monoFont, fontSize: 12, lineHeight: 1.6, whiteSpace: "pre-wrap", wordBreak: "break-word", maxHeight: 220, overflow: "auto" }}>
@@ -124,8 +133,9 @@ function History({ entry }: { entry: SchedulerEntry }) {
       <Box sx={{ minWidth: 0 }}>
         <SectionLabel>Enqueue history{events ? ` · ${events.length}` : ""}</SectionLabel>
         <Panel sx={{ mt: 1 }}>
+          <GridTable label="Enqueue history">
           <HeadRow grid={hgrid}>
-            <Box sx={cellSx}>Enqueued at</Box>
+            <Box sx={cellSx}>Enqueued at (local)</Box>
             <Box sx={cellSx}>When</Box>
             <Box sx={cellSx}>Task ID</Box>
           </HeadRow>
@@ -141,7 +151,7 @@ function History({ entry }: { entry: SchedulerEntry }) {
             <Box sx={{ maxHeight: 280, overflow: "auto" }}>
               {events.map((e) => (
                 <BodyRow key={e.task_id} grid={hgrid} height={32}>
-                  <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12 }}>{absTime(e.enqueued_at)}</Box>
+                  <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12 }}>{absTime(e.enqueued_at)}<Box component="span" sx={{ color: "text.secondary", ml: 0.75 }}>local</Box></Box>
                   <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12, color: "text.secondary" }}>{timeAgo(e.enqueued_at)}</Box>
                   <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12 }}>
                     <Box component={ProtoLink} to={taskDetailsPath(queue, e.task_id)} sx={{ color: "text.primary", textDecoration: "none", overflow: "hidden", textOverflow: "ellipsis", "&:hover": { color: "primary.main", textDecoration: "underline" } }}>
@@ -152,6 +162,7 @@ function History({ entry }: { entry: SchedulerEntry }) {
               ))}
             </Box>
           )}
+          </GridTable>
         </Panel>
       </Box>
     </Box>
@@ -162,7 +173,8 @@ export default function Schedulers() {
   const pollMs = usePollIntervalMs();
   const [params, setParams] = useSearchParams();
   const openId = params.get("entry");
-  const { data, isPending, error } = useQuery({
+  const { tokens } = useProto();
+  const { data, isPending, error, dataUpdatedAt } = useQuery({
     queryKey: ["proto-A-scheduler-entries"],
     queryFn: listSchedulerEntries,
     refetchInterval: pollMs,
@@ -199,22 +211,26 @@ export default function Schedulers() {
       />
       <Panel>
         <PanelHeader title="Scheduler entries" />
+        {data && <StaleNotice error={error} updatedAt={dataUpdatedAt} />}
+        <GridTable label="Scheduler entries">
         <HeadRow grid={grid}>
           <Box sx={cellSx} />
           <Box sx={cellSx}>Entry ID</Box>
-          <Box sx={cellSx}>Spec</Box>
+          <Box sx={{ ...cellSx, gap: 0.75 }}>
+            Spec<Box component="span" sx={{ fontWeight: 400, fontSize: 11 }}>cron time</Box>
+          </Box>
           <Box sx={cellSx}>Type</Box>
           <Box sx={cellSx}>Payload</Box>
           <Box sx={cellSx}>Options</Box>
           <Box sx={cellSx}>Next</Box>
           <Box sx={cellSx}>Previous</Box>
         </HeadRow>
-        {error ? (
-          <Box sx={{ p: 3, color: "error.main" }}>Could not load scheduler entries: {String(error.message)}</Box>
+        {error && !data ? (
+          <LoadError what="scheduler entries" error={error} />
         ) : isPending ? (
           <Box sx={{ p: 1.5 }}>
-            <Skeleton height={34} />
-            <Skeleton height={34} />
+            <Skeleton height={ROW_H} />
+            <Skeleton height={ROW_H} />
           </Box>
         ) : entries.length === 0 ? (
           <EmptyState title="No scheduler entries">
@@ -226,19 +242,30 @@ export default function Schedulers() {
             const words = describeSpec(e.spec);
             return (
               <Box key={e.id}>
-                <BodyRow grid={grid} onClick={() => toggle(e.id)} selected={isOpen} height={40}>
+                <BodyRow grid={grid} onClick={() => toggle(e.id)} sx={isOpen ? { bgcolor: tokens.sunken } : undefined}>
                   <Box sx={{ ...cellSx, justifyContent: "center", px: 0 }}>
-                    <KeyboardArrowRightIcon sx={{ fontSize: 18, color: "text.secondary", transition: "transform 120ms", transform: isOpen ? "rotate(90deg)" : "none" }} />
+                    <Box
+                      component="button"
+                      aria-expanded={isOpen}
+                      aria-label={`${isOpen ? "Hide" : "Show"} enqueue history of ${e.task_type}`}
+                      onClick={(ev: React.MouseEvent) => {
+                        ev.stopPropagation();
+                        toggle(e.id);
+                      }}
+                      sx={{ all: "unset", cursor: "pointer", display: "grid", placeItems: "center", borderRadius: "4px" }}
+                    >
+                      <KeyboardArrowRightIcon sx={{ fontSize: 18, color: "text.secondary", transition: "transform 120ms", transform: isOpen ? "rotate(90deg)" : "none" }} />
+                    </Box>
                   </Box>
                   <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12, fontWeight: 500 }}>
                     <Box component="span" title={e.id} sx={{ overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>{e.id.split("-")[0]}</Box>
                   </Box>
                   <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12 }}>
-                    <Tooltip title={words ?? ""} disableHoverListener={!words}>
+                    <Tooltip title={words ? `${words} (cron time: the scheduler's time zone)` : "cron time: the scheduler's time zone"}>
                       <span>{e.spec}</span>
                     </Tooltip>
                   </Box>
-                  <Box sx={cellSx}>{e.task_type}</Box>
+                  <Box sx={monoCellSx}>{e.task_type}</Box>
                   <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12, color: "text.secondary", whiteSpace: "nowrap" }}>
                     <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis" }}>{e.task_payload}</Box>
                   </Box>
@@ -246,12 +273,12 @@ export default function Schedulers() {
                     <Box component="span" sx={{ overflow: "hidden", textOverflow: "ellipsis" }}>{e.options.join(", ") || "—"}</Box>
                   </Box>
                   <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12 }}>
-                    <Tooltip title={absTime(e.next_enqueue_at)}>
+                    <Tooltip title={`${absTime(e.next_enqueue_at)} local`}>
                       <span>{durationBefore(e.next_enqueue_at)}</span>
                     </Tooltip>
                   </Box>
                   <Box sx={{ ...cellSx, fontFamily: monoFont, fontSize: 12, color: "text.secondary" }}>
-                    {e.prev_enqueue_at ? timeAgo(e.prev_enqueue_at) : <Box component="span" sx={{ color: "text.disabled" }}>never</Box>}
+                    {e.prev_enqueue_at ? timeAgo(e.prev_enqueue_at) : <Box component="span" sx={{ color: "text.secondary" }}>never</Box>}
                   </Box>
                 </BodyRow>
                 {isOpen && <History entry={e} />}
@@ -259,6 +286,7 @@ export default function Schedulers() {
             );
           })
         )}
+        </GridTable>
       </Panel>
     </Page>
   );

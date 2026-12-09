@@ -28,7 +28,8 @@ import dayjs from "dayjs";
 import { PrometheusMetricsResponse } from "../../../api";
 import { usePollIntervalMs } from "../../../hooks";
 import { monoFont, useProto, useProtoMetrics, useQueueNames } from "../../shared";
-import { M, Page, PageHeader, Panel } from "./ui";
+import { seriesColor } from "../../theme";
+import { GAP, M, Page, PageHeader, Panel } from "./ui";
 
 const windows: [string, number][] = [
   ["1h", 3600],
@@ -84,20 +85,54 @@ function Segmented<T extends string | number>({
 }
 
 // Greys with distinct dashes for the queues not picked: one accent rule.
-function useLineStyles(queues: string[], picked: string | null) {
+// Every queue keeps one categorical colour (by sorted name) on every chart:
+// the one place the UI uses colour beyond the accent and the task states.
+// Picking a queue (hover in a legend, or a one-queue filter) dims the rest.
+function useLineStyles(allQueues: string[], picked: string | null) {
+  const { mode } = useProto();
+  return (q: string) => ({
+    stroke: seriesColor(q, allQueues, mode),
+    strokeWidth: picked === q ? 2 : 1.5,
+    opacity: picked && picked !== q ? 0.2 : 1,
+  });
+}
+
+function Swatch({ color }: { color: string }) {
+  return <Box component="span" aria-hidden sx={{ width: 10, height: 3, borderRadius: "1px", bgcolor: color, flexShrink: 0 }} />;
+}
+
+// Hover readout: every queue at that moment, largest first.
+function Readout({
+  active,
+  label,
+  payload,
+  format,
+  color,
+}: {
+  active?: boolean;
+  label?: number;
+  payload?: { dataKey?: string | number; value?: number | string }[];
+  format: (v: number) => string;
+  color: (q: string) => string;
+}) {
   const { tokens } = useProto();
-  const greys = [tokens.text, tokens.textMuted, tokens.textFaint, tokens.borderStrong];
-  const dashes = ["", "5 3", "", "2 2", "8 3 2 3"];
-  return (q: string) => {
-    const i = queues.indexOf(q);
-    if (picked === q) return { stroke: tokens.accent, strokeWidth: 2, strokeDasharray: "", opacity: 1 };
-    return {
-      stroke: greys[i % greys.length],
-      strokeWidth: 1.25,
-      strokeDasharray: dashes[i % dashes.length],
-      opacity: picked ? 0.35 : 1,
-    };
-  };
+  if (!active || !payload?.length) return null;
+  const items = payload
+    .map((p) => ({ q: String(p.dataKey), v: Number(p.value) }))
+    .filter((p) => !Number.isNaN(p.v))
+    .sort((x, y) => y.v - x.v);
+  return (
+    <Box sx={{ bgcolor: tokens.surface, border: `1px solid ${tokens.border}`, borderRadius: "6px", px: 1.25, py: 1, fontSize: 12, minWidth: 180 }}>
+      <Box sx={{ fontFamily: monoFont, fontSize: 11, color: "text.secondary", mb: 0.5 }}>{dayjs.unix(Number(label)).format("YYYY-MM-DD HH:mm:ss")}</Box>
+      {items.map(({ q, v }) => (
+        <Box key={q} sx={{ display: "flex", alignItems: "center", gap: 0.75, lineHeight: "20px" }}>
+          <Swatch color={color(q)} />
+          <Box sx={{ fontFamily: monoFont, color: "text.secondary", flex: 1 }}>{q}</Box>
+          <Box sx={{ fontFamily: monoFont, color: "text.primary", ml: 2 }}>{format(v)}</Box>
+        </Box>
+      ))}
+    </Box>
+  );
 }
 
 function Chart({
@@ -109,6 +144,7 @@ function Chart({
   agg = "sum",
   format = (v) => (Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : String(+v.toFixed(2))),
   queues,
+  allQueues,
   picked,
   setHover,
 }: {
@@ -120,11 +156,12 @@ function Chart({
   format?: (v: number) => string;
   agg?: "sum" | "max";
   queues: string[];
+  allQueues: string[];
   picked: string | null;
   setHover: (q: string | null) => void;
 }) {
   const { tokens } = useProto();
-  const style = useLineStyles(queues, picked);
+  const style = useLineStyles(allQueues, picked);
   const { rows, names, latest } = useMemo(() => {
     const byT = new Map<number, Record<string, number>>();
     const names: string[] = [];
@@ -150,11 +187,11 @@ function Chart({
       <Box sx={{ display: "flex", alignItems: "center", gap: 0.75, px: 1.5, pt: 1.25 }}>
         <Box sx={{ fontSize: 13, fontWeight: 600 }}>{title}</Box>
         <Tooltip title={description}>
-          <InfoOutlinedIcon sx={{ fontSize: 14, color: "text.disabled" }} />
+          <InfoOutlinedIcon aria-label={description} sx={{ fontSize: 14, color: "text.secondary" }} />
         </Tooltip>
         <Box sx={{ flex: 1 }} />
         <Box sx={{ fontFamily: monoFont, fontSize: 13, fontWeight: 500 }}>{names.length ? format(latest) : "—"}</Box>
-        <Box sx={{ fontSize: 11, color: "text.disabled" }}>{agg === "max" ? "max now" : "total now"}</Box>
+        <Box sx={{ fontSize: 11, color: "text.secondary" }}>{agg === "max" ? "max now" : "total now"}</Box>
       </Box>
       <Box sx={{ height: 168, px: 0.5, pt: 1 }}>
         {metrics?.status === "error" ? (
@@ -168,28 +205,33 @@ function Chart({
                 type="number"
                 domain={[start, end]}
                 tickFormatter={tick}
-                tick={{ fill: tokens.textFaint, fontSize: 10, fontFamily: monoFont }}
-                stroke={tokens.border}
+                tick={{ fill: tokens.textMuted, fontSize: 11, fontFamily: monoFont }}
+                axisLine={{ stroke: tokens.border }}
                 tickLine={false}
                 minTickGap={28}
               />
               <YAxis
                 tickFormatter={format}
-                tick={{ fill: tokens.textFaint, fontSize: 10, fontFamily: monoFont }}
+                tick={{ fill: tokens.textMuted, fontSize: 11, fontFamily: monoFont }}
                 axisLine={false}
                 tickLine={false}
                 width={52}
               />
               <ChartTooltip
-                labelFormatter={(t) => dayjs.unix(Number(t)).format("YYYY-MM-DD HH:mm:ss")}
-                formatter={(v) => format(Number(v))}
-                contentStyle={{ background: tokens.surface, border: `1px solid ${tokens.border}`, borderRadius: 6, fontSize: 12, color: tokens.text }}
-                itemStyle={{ fontFamily: monoFont, padding: 0 }}
+                content={(p) => (
+                  <Readout
+                    active={p.active}
+                    label={Number(p.label)}
+                    payload={p.payload as { dataKey?: string; value?: number }[]}
+                    format={format}
+                    color={(q) => style(q).stroke}
+                  />
+                )}
                 cursor={{ stroke: tokens.borderStrong }}
               />
               {names.map((q) => {
                 const s = style(q);
-                return <Line key={q} dataKey={q} type="monotone" dot={false} isAnimationActive={false} {...s} strokeOpacity={s.opacity} />;
+                return <Line key={q} dataKey={q} type="monotone" dot={false} isAnimationActive={false} stroke={s.stroke} strokeWidth={s.strokeWidth} strokeOpacity={s.opacity} />;
               })}
             </LineChart>
           </ResponsiveContainer>
@@ -202,11 +244,12 @@ function Chart({
             <Box
               key={q}
               onMouseEnter={() => setHover(q)}
-              sx={{ display: "flex", alignItems: "center", gap: 0.75, fontFamily: monoFont, fontSize: 11, color: picked && picked !== q ? "text.disabled" : "text.secondary", cursor: "default" }}
+              tabIndex={0}
+              onFocus={() => setHover(q)}
+              onBlur={() => setHover(null)}
+              sx={{ display: "flex", alignItems: "center", gap: 0.75, fontFamily: monoFont, fontSize: 11, color: picked === q ? "text.primary" : "text.secondary", opacity: picked && picked !== q ? 0.45 : 1, cursor: "default" }}
             >
-              <svg width="16" height="6" aria-hidden>
-                <line x1="0" y1="3" x2="16" y2="3" stroke={s.stroke} strokeWidth={s.strokeWidth} strokeDasharray={s.strokeDasharray} />
-              </svg>
+              <Swatch color={s.stroke} />
               {q}
             </Box>
           );
@@ -241,7 +284,7 @@ function NotConfigured() {
 }
 
 export default function Metrics() {
-  const { tokens } = useProto();
+  const { tokens, mode } = useProto();
   const pollMs = usePollIntervalMs();
   const [params, setParams] = useSearchParams();
   const endParam = params.get("end");
@@ -325,7 +368,7 @@ export default function Metrics() {
               gap: 1.5,
               px: 1.5,
               py: 1,
-              mb: 2,
+              mb: GAP,
             }}
           >
             <Segmented options={windows.map(([l, s]) => [l, s] as [string, number])} value={windows.some(([, s]) => s === duration) ? duration : null} onChange={(d) => setWindow({ duration: d })} />
@@ -346,7 +389,7 @@ export default function Metrics() {
                 onClick={() => setWindow({ end: null })}
                 sx={{ ml: 0.5, height: 28, borderColor: live ? undefined : tokens.border, gap: 0.75 }}
               >
-                <Box component="span" sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: live ? "primary.main" : tokens.textFaint }} />
+                <Box component="span" sx={{ width: 6, height: 6, borderRadius: "50%", bgcolor: live ? tokens.accent : "transparent", border: live ? 0 : `1.5px solid ${tokens.textMuted}` }} />
                 Live
               </Button>
             </Box>
@@ -359,6 +402,7 @@ export default function Metrics() {
                   <Box
                     key={q}
                     component="button"
+                    aria-pressed={on}
                     onClick={() => toggleQueue(q)}
                     sx={{
                       all: "unset",
@@ -367,15 +411,19 @@ export default function Metrics() {
                       px: 1,
                       display: "flex",
                       alignItems: "center",
+                      gap: 0.75,
                       fontFamily: monoFont,
                       fontSize: 11,
                       borderRadius: "4px",
-                      border: `1px solid ${on ? tokens.accent : tokens.border}`,
-                      color: on ? "primary.main" : selected.length ? "text.disabled" : "text.secondary",
-                      "&:hover": { color: on ? "primary.main" : "text.primary" },
+                      border: `1px solid ${on ? tokens.borderStrong : tokens.border}`,
+                      bgcolor: on ? tokens.sunken : "transparent",
+                      color: on || !selected.length ? "text.primary" : "text.secondary",
+                      fontWeight: on ? 600 : 400,
+                      "&:hover": { color: "text.primary", borderColor: tokens.borderStrong },
                       "&:focus-visible": { outline: `2px solid ${tokens.accent}` },
                     }}
                   >
+                    <Swatch color={seriesColor(q, queueNames, mode)} />
                     {q}
                   </Box>
                 );
@@ -388,13 +436,13 @@ export default function Metrics() {
             </Box>
           </Panel>
           {isLoading || !data ? (
-            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: GAP }}>
               {[0, 1, 2, 3].map((i) => (
                 <Skeleton key={i} variant="rounded" height={230} />
               ))}
             </Box>
           ) : (
-            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(460px, 1fr))", gap: 2 }}>
+            <Box sx={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(460px, 1fr))", gap: GAP }}>
               {charts.map((c) => (
                 <Chart
                   key={c.key}
@@ -406,13 +454,14 @@ export default function Metrics() {
                   format={c.format}
                   agg={c.agg}
                   queues={shownQueues}
+                  allQueues={queueNames}
                   picked={picked}
                   setHover={setHover}
                 />
               ))}
             </Box>
           )}
-          <Box sx={{ mt: 2, fontSize: 12, color: "text.disabled" }}>
+          <Box sx={{ mt: 2, fontSize: 12, color: "text.secondary" }}>
             Hover a queue under a chart to pick it out; filter to one queue to keep it picked. <M dim>?end=&amp;duration=</M> keep the window in the URL.
           </Box>
         </>

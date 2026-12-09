@@ -50,7 +50,20 @@ import {
   Panel,
   PausedBadge,
   relTime,
+  Retries,
+  ROW_H,
   stateActions,
+  StaleNotice,
+  GridTable,
+  HeadRow,
+  BodyRow,
+  cellSx,
+  monoCellSx,
+  LoadError,
+  visuallyHidden,
+  Page,
+  SECTION_GAP,
+  GAP,
 } from "./ui";
 import { useAct } from "./Feedback";
 import { useSettings, useUpdateSettings } from "../../shared";
@@ -65,7 +78,7 @@ interface Column {
 }
 
 const dim = (s: ReactNode) => (
-  <Box component="span" sx={{ color: "text.disabled" }}>
+  <Box component="span" sx={{ color: "text.secondary" }}>
     {s}
   </Box>
 );
@@ -111,12 +124,7 @@ const errorCell = (t: TaskInfo) => (
   </Tooltip>
 );
 
-const retries = (t: TaskInfo) => (
-  <span>
-    {t.retried}
-    <Box component="span" sx={{ color: "text.disabled" }}> / {t.max_retry}</Box>
-  </span>
-);
+const retries = (t: TaskInfo) => <Retries retried={t.retried} max={t.max_retry} />;
 
 const idCol: Column = { label: "ID", width: "minmax(140px, 1fr)", render: () => null };
 const typeCol: Column = { label: "Type", width: "minmax(130px, 0.9fr)", render: (t) => t.type };
@@ -210,6 +218,7 @@ function StateTabs({
             key={st}
             component={ProtoLink}
             to={queueDetailsPath(qname, st)}
+            aria-current={active ? "page" : undefined}
             sx={{
               display: "flex",
               alignItems: "center",
@@ -218,13 +227,13 @@ function StateTabs({
               px: 1.25,
               mb: "-1px",
               borderBottom: 2,
-              borderColor: active ? "primary.main" : "transparent",
+              borderColor: active ? tokens.accent : "transparent",
               color: active ? "text.primary" : "text.secondary",
               fontWeight: active ? 600 : 500,
               fontSize: 13,
               textDecoration: "none",
               whiteSpace: "nowrap",
-              "&:hover": { color: "text.primary", borderColor: active ? "primary.main" : tokens.borderStrong },
+              "&:hover": { color: "text.primary", borderColor: active ? tokens.accent : tokens.borderStrong },
             }}
           >
             <StateDot state={st} size={7} />
@@ -242,7 +251,7 @@ function StateTabs({
                 borderRadius: "4px",
                 bgcolor: active ? tokens.sunken : "transparent",
                 border: `1px solid ${active ? tokens.border : "transparent"}`,
-                color: n ? "text.secondary" : "text.disabled",
+                color: n ? "text.primary" : "text.secondary",
               }}
             >
               {n === undefined ? "·" : num(n)}
@@ -272,10 +281,12 @@ function SearchBox({ qname }: { qname: string }) {
         border: `1px solid ${tokens.border}`,
         borderRadius: "5px",
         bgcolor: "background.paper",
-        "&:focus-within": { borderColor: "primary.main" },
+        "&:focus-within": { borderColor: tokens.accent },
+        // The box shows focus; the input inside needs no second ring.
+        "& input:focus-visible": { outline: "none" },
       }}
     >
-      <SearchIcon sx={{ fontSize: 16, color: "text.disabled" }} />
+      <SearchIcon sx={{ fontSize: 16, color: "text.secondary" }} />
       <InputBase
         value={id}
         onChange={(e) => setId(e.target.value)}
@@ -283,9 +294,10 @@ function SearchBox({ qname }: { qname: string }) {
           if (e.key === "Enter" && id.trim()) navigate(link(taskDetailsPath(qname, id.trim())));
         }}
         placeholder="Go to task ID"
+        inputProps={{ "aria-label": "Go to task ID (Enter)" }}
         sx={{ flex: 1, fontSize: 12, fontFamily: monoFont, "& input": { p: 0 } }}
       />
-      <Box component="kbd" sx={{ fontSize: 10, color: "text.disabled", border: `1px solid ${tokens.border}`, borderRadius: "3px", px: 0.5 }}>
+      <Box component="kbd" aria-hidden sx={{ fontSize: 10, color: "text.secondary", border: `1px solid ${tokens.border}`, borderRadius: "3px", px: 0.5 }}>
         ↵
       </Box>
     </Box>
@@ -298,7 +310,7 @@ function AllMenu({ state, qname, count }: { state: TaskState; qname: string; cou
   return (
     <>
       <Tooltip title="Actions on every task">
-        <IconButton size="small" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: "5px", border: 1, borderColor: "divider", p: 0.5 }}>
+        <IconButton size="small" aria-label={`Actions on all ${state} tasks`} aria-haspopup="menu" onClick={(e) => setAnchor(e.currentTarget)} sx={{ borderRadius: "5px", border: 1, borderColor: "divider", p: 0.5 }}>
           <MoreHorizIcon sx={{ fontSize: 18 }} />
         </IconButton>
       </Tooltip>
@@ -321,7 +333,7 @@ function AllMenu({ state, qname, count }: { state: TaskState; qname: string; cou
                 `${actionMeta[k].label} all ${state} tasks in ${qname}`,
                 k === "delete"
                   ? {
-                      title: `Delete all ${count.toLocaleString()} ${state} tasks?`,
+                      title: `Delete all ${count.toLocaleString()} ${state} tasks in \`${qname}\`?`,
                       body: <>Every {state} task in <Box component="span" sx={{ fontFamily: monoFont, color: "text.primary" }}>{qname}</Box>{state === "aggregating" ? " (this group)" : ""} is deleted. This can't be undone.</>,
                       confirmLabel: "Delete all",
                     }
@@ -372,60 +384,52 @@ function TaskTable({
   const [size, setSize] = useState(taskRowsPerPage);
   const [page, setPage] = useState(1);
   useEffect(() => setPage(1), [qname, state, group]);
-  const { data, isPending, error } = useTasksPage(qname, state, { size, page }, group);
+  const { data, isPending, error, dataUpdatedAt } = useTasksPage(qname, state, { size, page }, group);
   const tasks = data?.tasks ?? [];
   const cols = columns[state];
   const actions = stateActions[state];
   const grid = `40px ${cols.map((c) => c.width).join(" ")} ${actions.length * 30 + 16}px`;
   const allOnPage = tasks.length > 0 && tasks.every((t) => selected.includes(t.id));
-  const cell = { px: 1.25, display: "flex", alignItems: "center", minWidth: 0, overflow: "hidden" } as const;
-
   const listTotal = total;
   const from = listTotal === 0 ? 0 : (page - 1) * size + 1;
   const to = Math.min(page * size, listTotal);
   const lastPage = Math.max(1, Math.ceil(listTotal / size));
+  const toggle = (id: string) =>
+    setSelected(selected.includes(id) ? selected.filter((x) => x !== id) : [...selected, id]);
+  const checkboxSx = { p: 0.25, "& svg": { fontSize: 17 }, "&.Mui-focusVisible": { outline: `2px solid ${tokens.accent}`, outlineOffset: -2, borderRadius: "4px" } };
 
   return (
     <Panel>
-      <Box role="table" sx={{ fontSize: 13 }}>
-        <Box
-          role="row"
-          sx={{
-            display: "grid",
-            gridTemplateColumns: grid,
-            height: 32,
-            bgcolor: tokens.sunken,
-            borderBottom: 1,
-            borderColor: "divider",
-            fontSize: 12,
-            fontWeight: 500,
-            color: "text.secondary",
-          }}
-        >
-          <Box sx={{ ...cell, justifyContent: "center", px: 0 }}>
+      {data && <StaleNotice error={error} updatedAt={dataUpdatedAt} />}
+      <GridTable label={`${stateLabel[state]} tasks in ${qname}`}>
+        <HeadRow grid={grid}>
+          <Box sx={{ ...cellSx, justifyContent: "center", px: 0 }}>
             <Checkbox
               size="small"
-              sx={{ p: 0.25, "& svg": { fontSize: 17 } }}
+              sx={checkboxSx}
               checked={allOnPage}
               indeterminate={!allOnPage && selected.length > 0}
               disabled={tasks.length === 0}
               onChange={() => setSelected(allOnPage ? [] : tasks.map((t) => t.id))}
+              slotProps={{ input: { "aria-label": "Select all on this page" } }}
             />
           </Box>
           {cols.map((c) => (
-            <Box key={c.label} sx={{ ...cell, justifyContent: c.align === "right" ? "flex-end" : undefined }}>
+            <Box key={c.label} sx={{ ...cellSx, justifyContent: c.align === "right" ? "flex-end" : undefined }}>
               {c.label}
             </Box>
           ))}
-          <Box sx={cell} />
-        </Box>
+          <Box sx={cellSx}>
+            <Box component="span" sx={visuallyHidden}>Actions</Box>
+          </Box>
+        </HeadRow>
 
-        {error ? (
-          <Box sx={{ p: 3, color: "error.main" }}>Could not load tasks: {String(error.message)}</Box>
+        {error && !data ? (
+          <LoadError what="tasks" error={error} />
         ) : isPending ? (
           <Box sx={{ px: 1.5, py: 1 }}>
             {[0, 1, 2, 3, 4].map((i) => (
-              <Skeleton key={i} height={34} />
+              <Skeleton key={i} height={ROW_H} />
             ))}
           </Box>
         ) : tasks.length === 0 ? (
@@ -442,42 +446,26 @@ function TaskTable({
           tasks.map((t) => {
             const checked = selected.includes(t.id);
             return (
-              <Box
+              <BodyRow
                 key={t.id}
-                role="row"
+                grid={grid}
+                selected={checked}
                 onClick={() => navigate(link(taskDetailsPath(qname, t.id)))}
-                sx={{
-                  display: "grid",
-                  gridTemplateColumns: grid,
-                  height: 36,
-                  borderBottom: 1,
-                  borderColor: "divider",
-                  cursor: "pointer",
-                  bgcolor: checked ? tokens.sunken : undefined,
-                  "&:last-of-type": { borderBottom: 0 },
-                  "& .row-actions": { visibility: "hidden" },
-                  "&:hover": { bgcolor: tokens.sunken },
-                  "&:hover .row-actions, &:focus-within .row-actions": { visibility: "visible" },
-                }}
+                sx={{ "&:last-of-type": { borderBottom: 0 } }}
               >
-                <Box sx={{ ...cell, justifyContent: "center", px: 0 }} onClick={(e) => e.stopPropagation()}>
+                <Box sx={{ ...cellSx, justifyContent: "center", px: 0 }} onClick={(e) => e.stopPropagation()}>
                   <Checkbox
                     size="small"
-                    sx={{ p: 0.25, "& svg": { fontSize: 17 } }}
+                    sx={checkboxSx}
                     checked={checked}
-                    onChange={() => setSelected(checked ? selected.filter((x) => x !== t.id) : [...selected, t.id])}
+                    onChange={() => toggle(t.id)}
+                    slotProps={{ input: { "aria-label": `Select task ${t.id}` } }}
                   />
                 </Box>
                 {cols.map((c, i) => (
                   <Box
                     key={c.label}
-                    sx={{
-                      ...cell,
-                      justifyContent: c.align === "right" ? "flex-end" : undefined,
-                      fontFamily: c.label === "Type" ? undefined : monoFont,
-                      fontSize: c.label === "Type" ? 13 : 12,
-                      whiteSpace: "nowrap",
-                    }}
+                    sx={{ ...monoCellSx, justifyContent: c.align === "right" ? "flex-end" : undefined, whiteSpace: "nowrap" }}
                   >
                     {i === 0 ? (
                       <Box
@@ -494,28 +482,31 @@ function TaskTable({
                     )}
                   </Box>
                 ))}
-                <Box className="row-actions" sx={{ ...cell, justifyContent: "flex-end", gap: 0.25, px: 1 }}>
+                <Box sx={{ ...cellSx, justifyContent: "flex-end", gap: 0.25, px: 1 }}>
                   {actions.map((k) => (
                     <ActionIcon
                       key={k}
                       kind={k}
+                      label={`${actionMeta[k].label} ${t.id}`}
                       onClick={act(
                         `${actionMeta[k].label} ${state} task ${t.id}`,
                         k === "delete"
-                          ? { title: `Delete task ${t.id}?`, body: "The task is removed from the queue. This can't be undone." }
+                          ? { title: `Delete task \`${t.id}\`?`, body: "The task is removed from the queue. This can't be undone." }
                           : undefined
                       )}
                     />
                   ))}
                 </Box>
-              </Box>
+              </BodyRow>
             );
           })
         )}
-      </Box>
+      </GridTable>
 
       {/* pagination */}
       <Box
+        component="nav"
+        aria-label="Pagination"
         sx={{
           display: "flex",
           alignItems: "center",
@@ -528,7 +519,7 @@ function TaskTable({
           color: "text.secondary",
         }}
       >
-        <Box>Rows per page</Box>
+        <Box id="rows-per-page-label">Rows per page</Box>
         <Select
           size="small"
           variant="standard"
@@ -539,6 +530,7 @@ function TaskTable({
             updateSettings({ taskRowsPerPage: Number(e.target.value) });
             setPage(1);
           }}
+          inputProps={{ "aria-labelledby": "rows-per-page-label" }}
           sx={{ fontSize: 12, fontFamily: monoFont, "& .MuiSelect-select": { py: 0 } }}
         >
           {pageSizes.map((s) => (
@@ -548,14 +540,14 @@ function TaskTable({
           ))}
         </Select>
         <Box sx={{ flex: 1 }} />
-        <Box sx={{ fontFamily: monoFont }}>
+        <Box sx={{ fontFamily: monoFont }} aria-live="polite">
           {num(from)}–{num(to)} of {num(listTotal)}
         </Box>
         <Box sx={{ display: "flex", gap: 0.25 }}>
-          <IconButton size="small" disabled={page <= 1} onClick={() => setPage(page - 1)} sx={{ p: 0.25 }}>
+          <IconButton size="small" aria-label="Previous page" disabled={page <= 1} onClick={() => setPage(page - 1)} sx={{ p: 0.25 }}>
             <ChevronLeftIcon sx={{ fontSize: 18 }} />
           </IconButton>
-          <IconButton size="small" disabled={page >= lastPage} onClick={() => setPage(page + 1)} sx={{ p: 0.25 }}>
+          <IconButton size="small" aria-label="Next page" disabled={page >= lastPage} onClick={() => setPage(page + 1)} sx={{ p: 0.25 }}>
             <ChevronRightIcon sx={{ fontSize: 18 }} />
           </IconButton>
         </Box>
@@ -593,14 +585,14 @@ export default function Tasks() {
       : queue?.[state] ?? 0;
 
   return (
-    <Box sx={{ px: 3.5, py: 3, maxWidth: 1480 }}>
-      <Box sx={{ fontSize: 12, color: "text.secondary", mb: 1, "& a": { color: "inherit", textDecoration: "none", "&:hover": { color: "text.primary" } } }}>
+    <Page>
+      <Box component="nav" aria-label="Breadcrumb" sx={{ fontSize: 12, color: "text.secondary", mb: 1, "& a": { color: "inherit", textDecoration: "none", "&:hover": { color: "text.primary" } } }}>
         <ProtoLink to={paths.HOME}>Queues</ProtoLink>
-        <Box component="span" sx={{ mx: 0.75, color: "text.disabled" }}>/</Box>
+        <Box component="span" aria-hidden sx={{ mx: 0.75, color: "text.disabled" }}>/</Box>
         <Box component="span" sx={{ fontFamily: monoFont }}>{qname}</Box>
       </Box>
 
-      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2, mb: 2 }}>
+      <Box sx={{ display: "flex", alignItems: "flex-start", gap: 2, mb: SECTION_GAP }}>
         <Box sx={{ flex: 1, minWidth: 0 }}>
           <Box sx={{ display: "flex", alignItems: "center", gap: 1.25 }}>
             <Box component="h1" sx={{ m: 0, fontFamily: monoFont, fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em" }}>
@@ -621,7 +613,7 @@ export default function Tasks() {
                 <Stat label="Processed today">{num(queue.processed)}</Stat>
                 <Stat label="Failed today">
                   <Box component="span" sx={{ color: queue.failed ? "error.main" : undefined }}>{num(queue.failed)}</Box>
-                  <Box component="span" sx={{ color: "text.disabled" }}> ({errorRate(queue.processed, queue.failed)})</Box>
+                  <Box component="span" sx={{ color: "text.secondary" }}> ({errorRate(queue.processed, queue.failed)})</Box>
                 </Stat>
               </>
             )}
@@ -648,7 +640,7 @@ export default function Tasks() {
             display: "flex",
             alignItems: "center",
             gap: 1,
-            mb: 2,
+            mb: GAP,
             px: 1.5,
             py: 1,
             border: `1px dashed ${tokens.borderStrong}`,
@@ -664,7 +656,7 @@ export default function Tasks() {
 
       <StateTabs qname={qname} current={state} counts={counts} />
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: 1.5, minHeight: 30 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1, mb: GAP, minHeight: 30 }}>
         <SearchBox qname={qname} />
         {state === "aggregating" && groups.length > 0 && (
           <Select
@@ -690,6 +682,8 @@ export default function Tasks() {
         <Box sx={{ flex: 1 }} />
         {selected.length > 0 && (
           <Box
+            role="toolbar"
+            aria-label="Selected tasks"
             sx={{
               display: "flex",
               alignItems: "center",
@@ -698,7 +692,7 @@ export default function Tasks() {
               pr: 0.5,
               height: 30,
               border: 1,
-              borderColor: "primary.main",
+              borderColor: tokens.accent,
               borderRadius: "5px",
               fontSize: 12,
             }}
@@ -713,7 +707,7 @@ export default function Tasks() {
                 onClick={act(
                   `${actionMeta[k].label} ${selected.length} ${state} tasks`,
                   k === "delete"
-                    ? { title: `Delete ${selected.length} selected task${selected.length === 1 ? "" : "s"}?`, body: "The selected tasks are removed from the queue. This can't be undone." }
+                    ? { title: `Delete ${selected.length} selected task${selected.length === 1 ? "" : "s"} in \`${qname}\`?`, body: "The selected tasks are removed from the queue. This can't be undone." }
                     : undefined
                 )}
                 sx={{ minWidth: 0, px: 1, py: 0.125, fontSize: 12 }}
@@ -735,7 +729,7 @@ export default function Tasks() {
         </Panel>
       ) : state === "aggregating" && !activeGroup ? (
         <Panel sx={{ p: 1.5 }}>
-          <Skeleton height={34} />
+          <Skeleton height={ROW_H} />
         </Panel>
       ) : (
         <TaskTable
@@ -748,6 +742,6 @@ export default function Tasks() {
           setSelected={setSelected}
         />
       )}
-    </Box>
+    </Page>
   );
 }

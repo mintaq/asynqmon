@@ -9,6 +9,8 @@ import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import InsightsOutlinedIcon from "@mui/icons-material/InsightsOutlined";
+import PauseIcon from "@mui/icons-material/Pause";
+import Tooltip from "@mui/material/Tooltip";
 import logoUrl from "../../../images/logo-color.svg";
 import logoDarkUrl from "../../../images/logo-white.svg";
 import {
@@ -16,6 +18,7 @@ import {
   paths,
   ProtoLink,
   queueDetailsPath,
+  stateTone,
   useProto,
   useQueues,
 } from "../../shared";
@@ -47,6 +50,7 @@ function NavItem({
     <Box
       component={ProtoLink}
       to={to}
+      aria-current={active ? "page" : undefined}
       sx={{
         position: "relative",
         display: "flex",
@@ -71,7 +75,7 @@ function NavItem({
               bottom: 7,
               width: 2,
               borderRadius: 1,
-              bgcolor: "primary.main",
+              bgcolor: tokens.accent,
             }
           : undefined,
       }}
@@ -145,10 +149,11 @@ export default function Shell({ children }: { children: ReactNode }) {
                 key={q.queue}
                 component={ProtoLink}
                 to={queueDetailsPath(q.queue)}
+                aria-current={active ? "page" : undefined}
                 sx={{
                   display: "flex",
                   alignItems: "center",
-                  gap: 1,
+                  gap: 0.875,
                   height: 26,
                   mx: 1,
                   px: 1.25,
@@ -161,21 +166,27 @@ export default function Shell({ children }: { children: ReactNode }) {
                   "&:hover": { bgcolor: tokens.sunken, color: "text.primary" },
                 }}
               >
-                <Box
-                  sx={{
-                    width: 6,
-                    height: 6,
-                    borderRadius: "50%",
-                    flexShrink: 0,
-                    border: `1.5px solid ${q.paused ? tokens.textFaint : tokens.accent}`,
-                    bgcolor: q.paused ? "transparent" : tokens.accent,
-                  }}
-                  title={q.paused ? "Paused" : "Running"}
-                />
                 <Box sx={{ flex: 1, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                   {q.queue}
                 </Box>
-                <Box sx={{ color: "text.disabled", fontSize: 11 }}>{num(q.size)}</Box>
+                {q.paused && (
+                  <Tooltip title="Paused" placement="right">
+                    <PauseIcon aria-label="paused" sx={{ fontSize: 13, color: "text.secondary" }} />
+                  </Tooltip>
+                )}
+                {(["retry", "archived"] as const).map(
+                  (st) =>
+                    q[st] > 0 && (
+                      <Tooltip key={st} title={`${q[st]} ${st}`} placement="right">
+                        <Box component="span" aria-label={`${q[st]} ${st}`} sx={{ fontSize: 11, color: stateTone(st, mode).fg }}>
+                          {num(q[st])}
+                        </Box>
+                      </Tooltip>
+                    )
+                )}
+                <Box component="span" aria-label={`${q.size} tasks`} sx={{ color: "text.secondary", fontSize: 11, minWidth: 18, textAlign: "right" }}>
+                  {num(q.size)}
+                </Box>
               </Box>
             );
           })}
@@ -187,7 +198,7 @@ export default function Shell({ children }: { children: ReactNode }) {
             px: 2.25,
             py: 1.25,
             fontSize: 11,
-            color: "text.disabled",
+            color: "text.secondary",
             fontFamily: monoFont,
           }}
         >

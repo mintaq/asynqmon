@@ -1,20 +1,27 @@
 // PROTOTYPE (#29), throwaway: variant A's snackbar and confirm dialog, and
 // useAct, the one way a variant A button runs a (stubbed) action.
-import { ReactNode, useEffect, useState } from "react";
+import { ReactNode, useEffect, useId, useState } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import { ConfirmProps, ToastProps } from "../types";
-import { useConfirm, useProto, useStubAction } from "../../shared";
+import { monoFont, useConfirm, useProto, useStubAction, useToastMeta } from "../../shared";
+import { protoTokens } from "../../theme";
 
 // Toast: bottom-right of the content, clear of the switcher bar at the
 // bottom centre. Inverted (text colour as background) so it reads as
-// transient in both modes without a shadow.
+// transient in both modes without a shadow. A success auto-hides after 4s
+// (paused while hovered or focused); an error stays until dismissed and is
+// announced as an alert.
 export function Toast({ message, onClose }: ToastProps) {
-  const { tokens } = useProto();
+  const { tokens, mode } = useProto();
+  const { error, pause, resume } = useToastMeta();
+  // The toast is inverted, so its red is the other mode's error colour.
+  const errorOnToast = protoTokens(mode === "dark" ? "light" : "dark").error;
   const [shown, setShown] = useState(false);
   useEffect(() => {
     const id = requestAnimationFrame(() => setShown(true));
@@ -22,7 +29,11 @@ export function Toast({ message, onClose }: ToastProps) {
   }, []);
   return (
     <Box
-      role="status"
+      role={error ? "alert" : "status"}
+      onMouseEnter={pause}
+      onMouseLeave={resume}
+      onFocus={pause}
+      onBlur={resume}
       sx={{
         position: "fixed",
         right: 24,
@@ -30,26 +41,46 @@ export function Toast({ message, onClose }: ToastProps) {
         zIndex: 1400,
         display: "flex",
         alignItems: "center",
-        gap: 1.5,
-        maxWidth: 420,
+        gap: 1.25,
+        maxWidth: 440,
         minHeight: 40,
-        pl: 1.75,
+        pl: error ? 1.25 : 1.75,
         pr: 0.75,
         py: 0.75,
         borderRadius: "6px",
         bgcolor: tokens.text,
         color: tokens.surface,
         fontSize: 13,
+        boxShadow: error ? `inset 3px 0 0 ${errorOnToast}` : "none",
         transform: shown ? "none" : "translateY(8px)",
         opacity: shown ? 1 : 0,
         transition: "opacity 120ms, transform 120ms",
       }}
     >
+      {error && <ErrorOutlineIcon sx={{ fontSize: 17, color: errorOnToast, ml: 0.5, flexShrink: 0 }} />}
       <Box sx={{ flex: 1, lineHeight: 1.45 }}>{message}</Box>
-      <IconButton size="small" onClick={onClose} aria-label="Dismiss" sx={{ color: "inherit", opacity: 0.7, p: 0.5, "&:hover": { opacity: 1 } }}>
+      <IconButton
+        size="small"
+        onClick={onClose}
+        aria-label="Dismiss"
+        sx={{ color: "inherit", opacity: 0.75, p: 0.5, "&:hover": { opacity: 1 }, "&.Mui-focusVisible": { outline: `2px solid ${tokens.accent}` } }}
+      >
         <CloseIcon sx={{ fontSize: 16 }} />
       </IconButton>
     </Box>
+  );
+}
+
+// Backticked parts of a title are names (task IDs, queues): set in mono.
+function withMono(title: string): ReactNode {
+  return title.split("`").map((part, i) =>
+    i % 2 ? (
+      <Box key={i} component="span" sx={{ fontFamily: monoFont, fontSize: "0.93em" }}>
+        {part}
+      </Box>
+    ) : (
+      part
+    )
   );
 }
 
@@ -63,10 +94,13 @@ export function ConfirmDialog({
   onCancel,
 }: ConfirmProps) {
   const { tokens } = useProto();
+  const id = useId();
   return (
     <Dialog
       open={open}
       onClose={onCancel}
+      aria-labelledby={`${id}-title`}
+      aria-describedby={`${id}-body`}
       slotProps={{
         paper: { variant: "outlined", sx: { width: 440, borderRadius: "8px", m: 2 } },
       }}
@@ -74,6 +108,7 @@ export function ConfirmDialog({
       <Box sx={{ display: "flex", gap: 1.5, px: 2.5, pt: 2.25, pb: 2 }}>
         {destructive && (
           <Box
+            aria-hidden
             sx={{
               display: "grid",
               placeItems: "center",
@@ -90,8 +125,12 @@ export function ConfirmDialog({
           </Box>
         )}
         <Box sx={{ minWidth: 0 }}>
-          <Box sx={{ fontSize: 15, fontWeight: 600, lineHeight: "30px" }}>{title}</Box>
-          <Box sx={{ fontSize: 13, color: "text.secondary", mt: 0.25, lineHeight: 1.55 }}>{body}</Box>
+          <Box id={`${id}-title`} component="h2" sx={{ m: 0, fontSize: 15, fontWeight: 600, lineHeight: "30px" }}>
+            {withMono(title)}
+          </Box>
+          <Box id={`${id}-body`} sx={{ fontSize: 13, color: "text.secondary", mt: 0.25, lineHeight: 1.55 }}>
+            {body}
+          </Box>
         </Box>
       </Box>
       <Box
@@ -106,10 +145,18 @@ export function ConfirmDialog({
           bgcolor: tokens.sunken,
         }}
       >
-        <Button variant="outlined" color="inherit" onClick={onCancel} sx={{ borderColor: tokens.border, bgcolor: "background.paper" }}>
+        {/* A destructive dialog focuses Cancel, so Enter never destroys. */}
+        <Button
+          variant="outlined"
+          color="inherit"
+          onClick={onCancel}
+          autoFocus={destructive}
+          disableRipple
+          sx={{ borderColor: tokens.border, bgcolor: "background.paper" }}
+        >
           Cancel
         </Button>
-        <Button variant="contained" color={destructive ? "error" : "primary"} onClick={onConfirm} autoFocus>
+        <Button variant="contained" color={destructive ? "error" : "primary"} onClick={onConfirm} autoFocus={!destructive} disableRipple>
           {confirmLabel}
         </Button>
       </Box>

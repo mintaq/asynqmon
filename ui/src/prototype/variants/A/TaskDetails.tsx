@@ -39,6 +39,7 @@ import {
   Panel,
   PanelHeader,
   relTime,
+  KV_H,
   SectionLabel,
   stateActions,
 } from "./ui";
@@ -46,8 +47,14 @@ import {
 function useCopy() {
   const toast = useToast();
   return (text: string, what: string) => () => {
-    navigator.clipboard?.writeText(text);
-    toast(`${what} copied`);
+    if (!navigator.clipboard) {
+      toast(`Could not copy ${what.toLowerCase()}: the clipboard needs a secure (https) page`, { error: true });
+      return;
+    }
+    navigator.clipboard.writeText(text).then(
+      () => toast(`${what} copied`),
+      (e: Error) => toast(`Could not copy ${what.toLowerCase()}: ${e.message}`, { error: true })
+    );
   };
 }
 
@@ -67,17 +74,17 @@ function CopyButton({ text, what }: { text: string; what: string }) {
 function Row({ k, children }: { k: string; children: ReactNode }) {
   return (
     <>
-      <Box component="dt" sx={{ color: "text.secondary", fontSize: 12, py: 0.5 }}>
+      <Box component="dt" sx={{ color: "text.secondary", fontSize: 12, minHeight: KV_H, display: "flex", alignItems: "center" }}>
         {k}
       </Box>
-      <Box component="dd" sx={{ m: 0, py: 0.5, fontFamily: monoFont, fontSize: 12, minWidth: 0, wordBreak: "break-all" }}>
+      <Box component="dd" sx={{ m: 0, minHeight: KV_H, py: 0.5, display: "flex", alignItems: "center", flexWrap: "wrap", fontFamily: monoFont, fontSize: 12, minWidth: 0, wordBreak: "break-all" }}>
         {children}
       </Box>
     </>
   );
 }
 
-const none = <Box component="span" sx={{ color: "text.disabled" }}>—</Box>;
+const none = <Box component="span" sx={{ color: "text.secondary" }}>—</Box>;
 
 function Time({ ts }: { ts: string }) {
   if (isUnset(ts)) return none;
@@ -109,7 +116,7 @@ function RetryMeter({ retried, max }: { retried: number; max: number }) {
     <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
       <span>
         {retried}
-        <Box component="span" sx={{ color: "text.disabled" }}> / {max}</Box>
+        <Box component="span" sx={{ color: "text.secondary" }}> / {max}</Box>
       </span>
       <Box sx={{ flex: 1, maxWidth: 120, height: 4, borderRadius: 2, bgcolor: tokens.border, overflow: "hidden" }}>
         <Box sx={{ width: `${pct * 100}%`, height: "100%", bgcolor: retried >= max ? "error.main" : tokens.textMuted }} />
@@ -186,7 +193,7 @@ function CodePanel({ title, value }: { title: string; value: string }) {
       <PanelHeader title={title}>
         {!binary && (
           <>
-            <Box sx={{ fontFamily: monoFont, fontSize: 11, color: "text.disabled" }}>
+            <Box sx={{ fontFamily: monoFont, fontSize: 11, color: "text.secondary" }}>
               {new Blob([value]).size.toLocaleString()} B · {pretty === value ? "text" : "json"}
             </Box>
             <CopyButton text={pretty} what={title} />
@@ -291,7 +298,7 @@ export default function TaskDetails() {
       <Box sx={{ px: 3.5, py: 3, maxWidth: 1480 }}>
         <BackLink qname={qname} />
         <Panel sx={{ mt: 1, py: 7, textAlign: "center" }}>
-          <SearchOffIcon sx={{ fontSize: 28, color: "text.disabled" }} />
+          <SearchOffIcon aria-hidden sx={{ fontSize: 28, color: "text.secondary" }} />
           <Box sx={{ fontSize: 15, fontWeight: 600, mt: 1 }}>Task not found</Box>
           <Box sx={{ color: "text.secondary", mt: 0.75, maxWidth: 460, mx: "auto" }}>
             <Box component="span" sx={{ fontFamily: monoFont, color: "text.primary" }}>{taskId}</Box> no longer exists in{" "}
@@ -314,14 +321,14 @@ export default function TaskDetails() {
     <Box sx={{ px: 3.5, py: 3, maxWidth: 1480 }}>
       <BackLink qname={qname} state={state} />
 
-      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 2.5, minHeight: 34 }}>
+      <Box sx={{ display: "flex", alignItems: "center", gap: 1.5, mb: 3, minHeight: 34 }}>
         <Box component="h1" sx={{ m: 0, fontFamily: monoFont, fontSize: 22, fontWeight: 600, letterSpacing: "-0.02em" }}>
           {taskId}
         </Box>
         <CopyButton text={taskId} what="Task ID" />
         {state ? <StateChip state={state} /> : isPending && <Skeleton width={80} height={24} />}
         {task && (
-          <Box component="span" sx={{ color: "text.secondary", fontSize: 13 }}>
+          <Box component="span" sx={{ color: "text.secondary", fontFamily: monoFont, fontSize: 12 }}>
             {task.type}
           </Box>
         )}
@@ -337,7 +344,7 @@ export default function TaskDetails() {
                 startIcon={<Icon />}
                 onClick={act(
                   `${label} ${state} task ${taskId}`,
-                  k === "delete" ? { title: `Delete task ${taskId}?`, body: "The task is removed from the queue. This can't be undone." } : undefined
+                  k === "delete" ? { title: `Delete task \`${taskId}\`?`, body: "The task is removed from the queue. This can't be undone." } : undefined
                 )}
                 sx={danger ? undefined : { borderColor: "divider" }}
               >
