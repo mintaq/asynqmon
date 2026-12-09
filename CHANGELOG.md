@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.1] - 2026-12-09
+
+### Fixed
+
+- (ui): The Dashboard charts move each bar to its new value over 400ms on every poll instead of jumping there, except with `prefers-reduced-motion`. Their count axes write compact labels (`4M`, `250K`, `1.25M`), so millions are no longer cut off (#58)
+
 ## [0.9.0] - 2026-12-09
 
 Version 0.9 works with asynq v0.26. The fork's 0.8.x releases are described in their [GitHub release notes](https://github.com/mintaq/asynqmon/releases).
