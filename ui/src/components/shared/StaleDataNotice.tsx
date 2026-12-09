@@ -5,7 +5,7 @@ import Box from "@mui/material/Box";
 import { alpha } from "@mui/material/styles";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import { AxiosError } from "axios";
-import { isDarkTheme } from "../../theme";
+import { iconSize, isDarkTheme } from "../../theme";
 import { timeAgoUnix, toErrorString } from "../../utils";
 
 export default function StaleDataNotice({
@@ -32,7 +32,7 @@ export default function StaleDataNotice({
         borderColor: alpha(theme.palette.error.main, 0.35),
       })}
     >
-      <ErrorOutlineIcon sx={{ fontSize: 15, color: "error.main" }} />
+      <ErrorOutlineIcon sx={{ fontSize: iconSize("sm"), color: "error.main" }} />
       <span>
         Could not refresh: {toErrorString(error)}
         <Box component="span" sx={{ color: "text.secondary" }}>

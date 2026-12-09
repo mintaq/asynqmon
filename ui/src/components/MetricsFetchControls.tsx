@@ -13,6 +13,7 @@ import { focusManager } from "@tanstack/react-query";
 import { currentUnixtime } from "../utils";
 import { useSettings } from "../settings";
 import SegmentedControl from "./SegmentedControl";
+import { iconSize, microFontSize, radius } from "../theme";
 
 const hour = 60 * 60;
 const day = 24 * hour;
@@ -123,7 +124,7 @@ export default function MetricsFetchControls(props: Props) {
           onClick={() => step(-1)}
           sx={stepButtonSx}
         >
-          <ChevronLeftIcon sx={{ fontSize: 18 }} />
+          <ChevronLeftIcon sx={{ fontSize: iconSize("lg") }} />
         </IconButton>
         <Box
           sx={{
@@ -144,7 +145,7 @@ export default function MetricsFetchControls(props: Props) {
           onClick={() => step(1)}
           sx={stepButtonSx}
         >
-          <ChevronRightIcon sx={{ fontSize: 18 }} />
+          <ChevronRightIcon sx={{ fontSize: iconSize("lg") }} />
         </IconButton>
         <Button
           size="small"
@@ -211,7 +212,7 @@ function QueueFilter({
               px: 1,
               gap: 0.75,
               typography: "mono",
-              fontSize: 11,
+              fontSize: microFontSize,
               borderRadius: `${theme.shell.radius.chip}px`,
               border: 1,
               borderColor: on ? "borderStrong" : "divider",
@@ -227,7 +228,7 @@ function QueueFilter({
               sx={{
                 width: 10,
                 height: 3,
-                borderRadius: "1px",
+                borderRadius: radius("indicator"),
                 backgroundColor: colorOf(qname),
               }}
             />

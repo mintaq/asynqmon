@@ -26,6 +26,7 @@ import {
   expandableRowSx,
   toggleCellSx,
 } from "./ExpandableRow";
+import { radius } from "../theme";
 
 const COLUMNS = 6;
 
@@ -142,18 +143,18 @@ function BusyMeter({ server }: { server: ServerInfo }) {
               sx={{
                 width: 6,
                 height: 12,
-                borderRadius: "1px",
+                borderRadius: radius("indicator"),
                 bgcolor: i < busy ? "text.secondary" : "divider",
               }}
             />
           ))
         ) : (
-          <Box sx={{ width: 96, height: 6, borderRadius: "3px", bgcolor: "divider" }}>
+          <Box sx={{ width: 96, height: 6, borderRadius: radius("bar"), bgcolor: "divider" }}>
             <Box
               sx={{
                 width: `${total ? (busy / total) * 100 : 0}%`,
                 height: "100%",
-                borderRadius: "3px",
+                borderRadius: radius("bar"),
                 bgcolor: "text.secondary",
               }}
             />
@@ -276,7 +277,7 @@ function QueuePriorities({ server }: { server: ServerInfo }) {
               aria-hidden="true"
               sx={{
                 height: 4,
-                borderRadius: "2px",
+                borderRadius: radius("bar"),
                 bgcolor: "divider",
                 overflow: "hidden",
               }}

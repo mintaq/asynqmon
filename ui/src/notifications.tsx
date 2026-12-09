@@ -11,6 +11,7 @@ import Snackbar, { SnackbarCloseReason } from "@mui/material/Snackbar";
 import IconButton from "@mui/material/IconButton";
 import CloseIcon from "@mui/icons-material/Close";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
+import { iconSize } from "./theme";
 
 export interface NotifyOptions {
   // An error stays until dismissed and is announced as an alert.
@@ -101,7 +102,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
           {shown?.error && (
             <ErrorOutlineIcon
               sx={{
-                fontSize: 17,
+                fontSize: iconSize("md"),
                 ml: 0.5,
                 flexShrink: 0,
                 color: (theme) => theme.palette.inverse.error,
@@ -120,7 +121,7 @@ export function NotificationsProvider({ children }: { children: ReactNode }) {
               "&:hover": { opacity: 1 },
             }}
           >
-            <CloseIcon sx={{ fontSize: 16 }} />
+            <CloseIcon sx={{ fontSize: iconSize("sm") }} />
           </IconButton>
         </Box>
       </Snackbar>

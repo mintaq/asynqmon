@@ -27,6 +27,7 @@ import { Page, PageHeader, Panel } from "../components/shared/Panel";
 import StaleDataNotice from "../components/shared/StaleDataNotice";
 import { StateDot } from "../components/shared/StateChip";
 import { taskStateLabel, taskStates } from "../types/taskState";
+import { iconSize } from "../theme";
 
 // useRefetchOnChange calls refetch whenever value changes, except when it is
 // first defined (the query has just fetched on mount).
@@ -179,7 +180,7 @@ function PanelMessage({
       }}
     >
       {error && (
-        <ErrorOutlineIcon sx={{ fontSize: 17, color: "error.main", mt: "1px" }} />
+        <ErrorOutlineIcon sx={{ fontSize: iconSize("md"), color: "error.main", mt: "1px" }} />
       )}
       <div>
         {title && (

@@ -11,6 +11,7 @@ import { taskColumns } from "./taskColumns";
 import { queueDetailsPath } from "../paths";
 import { useQueueInfo } from "../hooks/queueQueries";
 import { TaskState, taskStateLabel, taskStates } from "../types/taskState";
+import { microFontSize } from "../theme";
 
 function StateTabs({
   qname,
@@ -68,7 +69,7 @@ function StateTabs({
               component="span"
               sx={(theme) => ({
                 typography: "mono",
-                fontSize: theme.typography.pxToRem(11),
+                fontSize: microFontSize,
                 fontWeight: 500,
                 minWidth: 20,
                 textAlign: "center",

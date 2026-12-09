@@ -6,6 +6,7 @@ import Box from "@mui/material/Box";
 import InputBase from "@mui/material/InputBase";
 import SearchIcon from "@mui/icons-material/Search";
 import { taskDetailsPath } from "../paths";
+import { iconSize, microFontSize } from "../theme";
 
 export default function TaskIdSearch({ qname }: { qname: string }) {
   const navigate = useNavigate();
@@ -28,7 +29,7 @@ export default function TaskIdSearch({ qname }: { qname: string }) {
         "& input:focus-visible": { outline: "none" },
       })}
     >
-      <SearchIcon sx={{ fontSize: 16, color: "text.secondary" }} />
+      <SearchIcon sx={{ fontSize: iconSize("sm"), color: "text.secondary" }} />
       <InputBase
         value={id}
         onChange={(e) => setId(e.target.value)}
@@ -45,7 +46,7 @@ export default function TaskIdSearch({ qname }: { qname: string }) {
         component="kbd"
         aria-hidden="true"
         sx={(theme) => ({
-          fontSize: theme.typography.pxToRem(10),
+          fontSize: microFontSize,
           color: "text.secondary",
           border: 1,
           borderColor: "divider",

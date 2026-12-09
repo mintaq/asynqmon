@@ -18,6 +18,7 @@ import { paths } from "../paths";
 import { invalidateQueue } from "../queryClient";
 import { logRequestError, toErrorString } from "../utils";
 import { errorRate, formatCount as num } from "./queueFormat";
+import { iconSize, microFontSize } from "../theme";
 
 function Breadcrumb({ qname }: { qname: string }) {
   return (
@@ -60,7 +61,7 @@ function PausedBadge() {
         borderColor: "borderStrong",
         color: "text.secondary",
         fontFamily: theme.typography.fontFamily,
-        fontSize: theme.typography.pxToRem(11),
+        fontSize: microFontSize,
         fontWeight: 600,
         letterSpacing: "0.04em",
         textTransform: "uppercase",
@@ -228,7 +229,7 @@ export default function QueueHeader({ qname }: { qname: string }) {
             color: "text.secondary",
           })}
         >
-          <PauseCircleOutlineIcon sx={{ fontSize: 18 }} />
+          <PauseCircleOutlineIcon sx={{ fontSize: iconSize("lg") }} />
           This queue is paused: workers pick up none of its tasks until it is
           resumed. Tasks can still be enqueued.
         </Box>

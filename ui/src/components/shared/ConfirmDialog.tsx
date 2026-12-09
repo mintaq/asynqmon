@@ -8,6 +8,7 @@ import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
+import { iconSize } from "../../theme";
 
 interface Props {
   open: boolean;
@@ -59,7 +60,7 @@ export default function ConfirmDialog({
               color: "error.main",
             }}
           >
-            <WarningAmberOutlinedIcon sx={{ fontSize: 17 }} />
+            <WarningAmberOutlinedIcon sx={{ fontSize: iconSize("md") }} />
           </Box>
         )}
         <Box sx={{ minWidth: 0 }}>

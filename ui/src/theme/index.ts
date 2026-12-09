@@ -36,17 +36,23 @@ declare module "@mui/material/styles" {
   }
   // Mono text: task IDs and types, queue names, payloads, numbers in tables.
   // sx={{ typography: "mono" }}.
+  // Micro text (11px): section labels, badges, counts, chart ticks.
+  // sx={{ typography: "micro" }}; with mono, fontSize: "micro.fontSize"
+  // isn't a path, so read theme.typography.micro.fontSize.
   interface TypographyVariants {
     mono: CSSProperties;
+    micro: CSSProperties;
   }
   interface TypographyVariantsOptions {
     mono?: CSSProperties;
+    micro?: CSSProperties;
   }
 }
 
 declare module "@mui/material/Typography" {
   interface TypographyPropsVariantOverrides {
     mono: true;
+    micro: true;
   }
 }
 
@@ -63,8 +69,7 @@ function themeOptions(mode: ThemeMode): ThemeOptions {
     palette: {
       mode,
       primary: { main: m.accentText },
-      // Checkboxes and radios of the screens not yet redesigned ask for
-      // secondary; there is one accent.
+      // There is one accent: anything that asks for secondary gets it too.
       secondary: { main: m.accentText },
       error: { main: m.error },
       warning: { main: states.retry.solid },
@@ -81,12 +86,16 @@ function themeOptions(mode: ThemeMode): ThemeOptions {
     },
     typography: {
       fontFamily: t.fontFamily,
-      fontSize: t.fontSize,
-      // Sizes in rem of a 16px root, so they don't scale with fontSize.
+      // Every size in rem of a 16px root, at the px the design states. MUI
+      // scales theme.typography.pxToRem (its own components' sizes too) by
+      // fontSize / 14, so fontSize stays at MUI's 14 and the 13px base text
+      // is set on body1, body2 and button below. A fontSize of 13 shrank
+      // every pxToRem size by 13/14.
+      fontSize: 14,
       h1: { ...t.h1, fontSize: px(t.h1.fontSize) },
       h2: { ...t.h2, fontSize: px(t.h2.fontSize) },
       h3: { ...t.h3, fontSize: px(t.h3.fontSize) },
-      // The screens not yet redesigned still use h5, h6 and the subtitles.
+      // Nothing asks for h4–h6 or the subtitles; they follow the scale.
       h4: { ...t.h2, fontSize: px(t.h2.fontSize) },
       h5: { ...t.h2, fontSize: px(t.h2.fontSize) },
       h6: { ...t.h3, fontSize: px(t.h3.fontSize) },
@@ -97,6 +106,7 @@ function themeOptions(mode: ThemeMode): ThemeOptions {
       caption: { fontSize: px(t.smallFontSize) },
       button: { fontSize: px(t.fontSize), fontWeight: 500, textTransform: "none" },
       mono: { fontFamily: t.monoFontFamily, fontSize: px(t.monoFontSize) },
+      micro: { fontSize: px(t.microFontSize) },
     },
     spacing: tokens.spacing,
     shape: tokens.shape,
@@ -116,7 +126,7 @@ function themeOptions(mode: ThemeMode): ThemeOptions {
         }),
       },
       MuiTypography: {
-        defaultProps: { variantMapping: { mono: "span" } },
+        defaultProps: { variantMapping: { mono: "span", micro: "span" } },
       },
       MuiButtonBase: {
         // The focus ring replaces the ripple.
@@ -160,6 +170,18 @@ function themeOptions(mode: ThemeMode): ThemeOptions {
     },
   };
 }
+
+// sx values from the shell tokens, for sizes MUI's theme has no key for:
+// sx={{ fontSize: iconSize("md"), borderRadius: radius("bar") }}.
+export const iconSize =
+  (size: keyof typeof tokens.shell.iconSize) => (theme: Theme) =>
+    theme.shell.iconSize[size];
+export const radius =
+  (name: keyof typeof tokens.shell.radius) => (theme: Theme) =>
+    `${theme.shell.radius[name]}px`;
+// The micro text size, where another variant (mono) sets the font:
+// sx={{ typography: "mono", fontSize: microFontSize }}.
+export const microFontSize = (theme: Theme) => theme.typography.micro.fontSize;
 
 export function createAppTheme(mode: ThemeMode): Theme {
   return createTheme(themeOptions(mode));

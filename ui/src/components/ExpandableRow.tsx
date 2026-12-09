@@ -9,6 +9,7 @@ import TableCell from "@mui/material/TableCell";
 import TableRow from "@mui/material/TableRow";
 import { SxProps, Theme } from "@mui/material/styles";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
+import { iconSize } from "../theme";
 
 // The width of the toggle column, the first of an expandable table.
 export const toggleCellSx: SxProps<Theme> = { width: 36, px: 0, textAlign: "center" };
@@ -43,7 +44,7 @@ export function ExpandToggle({
     >
       <KeyboardArrowRightIcon
         sx={{
-          fontSize: 18,
+          fontSize: iconSize("lg"),
           color: "text.secondary",
           transition: "transform 120ms",
           transform: open ? "rotate(90deg)" : "none",

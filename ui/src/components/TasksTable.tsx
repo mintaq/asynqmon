@@ -48,6 +48,7 @@ import { taskDetailsPath } from "../paths";
 import { TaskState, taskStateLabel } from "../types/taskState";
 import { toErrorString } from "../utils";
 import { copyButtonClass, rowActionClass, taskRowSx } from "./tableStyles";
+import { iconSize } from "../theme";
 
 interface Props {
   queue: string;
@@ -373,7 +374,7 @@ export default function TasksTable(props: Props) {
   );
 }
 
-const checkboxSx = { p: 0.25, "& svg": { fontSize: 17 } };
+const checkboxSx = { p: 0.25, "& svg": { fontSize: iconSize("md") } };
 
 // Text for screen readers only (the actions column's header).
 const visuallyHidden = {
@@ -542,7 +543,7 @@ function AllActionsMenu({
           {pending ? (
             <CircularProgress size={18} color="inherit" />
           ) : (
-            <MoreHorizIcon sx={{ fontSize: 18 }} />
+            <MoreHorizIcon sx={{ fontSize: iconSize("lg") }} />
           )}
         </IconButton>
       </Tooltip>
@@ -567,7 +568,7 @@ function AllActionsMenu({
               }}
               sx={{ gap: 1, color: danger ? "error.main" : undefined }}
             >
-              <Icon sx={{ fontSize: 17 }} />
+              <Icon sx={{ fontSize: iconSize("md") }} />
               {label} all{" "}
               <Box
                 component="span"
@@ -670,7 +671,7 @@ function TaskRow({
               }}
               sx={{ p: 0.25, flexShrink: 0, color: "text.secondary" }}
             >
-              <FileCopyOutlinedIcon sx={{ fontSize: 14 }} />
+              <FileCopyOutlinedIcon sx={{ fontSize: iconSize("xs") }} />
             </IconButton>
           </Tooltip>
         </Box>
@@ -718,7 +719,7 @@ function TaskRow({
                         },
                       }}
                     >
-                      <Icon sx={{ fontSize: 17 }} />
+                      <Icon sx={{ fontSize: iconSize("md") }} />
                     </IconButton>
                   </span>
                 </Tooltip>

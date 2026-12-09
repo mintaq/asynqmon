@@ -17,6 +17,7 @@ import { currentUnixtime, toErrorString } from "../utils";
 import { getMetrics, MetricsResponse } from "../api";
 import { useQueueNames } from "../hooks/queueQueries";
 import { queryKeys } from "../queryKeys";
+import { iconSize } from "../theme";
 
 const ENDTIME_URL_PARAM_KEY = "end";
 const DURATION_URL_PARAM_KEY = "duration";
@@ -236,7 +237,7 @@ function MetricsCharts() {
       {error && !data ? (
         <Panel>
           <Box role="alert" sx={{ display: "flex", alignItems: "center", gap: 1, p: 2 }}>
-            <ErrorOutlineIcon sx={{ fontSize: 18, color: "error.main" }} />
+            <ErrorOutlineIcon sx={{ fontSize: iconSize("lg"), color: "error.main" }} />
             <span>
               Could not load metrics:{" "}
               <Box component="span" sx={{ color: "text.secondary" }}>

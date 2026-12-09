@@ -2,7 +2,7 @@ import { useId } from "react";
 import Box from "@mui/material/Box";
 import { alpha } from "@mui/material/styles";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import { isDarkTheme } from "../../theme";
+import { iconSize, isDarkTheme } from "../../theme";
 import { localTime, timeAgo } from "../../utils";
 import CopyButton from "./CopyButton";
 
@@ -43,7 +43,7 @@ export default function LastError({
       >
         <ErrorOutlineIcon
           aria-hidden="true"
-          sx={{ fontSize: 17, color: "error.main" }}
+          sx={{ fontSize: iconSize("md"), color: "error.main" }}
         />
         <Box
           component="h2"

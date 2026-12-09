@@ -26,6 +26,7 @@ import { SortDirection } from "../types/table";
 import DeleteQueueConfirmationDialog from "./DeleteQueueConfirmationDialog";
 import StateDistribution from "./shared/StateDistribution";
 import { errorRate, formatCount } from "./queueFormat";
+import { iconSize, microFontSize } from "../theme";
 
 interface Props {
   queues: Queue[];
@@ -248,7 +249,7 @@ function PausedBadge() {
         borderColor: "borderStrong",
         color: "text.secondary",
         fontFamily: theme.typography.fontFamily,
-        fontSize: 11,
+        fontSize: microFontSize,
         fontWeight: 600,
         letterSpacing: "0.04em",
         textTransform: "uppercase",
@@ -333,7 +334,7 @@ function QueueRow({
                     disabled={requestPending}
                     sx={iconButtonSx}
                   >
-                    <PlayCircleOutlineIcon sx={{ fontSize: 17 }} />
+                    <PlayCircleOutlineIcon sx={{ fontSize: iconSize("md") }} />
                   </IconButton>
                 </span>
               </Tooltip>
@@ -347,7 +348,7 @@ function QueueRow({
                     disabled={requestPending}
                     sx={iconButtonSx}
                   >
-                    <PauseCircleOutlineIcon sx={{ fontSize: 17 }} />
+                    <PauseCircleOutlineIcon sx={{ fontSize: iconSize("md") }} />
                   </IconButton>
                 </span>
               </Tooltip>
@@ -361,7 +362,7 @@ function QueueRow({
                   disabled={requestPending}
                   sx={{ ...iconButtonSx, "&:hover": { color: "error.main" } }}
                 >
-                  <DeleteOutlineIcon sx={{ fontSize: 17 }} />
+                  <DeleteOutlineIcon sx={{ fontSize: iconSize("md") }} />
                 </IconButton>
               </span>
             </Tooltip>

@@ -18,7 +18,7 @@ import { Queue } from "../api";
 import { usePollIntervalMs } from "../hooks";
 import { useQueues } from "../hooks/queueQueries";
 import { paths, queueDetailsPath } from "../paths";
-import { isDarkTheme } from "../theme";
+import { iconSize, isDarkTheme, microFontSize, radius } from "../theme";
 import logoUrl from "../images/logo-color.svg";
 import logoDarkThemeUrl from "../images/logo-white.svg";
 
@@ -99,7 +99,7 @@ const itemSx = (current: boolean) =>
           top: 7,
           bottom: 7,
           width: 2,
-          borderRadius: "1px",
+          borderRadius: radius("indicator"),
           bgcolor: "accent",
         }
       : undefined,
@@ -139,7 +139,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
   return (
     <Box
       sx={{
-        fontSize: 11,
+        fontSize: microFontSize,
         fontWeight: 600,
         letterSpacing: "0.06em",
         textTransform: "uppercase",
@@ -177,7 +177,7 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
           <PauseIcon
             aria-label="paused"
             aria-hidden={false}
-            sx={{ fontSize: 13, color: "text.secondary" }}
+            sx={{ fontSize: iconSize("xs"), color: "text.secondary" }}
           />
         </Tooltip>
       )}
@@ -193,7 +193,7 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
                 component="span"
                 aria-label={`${queue[state]} ${state}`}
                 sx={{
-                  fontSize: 11,
+                  fontSize: microFontSize,
                   color: (theme) => theme.palette.taskStates[state].fg,
                 }}
               >
@@ -206,7 +206,7 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
         component="span"
         aria-label={`${queue.size} tasks`}
         sx={{
-          fontSize: 11,
+          fontSize: microFontSize,
           color: "text.secondary",
           minWidth: 18,
           textAlign: "right",
@@ -266,7 +266,7 @@ export default function Sidebar() {
             current={isCurrent(pathname)}
             ariaCurrent={isCurrent(pathname) && !queueIsCurrent}
           >
-            <Icon sx={{ fontSize: 17, opacity: 0.85 }} />
+            <Icon sx={{ fontSize: iconSize("md"), opacity: 0.85 }} />
             {label}
           </NavItem>
         ))}
@@ -296,7 +296,7 @@ export default function Sidebar() {
           px: 2.25,
           py: 1.25,
           typography: "mono",
-          fontSize: 11,
+          fontSize: microFontSize,
           color: "text.secondary",
         }}
       >

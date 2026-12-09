@@ -20,6 +20,7 @@ import { Page, PageHeader, Panel } from "../components/shared/Panel";
 import Mono from "../components/shared/Mono";
 import StaleDataNotice from "../components/shared/StaleDataNotice";
 import QueueLocationTable from "../components/QueueLocationTable";
+import { iconSize } from "../theme";
 
 // The Redis page: the figures an operator checks, in four key/value panels,
 // then the whole INFO output as a filterable key/value table. A cluster
@@ -376,7 +377,7 @@ function FilterInput({
         "& input:focus-visible": { outline: "none" },
       }}
     >
-      <SearchIcon sx={{ fontSize: 15, color: "text.secondary" }} />
+      <SearchIcon sx={{ fontSize: iconSize("sm"), color: "text.secondary" }} />
       <InputBase
         value={value}
         onChange={(e) => onChange(e.target.value)}
@@ -425,7 +426,7 @@ function LoadError({ message }: { message: string }) {
       role="alert"
       sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 2 }}
     >
-      <ErrorOutlineIcon sx={{ fontSize: 18, color: "error.main" }} />
+      <ErrorOutlineIcon sx={{ fontSize: iconSize("lg"), color: "error.main" }} />
       <span>
         Could not load Redis info:{" "}
         <Box component="span" sx={{ color: "text.secondary" }}>

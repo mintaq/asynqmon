@@ -21,6 +21,7 @@ import {
 } from "recharts";
 import dayjs from "dayjs";
 import { PrometheusMetricsResponse } from "../api";
+import { iconSize, microFontSize, radius } from "../theme";
 
 // How a chart sums up its queues' latest values: the total (sizes, rates of
 // tasks) or the largest (error rate, latency).
@@ -105,7 +106,7 @@ function Swatch({ color, qname }: { color: string; qname: string }) {
       sx={{
         width: 10,
         height: 3,
-        borderRadius: "1px",
+        borderRadius: radius("indicator"),
         flexShrink: 0,
         backgroundColor: color,
       }}
@@ -178,7 +179,7 @@ export default function QueueMetricsChart(props: Props) {
     dayjs.unix(t).format(span > twoDays ? "MM-DD" : "HH:mm");
   const axisTick = {
     fill: theme.palette.text.secondary,
-    fontSize: 11,
+    fontSize: theme.typography.micro.fontSize,
     fontFamily: theme.typography.mono.fontFamily,
   };
   const dimmed = (qname: string) => highlighted !== null && highlighted !== qname;
@@ -203,14 +204,20 @@ export default function QueueMetricsChart(props: Props) {
           <InfoOutlinedIcon
             aria-label={props.description}
             aria-hidden={false}
-            sx={{ fontSize: 14, color: "text.secondary" }}
+            sx={{ fontSize: iconSize("xs"), color: "text.secondary" }}
           />
         </Tooltip>
         <Box sx={{ flex: 1 }} />
-        <Box sx={{ typography: "mono", fontSize: 13, fontWeight: 500 }}>
+        <Box
+          sx={(theme) => ({
+            ...theme.typography.mono,
+            fontSize: theme.typography.body1.fontSize,
+            fontWeight: 500,
+          })}
+        >
           {latest === null ? "—" : format(latest)}
         </Box>
-        <Box sx={{ typography: "caption", fontSize: 11, color: "text.secondary" }}>
+        <Box sx={{ typography: "micro", color: "text.secondary" }}>
           {aggregate === "max" ? "max now" : "total now"}
         </Box>
       </Box>
@@ -226,7 +233,7 @@ export default function QueueMetricsChart(props: Props) {
               color: "text.secondary",
             }}
           >
-            <WarningIcon sx={{ fontSize: 16, color: "warning.main" }} />
+            <WarningIcon sx={{ fontSize: iconSize("sm"), color: "warning.main" }} />
             Failed to get metrics data: {metrics.error}
           </Box>
         ) : (
@@ -301,7 +308,7 @@ export default function QueueMetricsChart(props: Props) {
               alignItems: "center",
               gap: 0.75,
               typography: "mono",
-              fontSize: 11,
+              fontSize: microFontSize,
               color: highlighted === qname ? "text.primary" : "text.secondary",
               opacity: dimmed(qname) ? 0.45 : 1,
               cursor: "default",

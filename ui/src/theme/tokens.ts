@@ -161,6 +161,7 @@ export const tokens = {
     fontSize: 13, // px, the base size of the page text
     monoFontSize: 12, // px: IDs, task types, queue names, payloads, numbers
     smallFontSize: 12, // px: table headers, captions
+    microFontSize: 11, // px: section labels, badges, counts, chart ticks
     h1: { fontSize: 22, fontWeight: 600, letterSpacing: "-0.01em" },
     h2: { fontSize: 18, fontWeight: 600, letterSpacing: "-0.01em" },
     h3: { fontSize: 15, fontWeight: 600 },
@@ -184,9 +185,21 @@ export const tokens = {
       panelHead: 40, // panel header
       kvRow: 28, // key/value list row (task details, Redis)
     },
+    // Radii in px; panels, buttons and inputs use shape.borderRadius (6).
     radius: {
+      indicator: 1, // 2px accent bars and legend lines
+      bar: 2, // meters and the state distribution bar
       chip: 4, // state chips, badges
       dialog: 8,
+    },
+    // Icon sizes in px, from the smallest (inline in a caption) to the
+    // empty-page mark.
+    iconSize: {
+      xs: 14, // in captions and mono lines: back arrow, copy, search
+      sm: 16, // in alerts and notices
+      md: 17, // row and menu actions, nav items, dialog marks
+      lg: 18, // toolbar and pagination buttons
+      xl: 28, // the mark of a page-wide message
     },
   },
 };

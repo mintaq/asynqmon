@@ -25,6 +25,7 @@ import LastError from "../components/taskDetails/LastError";
 import TaskActionButtons from "../components/taskDetails/TaskActionButtons";
 import TaskFacts from "../components/taskDetails/TaskFacts";
 import TaskNotFound from "../components/taskDetails/TaskNotFound";
+import { iconSize } from "../theme";
 
 // The API answers 404 when the task, or its queue, no longer exists: a task
 // that was processed (and not retained), whose retention expired, or that was
@@ -58,7 +59,7 @@ function BackLink({ qname, state }: { qname: string; state?: TaskState }) {
         "&:hover": { color: "text.primary" },
       }}
     >
-      <ArrowBackIcon aria-hidden="true" sx={{ fontSize: 14, mr: 0.5 }} />
+      <ArrowBackIcon aria-hidden="true" sx={{ fontSize: iconSize("xs"), mr: 0.5 }} />
       <Box component="span" sx={{ typography: "mono" }}>
         {qname}
       </Box>

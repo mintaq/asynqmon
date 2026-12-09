@@ -9,6 +9,7 @@ import { Queue } from "../../api";
 import { queueDetailsPath } from "../../paths";
 import { taskStateLabel, taskStates } from "../../types/taskState";
 import { StateDot } from "./StateChip";
+import { radius } from "../../theme";
 
 function Breakdown({ queue, total }: { queue: Queue; total: number }) {
   return (
@@ -70,7 +71,7 @@ export default function StateDistribution({
           gap: "1px",
           height,
           width: "100%",
-          borderRadius: "2px",
+          borderRadius: radius("bar"),
           bgcolor: total ? "transparent" : "background.sunken",
           outline: queue.paused ? "1px dashed" : "none",
           outlineColor: "borderStrong",
@@ -91,9 +92,13 @@ export default function StateDistribution({
                 flexBasis: 0,
                 minWidth: 3,
                 bgcolor: (theme) => theme.palette.taskStates[state].solid,
-                "&:first-of-type": { borderRadius: "2px 0 0 2px" },
-                "&:last-of-type": { borderRadius: "0 2px 2px 0" },
-                "&:only-of-type": { borderRadius: "2px" },
+                "&:first-of-type": {
+                  borderRadius: (theme) => `${radius("bar")(theme)} 0 0 ${radius("bar")(theme)}`,
+                },
+                "&:last-of-type": {
+                  borderRadius: (theme) => `0 ${radius("bar")(theme)} ${radius("bar")(theme)} 0`,
+                },
+                "&:only-of-type": { borderRadius: radius("bar") },
                 "&:hover": { filter: "brightness(1.15)" },
                 "&:focus-visible": {
                   outlineOffset: 2,
