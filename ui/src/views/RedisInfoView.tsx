@@ -1,22 +1,33 @@
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import Container from "@mui/material/Container";
-import Grid from "@mui/material/Grid";
-import Typography from "@mui/material/Typography";
-import Card from "@mui/material/Card";
-import CardContent from "@mui/material/CardContent";
-import Alert from "@mui/material/Alert";
-import AlertTitle from "@mui/material/AlertTitle";
-import SyntaxHighlighter from "../components/SyntaxHighlighter";
+import Box from "@mui/material/Box";
+import ButtonBase from "@mui/material/ButtonBase";
+import InputBase from "@mui/material/InputBase";
+import Skeleton from "@mui/material/Skeleton";
+import Table from "@mui/material/Table";
+import TableBody from "@mui/material/TableBody";
+import TableCell from "@mui/material/TableCell";
+import TableHead from "@mui/material/TableHead";
+import TableRow from "@mui/material/TableRow";
+import { Theme } from "@mui/material/styles";
+import SearchIcon from "@mui/icons-material/Search";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
+import { getRedisInfo, RedisInfo, RedisInfoResponse } from "../api";
 import { usePollIntervalMs } from "../hooks";
-import { timeAgoUnix } from "../utils";
-import { getRedisInfo, RedisInfo } from "../api";
 import { queryKeys } from "../queryKeys";
+import { timeAgoUnix, toErrorString } from "../utils";
+import { Page, PageHeader, Panel } from "../components/shared/Panel";
+import Mono from "../components/shared/Mono";
+import StaleDataNotice from "../components/shared/StaleDataNotice";
 import QueueLocationTable from "../components/QueueLocationTable";
-import Link from "@mui/material/Link";
 
+// The Redis page: the figures an operator checks, in four key/value panels,
+// then the whole INFO output as a filterable key/value table. A cluster
+// shows instead where each queue lives, the CLUSTER NODES output and the
+// CLUSTER INFO table.
 export default function RedisInfoView() {
   const pollIntervalMs = usePollIntervalMs();
-  const { data, isError } = useQuery({
+  const { data, error, isPending, dataUpdatedAt } = useQuery({
     queryKey: queryKeys.redis(),
     queryFn: getRedisInfo,
     refetchInterval: pollIntervalMs,
@@ -24,212 +35,403 @@ export default function RedisInfoView() {
   // handler.go registers /api/redis_info only for *redis.Client and
   // *redis.ClusterClient. With any other connection type the request falls
   // through to the SPA fallback, which answers 200 with index.html: data is
-  // then a string, every field below is undefined, and the page shows only
-  // its title, as v0.7.2 did.
-  const redisInfo = data?.info;
-  const redisInfoRaw = data?.raw_info;
-  const redisClusterEnabled = data?.cluster;
-  const redisClusterNodesRaw = data?.raw_cluster_nodes;
-  const queueLocations = data?.queue_locations;
-
-  // Metrics to show
-  // - Used Memory
-  // - Memory Fragmentation Ratio
-  // - Connected Clients
-  // - Connected Replicas (slaves)
-  // - Persistence (rdb_last_save_time, rdb_changes_since_last_save)
-  // - Errors (rejected_connections)
+  // then a string, and the page says the connection has no INFO.
+  const info = isRedisInfoResponse(data) ? data : null;
 
   return (
-    <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
-      <Grid container spacing={3}>
-        {!isError ? (
-          <>
-            <Grid size={12}>
-              <Typography variant="h5" color="textPrimary">
-                {redisClusterEnabled ? "Redis Cluster Info" : "Redis Info"}
-              </Typography>
-              {!redisClusterEnabled && (
-                <Typography variant="subtitle1" color="textSecondary">
-                  Connected to: {data?.address}
-                </Typography>
-              )}
-            </Grid>
-            {queueLocations && queueLocations.length > 0 && (
-              <Grid size={12}>
-                <Typography variant="h6" color="textSecondary">
-                  Queue Location in Cluster
-                </Typography>
-                <QueueLocationTable queueLocations={queueLocations} />
-              </Grid>
-            )}
-            {redisClusterNodesRaw && (
+    <Page>
+      <PageHeader
+        title={info?.cluster ? "Redis cluster" : "Redis"}
+        subtitle={
+          isPending ? (
+            <Skeleton width={320} />
+          ) : (
+            info &&
+            !info.cluster && (
               <>
-                <Grid size={12}>
-                  <Typography variant="h6" color="textSecondary">
-                    <Link
-                      underline="hover"
-                      href="https://redis.io/commands/cluster-nodes"
-                      target="_"
-                    >
-                      CLUSTER NODES
-                    </Link>{" "}
-                    Command Output
-                  </Typography>
-                  <SyntaxHighlighter language="yaml">
-                    {redisClusterNodesRaw}
-                  </SyntaxHighlighter>
-                </Grid>
+                <Mono>{info.address}</Mono> · Redis{" "}
+                <Mono>{info.info.redis_version}</Mono> · up{" "}
+                <Mono>{info.info.uptime_in_days}</Mono> days
               </>
-            )}
-            {redisInfo && !redisClusterEnabled && (
-              <RedisMetricCards redisInfo={redisInfo} />
-            )}
-            {redisInfoRaw && (
-              <>
-                <Grid size={6}>
-                  <Typography variant="h6" color="textSecondary">
-                    {redisClusterEnabled ? (
-                      <Link
-                        underline="hover"
-                        href="https://redis.io/commands/cluster-info"
-                        target="_"
-                      >
-                        CLUSTER INFO
-                      </Link>
-                    ) : (
-                      <Link
-                        underline="hover"
-                        href="https://redis.io/commands/info"
-                        target="_"
-                      >
-                        INFO
-                      </Link>
-                    )}{" "}
-                    Command Output
-                  </Typography>
-                  <SyntaxHighlighter language="yaml">
-                    {redisInfoRaw}
-                  </SyntaxHighlighter>
-                </Grid>
-              </>
-            )}
-          </>
-        ) : (
-          <Grid size={12}>
-            <Alert severity="error">
-              <AlertTitle>Error</AlertTitle>
-              Could not retrieve redis live data —{" "}
-              <strong>See the logs for details</strong>
-            </Alert>
-          </Grid>
-        )}
-      </Grid>
-    </Container>
+            )
+          )
+        }
+      />
+      {data !== undefined && error && (
+        <Panel sx={(theme) => ({ mb: theme.shell.gap })}>
+          <StaleDataNotice error={error} updatedAt={dataUpdatedAt} />
+        </Panel>
+      )}
+      {error && data === undefined ? (
+        <Panel>
+          <LoadError message={toErrorString(error)} />
+        </Panel>
+      ) : isPending ? (
+        <Box sx={fourColumnsSx}>
+          {[0, 1, 2, 3].map((i) => (
+            <Skeleton key={i} variant="rounded" height={150} />
+          ))}
+        </Box>
+      ) : !info ? (
+        <Panel>
+          <Box sx={{ px: 2.5, py: 4, textAlign: "center" }}>
+            <Box sx={{ fontWeight: 600 }}>Redis info not available</Box>
+            <Box sx={{ color: "text.secondary", mt: 0.5 }}>
+              This connection type does not give asynqmon the INFO command
+              (only a single Redis client or a cluster client does).
+            </Box>
+          </Box>
+        </Panel>
+      ) : (
+        <RedisDetails info={info} />
+      )}
+    </Page>
   );
 }
 
-function RedisMetricCards(props: { redisInfo: RedisInfo }) {
-  const { redisInfo } = props;
+function isRedisInfoResponse(data: unknown): data is RedisInfoResponse {
+  return typeof data === "object" && data !== null && "address" in data;
+}
+
+const fourColumnsSx = (theme: Theme) => ({
+  display: "grid",
+  gridTemplateColumns: "repeat(4, minmax(0, 1fr))",
+  gap: theme.shell.gap,
+});
+
+const sectionGapSx = (theme: Theme) => ({ mb: theme.shell.sectionGap });
+
+function RedisDetails({ info }: { info: RedisInfoResponse }) {
   return (
     <>
-      <Grid size={12}>
-        <Typography variant="h6" color="textSecondary">
-          Server
-        </Typography>
-      </Grid>
-      <Grid size={3}>
-        <MetricCard title="Version" content={redisInfo.redis_version} />
-      </Grid>
-      <Grid size={3}>
-        <MetricCard
-          title="Uptime"
-          content={`${redisInfo.uptime_in_days} days`}
+      {!info.cluster && info.info && <Summary info={info.info} />}
+      {info.cluster && info.queue_locations && info.queue_locations.length > 0 && (
+        <Panel title="Queue locations" sx={sectionGapSx}>
+          <QueueLocationTable queueLocations={info.queue_locations} />
+        </Panel>
+      )}
+      {info.cluster && info.raw_cluster_nodes && (
+        <Panel title="CLUSTER NODES" sx={sectionGapSx}>
+          <Box
+            component="pre"
+            sx={{ m: 0, p: 1.5, typography: "mono", lineHeight: 1.6, overflow: "auto" }}
+          >
+            {info.raw_cluster_nodes}
+          </Box>
+        </Panel>
+      )}
+      {info.raw_info && (
+        <InfoTable
+          title={info.cluster ? "CLUSTER INFO" : "INFO"}
+          raw={info.raw_info}
         />
-      </Grid>
-      <Grid size={6} />
-      <Grid size={12}>
-        <Typography variant="h6" color="textSecondary">
-          Memory
-        </Typography>
-      </Grid>
-      <Grid size={3}>
-        <MetricCard title="Used Memory" content={redisInfo.used_memory_human} />
-      </Grid>
-      <Grid size={3}>
-        <MetricCard
-          title="Peak Memory Used"
-          content={redisInfo.used_memory_peak_human}
-        />
-      </Grid>
-      <Grid size={3}>
-        <MetricCard
-          title="Memory Fragmentation Ratio"
-          content={redisInfo.mem_fragmentation_ratio}
-        />
-      </Grid>
-      <Grid size={3} />
-      <Grid size={12}>
-        <Typography variant="h6" color="textSecondary">
-          Connections
-        </Typography>
-      </Grid>
-      <Grid size={3}>
-        <MetricCard
-          title="Connected Clients"
-          content={redisInfo.connected_clients}
-        />
-      </Grid>
-      <Grid size={3}>
-        <MetricCard
-          title="Connected Replicas"
-          content={redisInfo.connected_slaves}
-        />
-      </Grid>
-      <Grid size={6} />
-      <Grid size={12}>
-        <Typography variant="h6" color="textSecondary">
-          Persistence
-        </Typography>
-      </Grid>
-      <Grid size={3}>
-        <MetricCard
-          title="Last Save to Disk"
-          content={timeAgoUnix(parseInt(redisInfo.rdb_last_save_time))}
-        />
-      </Grid>
-      <Grid size={3}>
-        <MetricCard
-          title="Number of Changes Since Last Dump"
-          content={redisInfo.rdb_changes_since_last_save}
-        />
-      </Grid>
-      <Grid size={6} />
+      )}
     </>
   );
 }
 
-interface MetricCardProps {
-  title: string;
-  content: string;
+// The four panels of a single server's figures.
+function Summary({ info }: { info: RedisInfo }) {
+  const lastSave = parseInt(info.rdb_last_save_time);
+  return (
+    <Box sx={[fourColumnsSx, sectionGapSx]}>
+      <Facts
+        title="Server"
+        rows={[
+          ["Version", info.redis_version],
+          ["Mode", info.redis_mode],
+          ["Role", info.role],
+          ["Uptime", info.uptime_in_days && `${info.uptime_in_days} days`],
+        ]}
+      />
+      <Facts
+        title="Memory"
+        rows={[
+          ["Used", info.used_memory_human],
+          ["Peak", info.used_memory_peak_human],
+          [
+            "Max",
+            info.maxmemory_human === "0B" ? "no limit" : info.maxmemory_human,
+          ],
+          ["Fragmentation", info.mem_fragmentation_ratio],
+        ]}
+      />
+      <Facts
+        title="Connections"
+        rows={[
+          ["Clients", info.connected_clients],
+          ["Blocked clients", info.blocked_clients],
+          ["Replicas", info.connected_slaves],
+          ["Rejected", info.rejected_connections],
+        ]}
+      />
+      <Facts
+        title="Persistence"
+        rows={[
+          ["Last save", lastSave ? timeAgoUnix(lastSave) : undefined],
+          ["Changes since", info.rdb_changes_since_last_save],
+          ["Last save status", info.rdb_last_bgsave_status],
+          ["AOF", info.aof_enabled === "1" ? "on" : "off"],
+        ]}
+      />
+    </Box>
+  );
 }
 
-function MetricCard(props: MetricCardProps) {
+// A panel of key/value rows. A value INFO doesn't have shows as a dash.
+function Facts({
+  title,
+  rows,
+}: {
+  title: string;
+  rows: [label: string, value: string | undefined][];
+}) {
   return (
-    <Card variant="outlined">
-      <CardContent>
-        <Typography
-          gutterBottom
-          color="textPrimary"
-          variant="h5"
-          align="center"
+    <Panel title={title}>
+      <Box
+        component="dl"
+        sx={(theme) => ({
+          m: 0,
+          px: 1.5,
+          py: 0.5,
+          display: "grid",
+          gridTemplateColumns: "1fr auto",
+          gridAutoRows: `${theme.shell.density.kvRow}px`,
+          alignItems: "center",
+          columnGap: 2,
+          typography: "caption",
+        })}
+      >
+        {rows.map(([label, value]) => (
+          <Box key={label} sx={{ display: "contents" }}>
+            <Box component="dt" sx={{ color: "text.secondary" }}>
+              {label}
+            </Box>
+            <Box component="dd" sx={{ m: 0, typography: "mono", textAlign: "right" }}>
+              {value || (
+                <Box component="span" sx={{ color: "text.secondary" }}>
+                  —
+                </Box>
+              )}
+            </Box>
+          </Box>
+        ))}
+      </Box>
+    </Panel>
+  );
+}
+
+interface InfoEntry {
+  section: string; // "" when the output has no "# Section" lines
+  key: string;
+  value: string;
+}
+
+// parseInfo reads the "key:value" lines of INFO (or CLUSTER INFO) output,
+// each under the last "# Section" line before it.
+export function parseInfo(raw: string): InfoEntry[] {
+  const entries: InfoEntry[] = [];
+  let section = "";
+  for (const line of raw.split(/\r?\n/)) {
+    if (line.startsWith("#")) {
+      section = line.slice(1).trim();
+      continue;
+    }
+    const i = line.indexOf(":");
+    if (i > 0) {
+      entries.push({ section, key: line.slice(0, i), value: line.slice(i + 1) });
+    }
+  }
+  return entries;
+}
+
+const kvCellSx = (theme: Theme) => ({
+  height: theme.shell.density.kvRow,
+  py: 0.5,
+  px: 1.5,
+  typography: "mono",
+  verticalAlign: "top",
+}) as const;
+
+// The whole INFO output: a filter on keys and values, a button per section,
+// and a table that scrolls inside the panel.
+function InfoTable({ title, raw }: { title: string; raw: string }) {
+  const entries = useMemo(() => parseInfo(raw), [raw]);
+  const sections = useMemo(
+    () => Array.from(new Set(entries.map((e) => e.section))).filter(Boolean),
+    [entries]
+  );
+  const [filter, setFilter] = useState("");
+  const [section, setSection] = useState<string | null>(null);
+  const needle = filter.trim().toLowerCase();
+  const shown = entries.filter(
+    (e) =>
+      (section === null || e.section === section) &&
+      (needle === "" ||
+        e.key.toLowerCase().includes(needle) ||
+        e.value.toLowerCase().includes(needle))
+  );
+  const hasSections = sections.length > 0;
+  const columns = hasSections ? 3 : 2;
+
+  return (
+    <Panel
+      title={title}
+      count={`${shown.length}/${entries.length}`}
+      actions={<FilterInput value={filter} onChange={setFilter} />}
+    >
+      {hasSections && (
+        <Box
+          role="group"
+          aria-label="INFO section"
+          sx={{
+            display: "flex",
+            flexWrap: "wrap",
+            gap: 0.5,
+            px: 1.5,
+            py: 1,
+            borderBottom: 1,
+            borderColor: "divider",
+          }}
         >
-          {props.content}
-        </Typography>
-        <Typography color="textSecondary" variant="subtitle2" align="center">
-          {props.title}
-        </Typography>
-      </CardContent>
-    </Card>
+          {[null, ...sections].map((s) => (
+            <SectionButton
+              key={s ?? ""}
+              pressed={s === section}
+              onClick={() => setSection(s)}
+            >
+              {s ?? "All"}
+            </SectionButton>
+          ))}
+        </Box>
+      )}
+      <Box sx={{ maxHeight: 520, overflow: "auto" }}>
+        <Table stickyHeader size="small" aria-label={title}>
+          <TableHead>
+            <TableRow>
+              {hasSections && (
+                <TableCell sx={{ width: 120, px: 1.5 }}>Section</TableCell>
+              )}
+              <TableCell sx={{ width: "34%", px: 1.5 }}>Key</TableCell>
+              <TableCell sx={{ px: 1.5 }}>Value</TableCell>
+            </TableRow>
+          </TableHead>
+          <TableBody>
+            {shown.length === 0 ? (
+              <TableRow>
+                <TableCell
+                  colSpan={columns}
+                  sx={{ py: 3, textAlign: "center", color: "text.secondary" }}
+                >
+                  Nothing in {title} matches <Mono>{filter}</Mono>.
+                </TableCell>
+              </TableRow>
+            ) : (
+              shown.map((e) => (
+                <TableRow key={e.section + "\n" + e.key}>
+                  {hasSections && (
+                    <TableCell
+                      sx={[kvCellSx, { typography: "caption", color: "text.secondary" }]}
+                    >
+                      {e.section}
+                    </TableCell>
+                  )}
+                  <TableCell sx={[kvCellSx, { color: "text.secondary" }]}>
+                    {e.key}
+                  </TableCell>
+                  <TableCell sx={[kvCellSx, { wordBreak: "break-all" }]}>
+                    {e.value}
+                  </TableCell>
+                </TableRow>
+              ))
+            )}
+          </TableBody>
+        </Table>
+      </Box>
+    </Panel>
+  );
+}
+
+function FilterInput({
+  value,
+  onChange,
+}: {
+  value: string;
+  onChange: (v: string) => void;
+}) {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        alignItems: "center",
+        gap: 0.75,
+        height: 28,
+        width: 240,
+        px: 1,
+        border: 1,
+        borderColor: "divider",
+        borderRadius: 1,
+        "&:focus-within": { borderColor: "accent" },
+        // The box draws the focus, not the input inside it.
+        "& input:focus-visible": { outline: "none" },
+      }}
+    >
+      <SearchIcon sx={{ fontSize: 15, color: "text.secondary" }} />
+      <InputBase
+        value={value}
+        onChange={(e) => onChange(e.target.value)}
+        placeholder="Filter keys and values"
+        inputProps={{ "aria-label": "Filter INFO keys and values" }}
+        sx={{ flex: 1, typography: "mono", "& input": { p: 0 } }}
+      />
+    </Box>
+  );
+}
+
+function SectionButton({
+  pressed,
+  onClick,
+  children,
+}: {
+  pressed: boolean;
+  onClick: () => void;
+  children: string;
+}) {
+  return (
+    <ButtonBase
+      aria-pressed={pressed}
+      onClick={onClick}
+      sx={(theme) => ({
+        px: 1,
+        py: 0.25,
+        typography: "caption",
+        borderRadius: `${theme.shell.radius.chip}px`,
+        border: 1,
+        borderColor: pressed ? "borderStrong" : "transparent",
+        bgcolor: pressed ? "background.sunken" : "transparent",
+        color: pressed ? "text.primary" : "text.secondary",
+        fontWeight: pressed ? 600 : 400,
+        "&:hover": { color: "text.primary" },
+      })}
+    >
+      {children}
+    </ButtonBase>
+  );
+}
+
+function LoadError({ message }: { message: string }) {
+  return (
+    <Box
+      role="alert"
+      sx={{ display: "flex", alignItems: "center", gap: 1, px: 2, py: 2 }}
+    >
+      <ErrorOutlineIcon sx={{ fontSize: 18, color: "error.main" }} />
+      <span>
+        Could not load Redis info:{" "}
+        <Box component="span" sx={{ color: "text.secondary" }}>
+          {message}
+        </Box>
+      </span>
+    </Box>
   );
 }
