@@ -285,7 +285,6 @@ function QueueRow({
             to={queueDetailsPath(q.queue)}
             sx={{
               typography: "mono",
-              fontSize: (theme) => theme.typography.body1.fontSize,
               fontWeight: 500,
               color: "text.primary",
               textDecoration: "none",
