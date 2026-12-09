@@ -1,19 +1,8 @@
-import { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter } from "react-router";
-import { SettingsProvider } from "../settings";
-import { createAppTheme } from "../theme";
 import * as api from "../api";
+import { renderView } from "../testing";
 import ServersView from "./ServersView";
 
 vi.mock("../api");
@@ -32,20 +21,6 @@ async function serverRow(hostPID: string): Promise<HTMLElement> {
   return toggle.closest("tr")!;
 }
 
-function renderView(ui: ReactNode) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>
-          <MemoryRouter initialEntries={["/servers"]}>{ui}</MemoryRouter>
-        </ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
-  );
-}
 
 const startedAt = new Date(Date.now() - 90_000).toISOString();
 
@@ -84,7 +59,7 @@ describe("ServersView", () => {
   it("shows a row per server with its status, queues and busy workers", async () => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [server] });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     const row = await serverRow("web-1:4242");
     expect(within(row).getByText("running")).toBeInTheDocument();
@@ -110,7 +85,7 @@ describe("ServersView", () => {
   it("opens every server to its running tasks, each linked to its details", async () => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [server] });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     const workers = await screen.findByRole("table", {
       name: "Active workers on web-1:4242",
@@ -144,7 +119,7 @@ describe("ServersView", () => {
       servers: [{ ...server, strict_priority_enabled: true }],
     });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     const priorities = await screen.findByRole("list", {
       name: "Queue priorities on web-1:4242",
@@ -162,7 +137,7 @@ describe("ServersView", () => {
       servers: [{ ...server, active_workers: [] }],
     });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     expect(await screen.findByText("Idle")).toBeInTheDocument();
   });
@@ -170,7 +145,7 @@ describe("ServersView", () => {
   it("says when no server is running", async () => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [] });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     expect(await screen.findByText("No servers running")).toBeInTheDocument();
   });
@@ -186,7 +161,7 @@ describe("ServersView", () => {
       })
     );
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(

@@ -1,19 +1,10 @@
 import { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter, useLocation } from "react-router";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useLocation } from "react-router";
 import { AxiosError, AxiosHeaders } from "axios";
-import { SettingsProvider } from "../settings";
-import { createAppTheme } from "../theme";
 import * as api from "../api";
+import { renderView } from "../testing";
 import SchedulersView from "./SchedulersView";
 
 vi.mock("../api");
@@ -24,21 +15,13 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname + location.search}</div>;
 }
 
-function renderView(ui: ReactNode, url = "/schedulers") {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>
-          <MemoryRouter initialEntries={[url]}>
-            {ui}
-            <LocationProbe />
-          </MemoryRouter>
-        </ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
+function renderSchedulers(ui: ReactNode, url = "/schedulers") {
+  return renderView(
+    <>
+      {ui}
+      <LocationProbe />
+    </>,
+    { url }
   );
 }
 
@@ -86,7 +69,7 @@ describe("SchedulersView", () => {
       entries: [entry, soonerEntry],
     });
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
 
     await screen.findByText("@every 30s");
     const table = screen.getByRole("table", { name: "Scheduler entries" });
@@ -122,7 +105,7 @@ describe("SchedulersView", () => {
       })
     );
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(
@@ -134,7 +117,7 @@ describe("SchedulersView", () => {
   it("says when there are no entries", async () => {
     vi.mocked(api.listSchedulerEntries).mockResolvedValue({ entries: [] });
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
 
     expect(
       await screen.findByText("No scheduler entries")
@@ -150,7 +133,7 @@ describe("SchedulersView", () => {
       ],
     });
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
     fireEvent.click(
       await screen.findByRole("button", {
         name: "Show enqueue history of report:daily",
@@ -187,7 +170,7 @@ describe("SchedulersView", () => {
       events: [{ task_id: "first", enqueued_at: "2026-12-08T10:00:00Z" }],
     });
 
-    renderView(<SchedulersView />, "/schedulers?entry=entry1");
+    renderSchedulers(<SchedulersView />, "/schedulers?entry=entry1");
 
     expect(await historyTaskIds("first")).toEqual(["first"]);
     expect(
@@ -213,7 +196,7 @@ describe("SchedulersView", () => {
         ],
       });
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
     const toggle = await screen.findByRole("button", {
       name: /enqueue history of report:daily/,
     });

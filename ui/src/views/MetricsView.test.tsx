@@ -8,14 +8,11 @@ import {
   it,
   vi,
 } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter, useLocation } from "react-router";
+import { act, fireEvent, screen, within } from "@testing-library/react";
+import { useLocation } from "react-router";
 import { AxiosError, AxiosResponse } from "axios";
-import { SettingsProvider } from "../settings";
-import { createAppTheme } from "../theme";
 import * as api from "../api";
+import { renderView } from "../testing";
 import MetricsView from "./MetricsView";
 
 vi.mock("../api");
@@ -34,23 +31,14 @@ function Search() {
   return <span data-testid="search">{useLocation().search}</span>;
 }
 
-function renderView(ui: ReactNode, url = "/q/metrics") {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  render(
-    <QueryClientProvider client={client}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>
-          <MemoryRouter initialEntries={[url]}>
-            {ui}
-            <Search />
-          </MemoryRouter>
-        </ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
-  );
-  return client;
+function renderMetrics(ui: ReactNode, url = "/q/metrics") {
+  return renderView(
+    <>
+      {ui}
+      <Search />
+    </>,
+    { url }
+  ).client;
 }
 
 const search = () => screen.getByTestId("search").textContent;
@@ -136,7 +124,7 @@ describe("MetricsView", () => {
     });
     vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
 
     expect(await screen.findByText("Tasks processed /s")).toBeInTheDocument();
     expect(api.getMetrics).toHaveBeenCalledWith(expect.any(Number), hour, []);
@@ -155,7 +143,7 @@ describe("MetricsView", () => {
     vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
     vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
 
-    renderView(<MetricsView />, "/q/metrics?end=1765180800&duration=21600");
+    renderMetrics(<MetricsView />, "/q/metrics?end=1765180800&duration=21600");
 
     expect(await screen.findByText("Tasks processed /s")).toBeInTheDocument();
     expect(api.getMetrics).toHaveBeenCalledWith(1765180800, 6 * hour, []);
@@ -177,7 +165,7 @@ describe("MetricsView", () => {
       duration === hour ? processedOnly : sixHours.promise
     );
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
     await screen.findByText("Tasks processed /s");
 
     fireEvent.click(screen.getByRole("button", { name: "6h" }));
@@ -202,7 +190,7 @@ describe("MetricsView", () => {
     vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
     vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
     await screen.findByText("Tasks processed /s");
     expect(screen.getByRole("button", { name: "Later" })).toBeDisabled();
 
@@ -256,7 +244,7 @@ describe("MetricsView", () => {
       queues.length === 0 ? processedOnly : filtered.promise
     );
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
     await screen.findByText("Tasks processed /s");
     const filter = screen.getByRole("group", { name: "Queues" });
 
@@ -303,7 +291,7 @@ describe("MetricsView", () => {
       tasks_processed_per_second: matrix(),
     } as api.MetricsResponse);
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
 
     expect(
       await within(await screen.findByRole("region", { name: "Queue size" })).findByText(
@@ -327,7 +315,7 @@ describe("MetricsView", () => {
       pending_tasks_by_queue: matrix(["critical", [[1, "1"]]], ["low", [[1, "1"]]]),
     } as api.MetricsResponse);
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
     const size = await screen.findByRole("region", { name: "Queue size" });
 
     // Sorted: critical, default, low: the palette's first three colours.
@@ -352,7 +340,7 @@ describe("MetricsView", () => {
       pending_tasks_by_queue: both,
     } as api.MetricsResponse);
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
     const size = await screen.findByRole("region", { name: "Queue size" });
     const legendItem = (region: HTMLElement, q: string) =>
       within(within(region).getByRole("list", { name: "Legend" })).getByText(q);
@@ -376,7 +364,7 @@ describe("MetricsView", () => {
       },
     } as api.MetricsResponse);
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
 
     expect(
       await within(
@@ -389,7 +377,7 @@ describe("MetricsView", () => {
     vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
     vi.mocked(api.getMetrics).mockRejectedValue(httpError(500, "no prometheus"));
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not load metrics: no prometheus"
@@ -399,7 +387,7 @@ describe("MetricsView", () => {
   it("keeps the charts on screen when a later request fails", async () => {
     vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
     vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
-    const client = renderView(<MetricsView />);
+    const client = renderMetrics(<MetricsView />);
     await screen.findByText("Tasks processed /s");
 
     vi.mocked(api.getMetrics).mockRejectedValue(httpError(500, "boom"));
@@ -415,7 +403,7 @@ describe("MetricsView", () => {
     window.PROMETHEUS_SERVER_ADDRESS = "";
     vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
 
     expect(
       screen.getByRole("heading", { name: "Prometheus is not configured" })
@@ -435,7 +423,7 @@ describe("MetricsView", () => {
     const pollMs = 8000; // the default Settings poll interval
     const calls = () => vi.mocked(api.getMetrics).mock.calls;
 
-    renderView(<MetricsView />);
+    renderMetrics(<MetricsView />);
     await screen.findByText("Tasks processed /s");
 
     // Visible: every poll interval moves the window and fetches it.

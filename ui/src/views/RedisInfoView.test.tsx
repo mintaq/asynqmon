@@ -1,29 +1,12 @@
-import { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { act, fireEvent, render, screen, within } from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "@mui/material/styles";
+import { act, fireEvent, screen, within } from "@testing-library/react";
 import { AxiosError, AxiosResponse } from "axios";
-import { SettingsProvider } from "../settings";
-import { createAppTheme } from "../theme";
 import * as api from "../api";
+import { renderView } from "../testing";
 import RedisInfoView from "./RedisInfoView";
 
 vi.mock("../api");
 
-function renderView(ui: ReactNode) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  render(
-    <QueryClientProvider client={client}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>{ui}</ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
-  );
-  return client;
-}
 
 function httpError(status: number, data = ""): AxiosError {
   return new AxiosError(
@@ -254,7 +237,7 @@ describe("RedisInfoView", () => {
 
   it("keeps the data on screen when a later poll fails", async () => {
     vi.mocked(api.getRedisInfo).mockResolvedValue(single);
-    const client = renderView(<RedisInfoView />);
+    const { client } = renderView(<RedisInfoView />);
     await screen.findByRole("table", { name: "INFO" });
 
     vi.mocked(api.getRedisInfo).mockRejectedValue(httpError(500, "boom"));

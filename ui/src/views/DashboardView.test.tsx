@@ -1,22 +1,11 @@
 import { beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  act,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter } from "react-router";
-import { ThemeProvider } from "@mui/material/styles";
+import { act, fireEvent, screen, waitFor, within } from "@testing-library/react";
 import * as api from "../api";
 import { Queue } from "../api";
 import { createAppTheme } from "../theme";
 import { queryClient } from "../queryClient";
 import { queryKeys } from "../queryKeys";
-import { SettingsProvider } from "../settings";
-import { NotificationsProvider } from "../notifications";
+import { renderView } from "../testing";
 import DashboardView from "./DashboardView";
 
 vi.mock("../api");
@@ -98,20 +87,10 @@ function renderDashboard(
   // The app's shared client, because invalidateQueue works on it; it is
   // emptied before every test.
   localStorage.setItem("asynqmon:state", JSON.stringify({ settings }));
-  return render(
-    <QueryClientProvider client={queryClient}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>
-          {/* Inside the theme, as in App.tsx: the snackbar uses it. */}
-          <NotificationsProvider>
-            <MemoryRouter>
-              <DashboardView />
-            </MemoryRouter>
-          </NotificationsProvider>
-        </ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
-  );
+  return renderView(<DashboardView />, {
+    client: queryClient,
+    notifications: true,
+  });
 }
 
 // The row of a queue in the queues table. Its action buttons are always

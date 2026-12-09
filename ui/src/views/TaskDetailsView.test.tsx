@@ -1,23 +1,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter, Route, Routes, useLocation } from "react-router";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { Route, Routes, useLocation } from "react-router";
 import { AxiosError, AxiosHeaders } from "axios";
 import * as api from "../api";
 import { TaskInfo } from "../api";
-import { createAppTheme } from "../theme";
 import { tokens } from "../theme/tokens";
 import { paths, taskDetailsPath } from "../paths";
 import { queryClient } from "../queryClient";
-import { SettingsProvider } from "../settings";
-import { NotificationsProvider } from "../notifications";
+import { renderView } from "../testing";
 import TaskDetailsView from "./TaskDetailsView";
 
 vi.mock("../api");
@@ -76,26 +66,20 @@ function Location() {
   return <div data-testid="location">{pathname + search}</div>;
 }
 
-function renderView(qname: string, taskId: string) {
+function renderTask(qname: string, taskId: string) {
   // The app's shared client, because the task actions call invalidateQueue
   // on it; it is emptied before every test.
-  render(
-    <QueryClientProvider client={queryClient}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>
-          <NotificationsProvider>
-            <MemoryRouter initialEntries={[taskDetailsPath(qname, taskId)]}>
-              <Routes>
-                <Route path={paths.TASK_DETAILS} element={<TaskDetailsView />} />
-                <Route path="*" element={<Location />} />
-              </Routes>
-            </MemoryRouter>
-          </NotificationsProvider>
-        </ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
-  );
-  return queryClient;
+  return renderView(
+    <Routes>
+      <Route path={paths.TASK_DETAILS} element={<TaskDetailsView />} />
+      <Route path="*" element={<Location />} />
+    </Routes>,
+    {
+      client: queryClient,
+      url: taskDetailsPath(qname, taskId),
+      notifications: true,
+    }
+  ).client;
 }
 
 // The value of the key/value row named label ("ID", "Timeout").
@@ -127,7 +111,7 @@ afterEach(() => {
 describe("TaskDetailsView", () => {
   it("heads the page with the task's ID, state and type", async () => {
     mocked.getTaskInfo.mockResolvedValue(task({}));
-    renderView("default", "pending01");
+    renderTask("default", "pending01");
 
     const h1 = await heading("pending01");
     expect(mocked.getTaskInfo).toHaveBeenCalledWith("default", "pending01");
@@ -143,7 +127,7 @@ describe("TaskDetailsView", () => {
     mocked.getTaskInfo.mockResolvedValue(
       task({ id: "aggregating01", state: "aggregating" })
     );
-    renderView("default", "aggregating01");
+    renderTask("default", "aggregating01");
     await heading("aggregating01");
 
     expect(fact("ID")).toHaveTextContent("aggregating01");
@@ -168,7 +152,7 @@ describe("TaskDetailsView", () => {
         deadline: "",
       })
     );
-    renderView("default", "retry01");
+    renderTask("default", "retry01");
     await heading("retry01");
 
     const next = fact("Next process at");
@@ -197,7 +181,7 @@ describe("TaskDetailsView", () => {
         timeout_seconds: 0,
       })
     );
-    renderView("default", "completed03");
+    renderTask("default", "completed03");
     await heading("completed03");
 
     expect(fact("Completed at")).toHaveTextContent("5m0s ago");
@@ -210,7 +194,7 @@ describe("TaskDetailsView", () => {
     mocked.getTaskInfo.mockResolvedValue(
       task({ id: "completed04", state: "completed", ttl_seconds: 0 })
     );
-    renderView("default", "completed04");
+    renderTask("default", "completed04");
     await heading("completed04");
 
     expect(fact("TTL")).toHaveTextContent("expired");
@@ -231,7 +215,7 @@ describe("TaskDetailsView", () => {
         last_failed_at: "2026-12-08T08:54:11Z",
       })
     );
-    renderView("default", "retry01");
+    renderTask("default", "retry01");
     await heading("retry01");
 
     const block = screen.getByRole("region", { name: "Last error" });
@@ -249,7 +233,7 @@ describe("TaskDetailsView", () => {
 
   it("has no last error block for a task that never failed", async () => {
     mocked.getTaskInfo.mockResolvedValue(task({}));
-    renderView("default", "pending01");
+    renderTask("default", "pending01");
     await heading("pending01");
 
     expect(screen.queryByRole("region", { name: "Last error" })).toBeNull();
@@ -259,7 +243,7 @@ describe("TaskDetailsView", () => {
 
   it("shows the payload pretty-printed, with its size and format", async () => {
     mocked.getTaskInfo.mockResolvedValue(task({}));
-    renderView("default", "pending01");
+    renderTask("default", "pending01");
     await heading("pending01");
 
     const payload = screen.getByRole("region", { name: "Payload" });
@@ -274,7 +258,7 @@ describe("TaskDetailsView", () => {
 
   it("highlights JSON in neutral colours, never a state's", async () => {
     mocked.getTaskInfo.mockResolvedValue(task({}));
-    renderView("default", "pending01");
+    renderTask("default", "pending01");
     await heading("pending01");
 
     const code = screen
@@ -304,7 +288,7 @@ describe("TaskDetailsView", () => {
         result: "done",
       })
     );
-    renderView("default", "completed04");
+    renderTask("default", "completed04");
     await heading("completed04");
 
     expect(screen.getByRole("region", { name: "Payload" })).toHaveTextContent(
@@ -319,7 +303,7 @@ describe("TaskDetailsView", () => {
     mocked.getTaskInfo.mockResolvedValue(
       task({ payload: "non-printable bytes" })
     );
-    renderView("default", "pending01");
+    renderTask("default", "pending01");
     await heading("pending01");
 
     const payload = screen.getByRole("region", { name: "Payload" });
@@ -345,7 +329,7 @@ describe("TaskDetailsView", () => {
       mocked.getTaskInfo.mockResolvedValue(
         task({ id: "retry01", state: "retry", error_message: "boom" })
       );
-      renderView("default", "retry01");
+      renderTask("default", "retry01");
       await heading("retry01");
 
       fireEvent.click(screen.getByRole("button", { name: "Copy task ID" }));
@@ -367,7 +351,7 @@ describe("TaskDetailsView", () => {
       mocked.getTaskInfo.mockResolvedValue(
         task({ id: "completed03", state: "completed", result: "done" })
       );
-      renderView("default", "completed03");
+      renderTask("default", "completed03");
       await heading("completed03");
 
       fireEvent.click(screen.getByRole("button", { name: "Copy result" }));
@@ -377,7 +361,7 @@ describe("TaskDetailsView", () => {
     it("says so when the clipboard refuses", async () => {
       writeText.mockRejectedValue(new Error("Write permission denied."));
       mocked.getTaskInfo.mockResolvedValue(task({}));
-      renderView("default", "pending01");
+      renderTask("default", "pending01");
       await heading("pending01");
 
       fireEvent.click(screen.getByRole("button", { name: "Copy task ID" }));
@@ -391,7 +375,7 @@ describe("TaskDetailsView", () => {
     mocked.getTaskInfo.mockResolvedValueOnce(
       task({ id: "active01", state: "active" })
     );
-    const client = renderView("default", "active01");
+    const client = renderTask("default", "active01");
     await heading("active01");
 
     mocked.getTaskInfo.mockRejectedValue(httpError(404, "task not found"));
@@ -421,7 +405,7 @@ describe("TaskDetailsView", () => {
   it("stops polling once the task is gone", async () => {
     setPollInterval(0.02);
     mocked.getTaskInfo.mockRejectedValue(httpError(404, "task not found"));
-    renderView("default", "active01");
+    renderTask("default", "active01");
     await screen.findByRole("heading", { name: "Task not found" });
     const calls = mocked.getTaskInfo.mock.calls.length;
 
@@ -434,7 +418,7 @@ describe("TaskDetailsView", () => {
     mocked.getTaskInfo.mockRejectedValue(
       httpError(500, "redis: connection refused")
     );
-    renderView("default", "pending01");
+    renderTask("default", "pending01");
 
     expect(await screen.findByRole("alert")).toHaveTextContent(
       "Could not load the task: redis: connection refused"
@@ -446,7 +430,7 @@ describe("TaskDetailsView", () => {
 
   it("keeps the task on screen when a later poll fails", async () => {
     mocked.getTaskInfo.mockResolvedValueOnce(task({}));
-    const client = renderView("default", "pending01");
+    const client = renderTask("default", "pending01");
     await heading("pending01");
 
     mocked.getTaskInfo.mockRejectedValue(
@@ -482,7 +466,7 @@ describe("TaskDetailsView", () => {
       ["completed", ["Delete"]],
     ])("offers the actions of a %s task", async (state, names) => {
       mocked.getTaskInfo.mockResolvedValue(task({ id: "t01", state }));
-      renderView("default", "t01");
+      renderTask("default", "t01");
       await heading("t01");
 
       expect(actionNames()).toEqual(names);
@@ -497,7 +481,7 @@ describe("TaskDetailsView", () => {
           task({ id: "retry01", state: "pending" })
         );
       });
-      renderView("default", "retry01");
+      renderTask("default", "retry01");
       await heading("retry01");
 
       fireEvent.click(screen.getByRole("button", { name: "Run" }));
@@ -519,7 +503,7 @@ describe("TaskDetailsView", () => {
       mocked.deleteRetryTask.mockImplementation(async () => {
         mocked.getTaskInfo.mockRejectedValue(httpError(404, "task not found"));
       });
-      renderView("default", "retry01");
+      renderTask("default", "retry01");
       await heading("retry01");
 
       fireEvent.click(screen.getByRole("button", { name: "Delete" }));
@@ -544,7 +528,7 @@ describe("TaskDetailsView", () => {
         task({ id: "active01", state: "active" })
       );
       mocked.cancelActiveTask.mockResolvedValue(undefined);
-      renderView("default", "active01");
+      renderTask("default", "active01");
       await heading("active01");
 
       fireEvent.click(screen.getByRole("button", { name: "Cancel" }));
@@ -563,7 +547,7 @@ describe("TaskDetailsView", () => {
       );
       mocked.runRetryTask.mockRejectedValue(httpError(500, "redis is down"));
       vi.spyOn(console, "error").mockImplementation(() => {});
-      renderView("default", "retry01");
+      renderTask("default", "retry01");
       await heading("retry01");
 
       fireEvent.click(screen.getByRole("button", { name: "Run" }));
@@ -578,7 +562,7 @@ describe("TaskDetailsView", () => {
       mocked.getTaskInfo.mockResolvedValue(
         task({ id: "retry01", state: "retry" })
       );
-      renderView("default", "retry01");
+      renderTask("default", "retry01");
       await heading("retry01");
 
       expect(actionNames()).toEqual([]);
@@ -593,7 +577,7 @@ describe("TaskDetailsView", () => {
     mocked.getTaskInfo.mockResolvedValue(
       task({ id: "active01", state: "active", next_process_at: "" })
     );
-    renderView("default", "active01");
+    renderTask("default", "active01");
     await heading("active01");
 
     expect(screen.queryByText("Next process at", { selector: "dt" })).toBeNull();
