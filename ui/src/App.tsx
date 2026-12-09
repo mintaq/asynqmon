@@ -1,5 +1,5 @@
 import React from "react";
-import { BrowserRouter, Routes, Route } from "react-router";
+import { BrowserRouter, Routes, Route, useSearchParams } from "react-router";
 import { styled, Theme, ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
 import AppBar from "@mui/material/AppBar";
@@ -38,6 +38,24 @@ import MetricsView from "./views/MetricsView";
 import PageNotFoundView from "./views/PageNotFoundView";
 import logoUrl from "./images/logo-color.svg";
 import logoDarkThemeUrl from "./images/logo-white.svg";
+// PROTOTYPE (#29), throwaway: ?variant=A|B|C swaps the whole UI for a
+// redesign variant; the switcher bar shows in dev only.
+import PrototypeApp from "./prototype/PrototypeApp";
+import PrototypeSwitcher, {
+  currentVariant,
+  prototypeEnabled,
+} from "./prototype/PrototypeSwitcher";
+
+function PrototypeGate({ children }: { children: React.ReactNode }) {
+  const [params] = useSearchParams();
+  if (!prototypeEnabled) return <>{children}</>;
+  return (
+    <>
+      {currentVariant(params) === "0" ? children : <PrototypeApp />}
+      <PrototypeSwitcher />
+    </>
+  );
+}
 
 const AppBarSpacer = styled("div")(({ theme }) => theme.mixins.toolbar);
 
@@ -77,6 +95,7 @@ export default function App() {
       {/* Inside ThemeProvider, so the snackbar follows the theme. */}
       <NotificationsProvider>
         <BrowserRouter basename={routerBasename(window.ROOT_PATH)}>
+          <PrototypeGate>
           <Box sx={{ display: "flex" }}>
             <AppBar
               position="absolute"
@@ -225,6 +244,7 @@ export default function App() {
               </Box>
             </Box>
           </Box>
+          </PrototypeGate>
         </BrowserRouter>
       </NotificationsProvider>
     </ThemeProvider>

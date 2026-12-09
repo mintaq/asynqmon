@@ -1,0 +1,78 @@
+// PROTOTYPE (#29), throwaway: one fixed colour per task state (#5), shared by
+// every variant: chips, dots, distribution bars and chart segments.
+import { TaskState } from "../types/taskState";
+import { ProtoMode } from "./theme";
+
+// A few hues, each in the steps the chips need (Tailwind's 50/200/500/700 for
+// light mode, 950/800/400/300 for dark mode).
+const hues = {
+  zinc: { l: ["#fafafa", "#e4e4e7", "#71717a", "#3f3f46"], d: ["#18181b", "#3f3f46", "#a1a1aa", "#d4d4d8"] },
+  blue: { l: ["#eff6ff", "#bfdbfe", "#3b82f6", "#1d4ed8"], d: ["#172554", "#1e40af", "#60a5fa", "#93c5fd"] },
+  sky: { l: ["#f0f9ff", "#bae6fd", "#0ea5e9", "#0369a1"], d: ["#082f49", "#075985", "#38bdf8", "#7dd3fc"] },
+  violet: { l: ["#f5f3ff", "#ddd6fe", "#8b5cf6", "#6d28d9"], d: ["#2e1065", "#5b21b6", "#a78bfa", "#c4b5fd"] },
+  amber: { l: ["#fffbeb", "#fde68a", "#f59e0b", "#b45309"], d: ["#451a03", "#92400e", "#fbbf24", "#fcd34d"] },
+  orange: { l: ["#fff7ed", "#fed7aa", "#f97316", "#c2410c"], d: ["#431407", "#9a3412", "#fb923c", "#fdba74"] },
+  red: { l: ["#fef2f2", "#fecaca", "#ef4444", "#b91c1c"], d: ["#450a0a", "#991b1b", "#f87171", "#fca5a5"] },
+  rose: { l: ["#fff1f2", "#fecdd3", "#f43f5e", "#be123c"], d: ["#4c0519", "#9f1239", "#fb7185", "#fda4af"] },
+  emerald: { l: ["#ecfdf5", "#a7f3d0", "#10b981", "#047857"], d: ["#022c22", "#065f46", "#34d399", "#6ee7b7"] },
+  teal: { l: ["#f0fdfa", "#99f6e4", "#14b8a6", "#0f766e"], d: ["#042f2e", "#115e59", "#2dd4bf", "#5eead4"] },
+} as const;
+
+export type Hue = keyof typeof hues;
+
+// TODO(you): pick the hue of each task state. This is the one colour
+// decision #5 fixes for good: the redesign, every chip and every chart will
+// use it. Until it's filled in, every state renders grey.
+//
+// Things to weigh:
+// - Which states need attention? retry (failing, will try again) and archived
+//   (gave up) are the two an operator scans for; should they share a family
+//   (amber/red) or be told apart at a glance (amber vs rose)?
+// - active is "running now": the accent blue makes it the loudest thing on
+//   screen; a different hue (sky, violet) keeps the accent for links/buttons.
+// - pending vs scheduled vs aggregating are all "waiting": close hues read as
+//   a group, distinct hues make the distribution bar easier to read.
+// - completed is the happy path: emerald, or zinc so it fades into the
+//   background?
+const stateHue: Record<TaskState, Hue> = {
+  active: "zinc",
+  pending: "zinc",
+  aggregating: "zinc",
+  scheduled: "zinc",
+  retry: "zinc",
+  archived: "zinc",
+  completed: "zinc",
+};
+
+export interface StateTone {
+  bg: string; // chip background
+  border: string; // chip border
+  solid: string; // dots, bars, chart segments
+  fg: string; // chip text
+}
+
+export function stateTone(state: string, mode: ProtoMode): StateTone {
+  const hue = hues[stateHue[state as TaskState] ?? "zinc"];
+  const [bg, border, solid, fg] = mode === "light" ? hue.l : hue.d;
+  return { bg, border, solid, fg };
+}
+
+export const taskStates: TaskState[] = [
+  "active",
+  "pending",
+  "aggregating",
+  "scheduled",
+  "retry",
+  "archived",
+  "completed",
+];
+
+export const stateLabel: Record<TaskState, string> = {
+  active: "Active",
+  pending: "Pending",
+  aggregating: "Aggregating",
+  scheduled: "Scheduled",
+  retry: "Retry",
+  archived: "Archived",
+  completed: "Completed",
+};
