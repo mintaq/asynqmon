@@ -48,6 +48,7 @@ export default function QueueSizeChart({ data }: Props) {
           axisLine={{ stroke: style.line }}
           tickLine={false}
           allowDecimals={false}
+          tickFormatter={style.countTickFormatter}
         />
         <YAxis
           type="category"
@@ -67,7 +68,7 @@ export default function QueueSizeChart({ data }: Props) {
             fill={theme.palette.taskStates[state].solid}
             stroke={theme.palette.background.paper}
             strokeWidth={1}
-            isAnimationActive={false}
+            {...style.bar}
           />
         ))}
       </BarChart>

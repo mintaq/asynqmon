@@ -46,6 +46,7 @@ export default function DailyStatsChart(props: Props) {
           axisLine={false}
           tickLine={false}
           allowDecimals={false}
+          tickFormatter={style.countTickFormatter}
         />
         <Tooltip {...style.tooltip} />
         <Bar
@@ -53,14 +54,14 @@ export default function DailyStatsChart(props: Props) {
           name="Succeeded"
           stackId="day"
           fill={theme.palette.taskStates.completed.solid}
-          isAnimationActive={false}
+          {...style.bar}
         />
         <Bar
           dataKey="failed"
           name="Failed"
           stackId="day"
           fill={theme.palette.error.main}
-          isAnimationActive={false}
+          {...style.bar}
         />
       </BarChart>
     </ResponsiveContainer>

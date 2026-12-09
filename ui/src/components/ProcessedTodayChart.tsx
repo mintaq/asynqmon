@@ -47,6 +47,7 @@ export default function ProcessedTodayChart({
           axisLine={false}
           tickLine={false}
           allowDecimals={false}
+          tickFormatter={style.countTickFormatter}
         />
         <Tooltip {...style.tooltip} />
         <Bar
@@ -54,14 +55,14 @@ export default function ProcessedTodayChart({
           name="Succeeded"
           stackId="queue"
           fill={theme.palette.taskStates.completed.solid}
-          isAnimationActive={false}
+          {...style.bar}
         />
         <Bar
           dataKey="failed"
           name="Failed"
           stackId="queue"
           fill={theme.palette.error.main}
-          isAnimationActive={false}
+          {...style.bar}
         />
       </BarChart>
     </ResponsiveContainer>
