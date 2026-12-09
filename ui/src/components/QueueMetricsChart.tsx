@@ -8,7 +8,7 @@ import Box from "@mui/material/Box";
 import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import WarningIcon from "@mui/icons-material/WarningAmberOutlined";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import {
   CartesianGrid,
   Line,
@@ -233,7 +233,7 @@ export default function QueueMetricsChart(props: Props) {
               color: "text.secondary",
             }}
           >
-            <WarningIcon sx={{ fontSize: iconSize("sm"), color: "warning.main" }} />
+            <ErrorOutlineIcon sx={{ fontSize: iconSize("sm"), color: "error.main" }} />
             Failed to get metrics data: {metrics.error}
           </Box>
         ) : (

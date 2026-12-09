@@ -72,9 +72,12 @@ function themeOptions(mode: ThemeMode): ThemeOptions {
       // There is one accent: anything that asks for secondary gets it too.
       secondary: { main: m.accentText },
       error: { main: m.error },
-      warning: { main: states.retry.solid },
-      info: { main: states.pending.solid },
-      success: { main: states.completed.solid },
+      // The design has one status colour, error. The task-state hues are
+      // for state data only, so MUI's other status colours are neutral (a
+      // warning is an error), never a state's.
+      warning: { main: m.error },
+      info: { main: m.accentText },
+      success: { main: m.text },
       background: { default: m.canvas, paper: m.surface, sunken: m.sunken },
       text: { primary: m.text, secondary: m.textMuted, disabled: m.textFaint },
       divider: m.border,

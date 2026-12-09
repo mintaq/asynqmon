@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { createAppTheme } from ".";
+import { ThemeMode } from "./tokens";
+
+const modes: ThemeMode[] = ["light", "dark"];
 
 // px of a rem size, with the browser's default 16px root.
 const px = (rem: string | number | undefined) => {
@@ -28,4 +31,20 @@ describe("app theme", () => {
     expect(px(typography.pxToRem(11))).toBe(11);
     expect(px(typography.pxToRem(13))).toBe(13);
   });
+
+  it.each(modes)(
+    "keeps the task-state hues off the status colours (%s)",
+    (mode) => {
+      const { palette } = createAppTheme(mode);
+      const stateColours = Object.values(palette.taskStates).flatMap((t) => [
+        t.bg,
+        t.border,
+        t.fg,
+        t.solid,
+      ]);
+      for (const status of [palette.warning, palette.info, palette.success]) {
+        expect(stateColours).not.toContain(status.main);
+      }
+    }
+  );
 });
