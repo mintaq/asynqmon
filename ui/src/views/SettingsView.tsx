@@ -4,9 +4,13 @@ import Slider from "@mui/material/Slider";
 import { Page, PageHeader, Panel } from "../components/shared/Panel";
 import Mono from "../components/shared/Mono";
 import SegmentedControl from "../components/SegmentedControl";
-import { rowsPerPageOptions } from "../components/TablePaginationActions";
 import { useNotify } from "../notifications";
-import { ThemePreference, useSettings, useUpdateSettings } from "../settings";
+import {
+  rowsPerPageOptions,
+  ThemePreference,
+  useSettings,
+  useUpdateSettings,
+} from "../settings";
 
 const themeOptions = [
   ["System", ThemePreference.SystemDefault],

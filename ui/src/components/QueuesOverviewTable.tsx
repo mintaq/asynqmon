@@ -13,19 +13,24 @@ import TableCell, { tableCellClasses } from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import TableSortLabel from "@mui/material/TableSortLabel";
 import Tooltip from "@mui/material/Tooltip";
 import { SxProps, Theme } from "@mui/material/styles";
-import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
 import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutlineOutlined";
 import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutlineOutlined";
 import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { Queue } from "../api";
 import { queueDetailsPath } from "../paths";
-import { SortDirection } from "../types/table";
 import DeleteQueueConfirmationDialog from "./DeleteQueueConfirmationDialog";
+import PausedBadge from "./shared/PausedBadge";
+import {
+  SortableHeaderCell,
+  SortValues,
+  useTableSort,
+} from "./shared/SortableTable";
 import StateDistribution from "./shared/StateDistribution";
 import { errorRate, formatCount } from "./queueFormat";
+import { numCellSx, visuallyHiddenSx } from "./tableStyles";
+import { iconSize } from "../theme";
 
 interface Props {
   queues: Queue[];
@@ -49,7 +54,7 @@ type SortKey =
 
 // The value each column sorts by. A queue that processed nothing has no
 // error rate and sorts below 0%.
-const sortValue: Record<SortKey, (q: Queue) => number | string> = {
+const sortValues: SortValues<SortKey, Queue> = {
   queue: (q) => q.queue,
   size: (q) => q.size,
   latency: (q) => q.latency_msec,
@@ -58,15 +63,6 @@ const sortValue: Record<SortKey, (q: Queue) => number | string> = {
   failed: (q) => q.failed,
   errorRate: (q) => (q.processed ? q.failed / q.processed : -1),
 };
-
-function compareBy(key: SortKey, dir: SortDirection) {
-  return (q1: Queue, q2: Queue) => {
-    const a = sortValue[key](q1);
-    const b = sortValue[key](q2);
-    const cmp = a < b ? -1 : a > b ? 1 : 0;
-    return dir === SortDirection.Asc ? cmp : -cmp;
-  };
-}
 
 // The columns after the distribution: numbers, right-aligned.
 const numberColumns: { key: SortKey; label: string; width: number }[] = [
@@ -78,24 +74,7 @@ const numberColumns: { key: SortKey; label: string; width: number }[] = [
   { key: "errorRate", label: "Err %", width: 80 },
 ];
 
-// A number cell: mono, right-aligned so the digits line up (as numCellSx in
-// tableStyles.ts, as an object so a cell can add its colour).
-const numSx = {
-  typography: "mono",
-  textAlign: "right",
-  fontVariantNumeric: "tabular-nums",
-} as const;
-
-const totalNumSx = { ...numSx, color: "text.secondary" } as const;
-
-const visuallyHiddenSx = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
+const totalNumSx = { ...numCellSx, color: "text.secondary" } as const;
 
 const tableSx: SxProps<Theme> = {
   minWidth: 960,
@@ -112,35 +91,10 @@ const iconButtonSx = {
 } as const;
 
 export default function QueuesOverviewTable(props: Props) {
-  // v0.7.2's sort: by queue name at first; clicking the sorted column flips
-  // the direction, clicking another sorts by it in the same direction.
-  const [sortBy, setSortBy] = useState<SortKey>("queue");
-  const [sortDir, setSortDir] = useState<SortDirection>(SortDirection.Asc);
+  // Sorted by queue name at first, as in v0.7.2.
+  const sort = useTableSort(sortValues, "queue");
   const [queueToDelete, setQueueToDelete] = useState<Queue | null>(null);
-
-  const sortClick = (key: SortKey) => () => {
-    if (key === sortBy) {
-      setSortDir(
-        sortDir === SortDirection.Asc ? SortDirection.Desc : SortDirection.Asc
-      );
-    } else {
-      setSortBy(key);
-    }
-  };
-  const sortHeader = (key: SortKey, label: string) => (
-    <TableSortLabel
-      active={sortBy === key}
-      direction={sortBy === key ? sortDir : SortDirection.Asc}
-      onClick={sortClick(key)}
-      IconComponent={KeyboardArrowDownIcon}
-      // Only the sorted column shows its arrow, so no header wraps.
-      hideSortIcon
-    >
-      {label}
-    </TableSortLabel>
-  );
-
-  const sorted = [...props.queues].sort(compareBy(sortBy, sortDir));
+  const sorted = sort.sort(props.queues);
   const sum = (f: (q: Queue) => number) =>
     props.queues.reduce((total, q) => total + f(q), 0);
   const total = {
@@ -156,22 +110,20 @@ export default function QueuesOverviewTable(props: Props) {
         <Table aria-label="Queues" sx={tableSx}>
           <TableHead>
             <TableRow>
-              <TableCell
-                sortDirection={sortBy === "queue" ? sortDir : false}
-                sx={{ width: "24%" }}
-              >
-                {sortHeader("queue", "Queue")}
-              </TableCell>
+              <SortableHeaderCell sort={sort} sortKey="queue" sx={{ width: "24%" }}>
+                Queue
+              </SortableHeaderCell>
               <TableCell sx={{ width: "36%" }}>State distribution</TableCell>
               {numberColumns.map((col) => (
-                <TableCell
+                <SortableHeaderCell
                   key={col.key}
+                  sort={sort}
+                  sortKey={col.key}
                   align="right"
-                  sortDirection={sortBy === col.key ? sortDir : false}
                   sx={{ width: col.width }}
                 >
-                  {sortHeader(col.key, col.label)}
-                </TableCell>
+                  {col.label}
+                </SortableHeaderCell>
               ))}
               {!window.READ_ONLY && (
                 <TableCell sx={{ width: 80 }}>
@@ -202,7 +154,7 @@ export default function QueuesOverviewTable(props: Props) {
                 Total
               </TableCell>
               <TableCell />
-              <TableCell sx={{ ...numSx, fontWeight: 500 }}>
+              <TableCell sx={{ ...numCellSx, fontWeight: 500 }}>
                 {formatCount(total.size)}
               </TableCell>
               <TableCell />
@@ -232,34 +184,6 @@ export default function QueuesOverviewTable(props: Props) {
   );
 }
 
-// PausedBadge marks a paused queue next to its name.
-function PausedBadge() {
-  return (
-    <Box
-      component="span"
-      sx={(theme) => ({
-        display: "inline-flex",
-        alignItems: "center",
-        flexShrink: 0,
-        height: 18,
-        px: 0.75,
-        borderRadius: `${theme.shell.radius.chip}px`,
-        border: 1,
-        borderColor: "borderStrong",
-        color: "text.secondary",
-        fontFamily: theme.typography.fontFamily,
-        fontSize: 11,
-        fontWeight: 600,
-        letterSpacing: "0.04em",
-        textTransform: "uppercase",
-        lineHeight: 1,
-      })}
-    >
-      Paused
-    </Box>
-  );
-}
-
 interface QueueRowProps {
   queue: Queue;
   requestPending: boolean;
@@ -284,7 +208,6 @@ function QueueRow({
             to={queueDetailsPath(q.queue)}
             sx={{
               typography: "mono",
-              fontSize: (theme) => theme.typography.body1.fontSize,
               fontWeight: 500,
               color: "text.primary",
               textDecoration: "none",
@@ -302,22 +225,22 @@ function QueueRow({
       <TableCell>
         <StateDistribution queue={q} />
       </TableCell>
-      <TableCell sx={{ ...numSx, fontWeight: 500 }}>
+      <TableCell sx={{ ...numCellSx, fontWeight: 500 }}>
         {formatCount(q.size)}
       </TableCell>
-      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+      <TableCell sx={{ ...numCellSx, color: "text.secondary" }}>
         {q.display_latency}
       </TableCell>
-      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+      <TableCell sx={{ ...numCellSx, color: "text.secondary" }}>
         {prettyBytes(q.memory_usage_bytes)}
       </TableCell>
-      <TableCell sx={numSx}>{formatCount(q.processed)}</TableCell>
+      <TableCell sx={numCellSx}>{formatCount(q.processed)}</TableCell>
       <TableCell
-        sx={{ ...numSx, color: q.failed ? "error.main" : "text.secondary" }}
+        sx={{ ...numCellSx, color: q.failed ? "error.main" : "text.secondary" }}
       >
         {formatCount(q.failed)}
       </TableCell>
-      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+      <TableCell sx={{ ...numCellSx, color: "text.secondary" }}>
         {errorRate(q.failed, q.processed)}
       </TableCell>
       {!window.READ_ONLY && (
@@ -333,7 +256,7 @@ function QueueRow({
                     disabled={requestPending}
                     sx={iconButtonSx}
                   >
-                    <PlayCircleOutlineIcon sx={{ fontSize: 17 }} />
+                    <PlayCircleOutlineIcon sx={{ fontSize: iconSize("md") }} />
                   </IconButton>
                 </span>
               </Tooltip>
@@ -347,7 +270,7 @@ function QueueRow({
                     disabled={requestPending}
                     sx={iconButtonSx}
                   >
-                    <PauseCircleOutlineIcon sx={{ fontSize: 17 }} />
+                    <PauseCircleOutlineIcon sx={{ fontSize: iconSize("md") }} />
                   </IconButton>
                 </span>
               </Tooltip>
@@ -361,7 +284,7 @@ function QueueRow({
                   disabled={requestPending}
                   sx={{ ...iconButtonSx, "&:hover": { color: "error.main" } }}
                 >
-                  <DeleteOutlineIcon sx={{ fontSize: 17 }} />
+                  <DeleteOutlineIcon sx={{ fontSize: iconSize("md") }} />
                 </IconButton>
               </span>
             </Tooltip>

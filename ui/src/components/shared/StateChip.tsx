@@ -4,6 +4,7 @@
 import Box from "@mui/material/Box";
 import { SxProps, Theme } from "@mui/material/styles";
 import { TaskState, taskStateLabel } from "../../types/taskState";
+import { formatCount } from "../queueFormat";
 
 export function StateDot({
   state,
@@ -68,7 +69,7 @@ export function StateChip({
       {taskStateLabel[state]}
       {count !== undefined && (
         <Box component="span" sx={{ typography: "mono", opacity: 0.8 }}>
-          {count.toLocaleString()}
+          {formatCount(count)}
         </Box>
       )}
     </Box>

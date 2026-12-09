@@ -2,6 +2,7 @@ import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
 import ContentCopyIcon from "@mui/icons-material/ContentCopy";
 import { useNotify } from "../../notifications";
+import { iconSize } from "../../theme";
 
 // CopyButton copies text to the clipboard and says whether it could. what
 // names the text in lower case ("task ID", "payload").
@@ -36,7 +37,7 @@ export default function CopyButton({
         onClick={copy}
         sx={{ p: 0.5, color: "text.secondary" }}
       >
-        <ContentCopyIcon sx={{ fontSize: 15 }} />
+        <ContentCopyIcon sx={{ fontSize: iconSize("sm") }} />
       </IconButton>
     </Tooltip>
   );

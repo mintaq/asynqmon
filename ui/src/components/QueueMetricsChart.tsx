@@ -8,7 +8,7 @@ import Box from "@mui/material/Box";
 import Tooltip from "@mui/material/Tooltip";
 import { useTheme } from "@mui/material/styles";
 import InfoOutlinedIcon from "@mui/icons-material/InfoOutlined";
-import WarningIcon from "@mui/icons-material/WarningAmberOutlined";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import {
   CartesianGrid,
   Line,
@@ -21,6 +21,8 @@ import {
 } from "recharts";
 import dayjs from "dayjs";
 import { PrometheusMetricsResponse } from "../api";
+import { MetricFormat, niceTicks } from "./metricFormats";
+import { iconSize, microFontSize, radius } from "../theme";
 
 // How a chart sums up its queues' latest values: the total (sizes, rates of
 // tasks) or the largest (error rate, latency).
@@ -33,7 +35,7 @@ interface Props {
   // Both in unix time (seconds).
   startTime: number;
   endTime: number;
-  format: (value: number) => string;
+  format: MetricFormat;
   aggregate: Aggregate;
   colorOf: (qname: string) => string;
   highlighted: string | null;
@@ -105,7 +107,7 @@ function Swatch({ color, qname }: { color: string; qname: string }) {
       sx={{
         width: 10,
         height: 3,
-        borderRadius: "1px",
+        borderRadius: radius("indicator"),
         flexShrink: 0,
         backgroundColor: color,
       }}
@@ -173,12 +175,22 @@ export default function QueueMetricsChart(props: Props) {
     () => toChartData(metrics, aggregate),
     [metrics, aggregate]
   );
+  // The y-axis ticks are ours, not recharts': round steps from 0, labelled
+  // with the decimals the step needs.
+  const yTicks = useMemo(
+    () =>
+      niceTicks(
+        Math.max(0, ...rows.flatMap((r) => queues.map((q) => r[q] ?? 0)))
+      ),
+    [rows, queues]
+  );
+  const yStep = yTicks[1] - yTicks[0];
   const span = props.endTime - props.startTime;
   const tickFormatter = (t: number) =>
     dayjs.unix(t).format(span > twoDays ? "MM-DD" : "HH:mm");
   const axisTick = {
     fill: theme.palette.text.secondary,
-    fontSize: 11,
+    fontSize: theme.typography.micro.fontSize,
     fontFamily: theme.typography.mono.fontFamily,
   };
   const dimmed = (qname: string) => highlighted !== null && highlighted !== qname;
@@ -203,14 +215,20 @@ export default function QueueMetricsChart(props: Props) {
           <InfoOutlinedIcon
             aria-label={props.description}
             aria-hidden={false}
-            sx={{ fontSize: 14, color: "text.secondary" }}
+            sx={{ fontSize: iconSize("xs"), color: "text.secondary" }}
           />
         </Tooltip>
         <Box sx={{ flex: 1 }} />
-        <Box sx={{ typography: "mono", fontSize: 13, fontWeight: 500 }}>
+        <Box
+          sx={(theme) => ({
+            ...theme.typography.mono,
+            fontSize: theme.typography.body1.fontSize,
+            fontWeight: 500,
+          })}
+        >
           {latest === null ? "—" : format(latest)}
         </Box>
-        <Box sx={{ typography: "caption", fontSize: 11, color: "text.secondary" }}>
+        <Box sx={{ typography: "micro", color: "text.secondary" }}>
           {aggregate === "max" ? "max now" : "total now"}
         </Box>
       </Box>
@@ -226,12 +244,14 @@ export default function QueueMetricsChart(props: Props) {
               color: "text.secondary",
             }}
           >
-            <WarningIcon sx={{ fontSize: 16, color: "warning.main" }} />
+            <ErrorOutlineIcon sx={{ fontSize: iconSize("sm"), color: "error.main" }} />
             Failed to get metrics data: {metrics.error}
           </Box>
         ) : (
           <ResponsiveContainer width="100%" height="100%">
-            <LineChart data={rows} margin={{ top: 4, right: 12, bottom: 0, left: 0 }}>
+            <LineChart data={rows} // The right margin fits half a time label, so a tick at the window's
+              // end is not cut off.
+              margin={{ top: 4, right: 20, bottom: 0, left: 0 }}>
               <CartesianGrid vertical={false} stroke={theme.palette.divider} />
               <XAxis
                 dataKey="timestamp"
@@ -244,7 +264,9 @@ export default function QueueMetricsChart(props: Props) {
                 minTickGap={28}
               />
               <YAxis
-                tickFormatter={format}
+                ticks={yTicks}
+                domain={[0, yTicks[yTicks.length - 1]]}
+                tickFormatter={(v: number) => format(v, yStep)}
                 tick={axisTick}
                 axisLine={false}
                 tickLine={false}
@@ -301,7 +323,7 @@ export default function QueueMetricsChart(props: Props) {
               alignItems: "center",
               gap: 0.75,
               typography: "mono",
-              fontSize: 11,
+              fontSize: microFontSize,
               color: highlighted === qname ? "text.primary" : "text.secondary",
               opacity: dimmed(qname) ? 0.45 : 1,
               cursor: "default",

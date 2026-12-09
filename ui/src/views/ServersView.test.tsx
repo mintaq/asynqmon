@@ -1,19 +1,8 @@
-import { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { AxiosError, AxiosHeaders } from "axios";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter } from "react-router";
-import { SettingsProvider } from "../settings";
-import { createAppTheme } from "../theme";
 import * as api from "../api";
+import { renderView } from "../testing";
 import ServersView from "./ServersView";
 
 vi.mock("../api");
@@ -32,20 +21,6 @@ async function serverRow(hostPID: string): Promise<HTMLElement> {
   return toggle.closest("tr")!;
 }
 
-function renderView(ui: ReactNode) {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>
-          <MemoryRouter initialEntries={["/servers"]}>{ui}</MemoryRouter>
-        </ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
-  );
-}
 
 const startedAt = new Date(Date.now() - 90_000).toISOString();
 
@@ -84,7 +59,7 @@ describe("ServersView", () => {
   it("shows a row per server with its status, queues and busy workers", async () => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [server] });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     const row = await serverRow("web-1:4242");
     expect(within(row).getByText("running")).toBeInTheDocument();
@@ -110,7 +85,7 @@ describe("ServersView", () => {
   it("opens every server to its running tasks, each linked to its details", async () => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [server] });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     const workers = await screen.findByRole("table", {
       name: "Active workers on web-1:4242",
@@ -144,7 +119,7 @@ describe("ServersView", () => {
       servers: [{ ...server, strict_priority_enabled: true }],
     });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     const priorities = await screen.findByRole("list", {
       name: "Queue priorities on web-1:4242",
@@ -157,12 +132,87 @@ describe("ServersView", () => {
     expect(screen.getByText(byTextContent("Strict priority on"))).toBeInTheDocument();
   });
 
+  describe("sorting, as in v0.7.2", () => {
+    const ago = (ms: number) => new Date(Date.now() - ms).toISOString();
+    const worker = server.active_workers[0];
+    const sortable: api.ServerInfo[] = [
+      {
+        ...server,
+        id: "a",
+        host: "web-2",
+        pid: 1,
+        start_time: ago(60_000),
+        status: "active",
+        queue_priorities: { default: 1 },
+        active_workers: [worker],
+      },
+      {
+        ...server,
+        id: "b",
+        host: "web-1",
+        pid: 20,
+        start_time: ago(7_200_000),
+        status: "stopped",
+        queue_priorities: { low: 1 },
+        active_workers: [worker, { ...worker, task_id: "t2" }],
+      },
+      {
+        ...server,
+        id: "c",
+        host: "web-1",
+        pid: 3,
+        start_time: ago(3_600_000),
+        status: "quiet",
+        queue_priorities: { critical: 6, low: 1 },
+        active_workers: [],
+      },
+    ];
+    const header = (name: string) =>
+      within(screen.getByRole("table", { name: "Worker servers" }))
+        .getAllByRole("columnheader", { name: new RegExp(`^${name}`) })[0];
+    // The servers' Host:PID, top to bottom.
+    const serverOrder = () =>
+      screen
+        .getAllByRole("button", { name: /^(Show|Hide) workers of / })
+        .map((b) => b.getAttribute("aria-label")!.split(" of ")[1]);
+
+    it("sorts by host and PID at first, and says so on the header", async () => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: sortable });
+      renderView(<ServersView />, { url: "/servers" });
+      await serverRow("web-2:1");
+      expect(serverOrder()).toEqual(["web-1:3", "web-1:20", "web-2:1"]);
+      expect(header("Host:PID")).toHaveAttribute("aria-sort", "ascending");
+      expect(header("Started")).not.toHaveAttribute("aria-sort");
+    });
+
+    it.each([
+      ["Host:PID", ["web-1:3", "web-1:20", "web-2:1"]],
+      ["Started", ["web-1:20", "web-1:3", "web-2:1"]],
+      ["Status", ["web-2:1", "web-1:3", "web-1:20"]],
+      ["Queues", ["web-1:3", "web-2:1", "web-1:20"]],
+      ["Workers busy", ["web-1:3", "web-2:1", "web-1:20"]],
+    ])("sorts by %s, and flips on a second click", async (column, order) => {
+      vi.mocked(api.listServers).mockResolvedValue({ servers: sortable });
+      renderView(<ServersView />, { url: "/servers" });
+      await serverRow("web-2:1");
+      if (column !== "Host:PID") {
+        fireEvent.click(within(header(column)).getByRole("button"));
+        expect(serverOrder()).toEqual(order);
+        expect(header(column)).toHaveAttribute("aria-sort", "ascending");
+        expect(header("Host:PID")).not.toHaveAttribute("aria-sort");
+      }
+      fireEvent.click(within(header(column)).getByRole("button"));
+      expect(serverOrder()).toEqual([...order].reverse());
+      expect(header(column)).toHaveAttribute("aria-sort", "descending");
+    });
+  });
+
   it("says when a server is idle", async () => {
     vi.mocked(api.listServers).mockResolvedValue({
       servers: [{ ...server, active_workers: [] }],
     });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     expect(await screen.findByText("Idle")).toBeInTheDocument();
   });
@@ -170,7 +220,7 @@ describe("ServersView", () => {
   it("says when no server is running", async () => {
     vi.mocked(api.listServers).mockResolvedValue({ servers: [] });
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     expect(await screen.findByText("No servers running")).toBeInTheDocument();
   });
@@ -186,7 +236,7 @@ describe("ServersView", () => {
       })
     );
 
-    renderView(<ServersView />);
+    renderView(<ServersView />, { url: "/servers" });
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(

@@ -22,10 +22,16 @@ import {
   ExpandedRow,
   ExpandToggle,
   SectionLabel,
-  TableMessage,
   expandableRowSx,
   toggleCellSx,
-} from "./ExpandableRow";
+} from "./shared/ExpandableRow";
+import { MessageRow } from "./shared/Message";
+import {
+  SortableHeaderCell,
+  SortValues,
+  useTableSort,
+} from "./shared/SortableTable";
+import { radius } from "../theme";
 
 const COLUMNS = 6;
 
@@ -61,11 +67,18 @@ function queuesByPriority(s: ServerInfo): [string, number][] {
   );
 }
 
-function sortServers(servers: ServerInfo[]): ServerInfo[] {
-  return [...servers].sort(
-    (s1, s2) => s1.host.localeCompare(s2.host) || s1.pid - s2.pid
-  );
-}
+type SortKey = "hostPID" | "started" | "status" | "queues" | "busy";
+
+// The value each column sorts by, as in v0.7.2: host then PID as a number,
+// start time, status, the queue names highest priority first, and the
+// number of busy workers.
+const sortValues: SortValues<SortKey, ServerInfo> = {
+  hostPID: (s) => `${s.host}\u0000${String(s.pid).padStart(10, "0")}`,
+  started: (s) => Date.parse(s.start_time),
+  status: (s) => s.status,
+  queues: (s) => queuesByPriority(s).map(([q]) => q).join(","),
+  busy: (s) => s.active_workers.length,
+};
 
 // ServerStatus is a neutral dot and the status: the accent is not a data
 // colour. asynq's "active" reads "running", so it is not taken for the
@@ -142,18 +155,18 @@ function BusyMeter({ server }: { server: ServerInfo }) {
               sx={{
                 width: 6,
                 height: 12,
-                borderRadius: "1px",
+                borderRadius: radius("indicator"),
                 bgcolor: i < busy ? "text.secondary" : "divider",
               }}
             />
           ))
         ) : (
-          <Box sx={{ width: 96, height: 6, borderRadius: "3px", bgcolor: "divider" }}>
+          <Box sx={{ width: 96, height: 6, borderRadius: radius("bar"), bgcolor: "divider" }}>
             <Box
               sx={{
                 width: `${total ? (busy / total) * 100 : 0}%`,
                 height: "100%",
-                borderRadius: "3px",
+                borderRadius: radius("bar"),
                 bgcolor: "text.secondary",
               }}
             />
@@ -194,9 +207,9 @@ function WorkersTable({ server }: { server: ServerInfo }) {
           </TableHead>
           <TableBody>
             {server.active_workers.length === 0 ? (
-              <TableMessage colSpan={5} title="Idle">
+              <MessageRow colSpan={5} title="Idle">
                 No task is running on this server right now.
-              </TableMessage>
+              </MessageRow>
             ) : (
               server.active_workers.map((w) => <WorkerRow key={w.task_id} worker={w} />)
             )}
@@ -276,7 +289,7 @@ function QueuePriorities({ server }: { server: ServerInfo }) {
               aria-hidden="true"
               sx={{
                 height: 4,
-                borderRadius: "2px",
+                borderRadius: radius("bar"),
                 bgcolor: "divider",
                 overflow: "hidden",
               }}
@@ -385,12 +398,13 @@ interface Props {
 }
 
 export default function ServersTable({ servers, loadError }: Props) {
+  const sort = useTableSort(sortValues, "hostPID");
   let body;
   if (loadError) {
     body = (
-      <TableMessage colSpan={COLUMNS} error>
+      <MessageRow colSpan={COLUMNS} error>
         Could not load servers: {loadError}
-      </TableMessage>
+      </MessageRow>
     );
   } else if (!servers) {
     body = (
@@ -402,13 +416,13 @@ export default function ServersTable({ servers, loadError }: Props) {
     );
   } else if (servers.length === 0) {
     body = (
-      <TableMessage colSpan={COLUMNS} title="No servers running">
+      <MessageRow colSpan={COLUMNS} title="No servers running">
         A worker server shows up here while it is connected to this Redis (it
         sends a heartbeat every few seconds).
-      </TableMessage>
+      </MessageRow>
     );
   } else {
-    body = sortServers(servers).map((s) => <ServerRow key={s.id} server={s} />);
+    body = sort.sort(servers).map((s) => <ServerRow key={s.id} server={s} />);
   }
   return (
     <TableContainer>
@@ -416,11 +430,21 @@ export default function ServersTable({ servers, loadError }: Props) {
         <TableHead>
           <TableRow>
             <TableCell sx={toggleCellSx} />
-            <TableCell>Host:PID</TableCell>
-            <TableCell>Started</TableCell>
-            <TableCell>Status</TableCell>
-            <TableCell>Queues (priority)</TableCell>
-            <TableCell align="right">Workers busy</TableCell>
+            <SortableHeaderCell sort={sort} sortKey="hostPID">
+              Host:PID
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="started">
+              Started
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="status">
+              Status
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="queues">
+              Queues (priority)
+            </SortableHeaderCell>
+            <SortableHeaderCell sort={sort} sortKey="busy" align="right">
+              Workers busy
+            </SortableHeaderCell>
           </TableRow>
         </TableHead>
         <TableBody>{body}</TableBody>

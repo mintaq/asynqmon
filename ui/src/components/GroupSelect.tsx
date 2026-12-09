@@ -8,6 +8,7 @@ import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { FixedSizeList, ListChildComponentProps } from "react-window";
 import { GroupInfo } from "../api";
+import { formatCount } from "./queueFormat";
 
 interface Props {
   selected: GroupInfo | null;
@@ -63,7 +64,7 @@ export default function GroupSelect(props: Props) {
             >
               <span>{option.group}</span>
               <Box component="span" sx={{ color: "text.secondary" }}>
-                {option.size.toLocaleString()}
+                {formatCount(option.size)}
               </Box>
             </Box>
           </li>

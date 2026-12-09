@@ -14,6 +14,7 @@ import {
   stringifyDuration,
   timeAgo,
 } from "../utils";
+import { microFontSize } from "../theme";
 
 export interface TaskColumn {
   key: string;
@@ -49,7 +50,7 @@ function TooltipPre({ children }: { children: ReactNode }) {
       sx={(theme) => ({
         m: 0,
         fontFamily: theme.typography.mono.fontFamily,
-        fontSize: theme.typography.pxToRem(11),
+        fontSize: microFontSize,
         maxHeight: 320,
         overflow: "hidden",
         whiteSpace: "pre-wrap",

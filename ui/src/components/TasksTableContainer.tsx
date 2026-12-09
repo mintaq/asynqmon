@@ -11,6 +11,8 @@ import { taskColumns } from "./taskColumns";
 import { queueDetailsPath } from "../paths";
 import { useQueueInfo } from "../hooks/queueQueries";
 import { TaskState, taskStateLabel, taskStates } from "../types/taskState";
+import { microFontSize } from "../theme";
+import { formatCount } from "./queueFormat";
 
 function StateTabs({
   qname,
@@ -68,7 +70,7 @@ function StateTabs({
               component="span"
               sx={(theme) => ({
                 typography: "mono",
-                fontSize: theme.typography.pxToRem(11),
+                fontSize: microFontSize,
                 fontWeight: 500,
                 minWidth: 20,
                 textAlign: "center",
@@ -81,7 +83,7 @@ function StateTabs({
                 color: count ? "text.primary" : "text.secondary",
               })}
             >
-              {count === undefined ? "·" : count.toLocaleString()}
+              {count === undefined ? "·" : formatCount(count)}
             </Box>
           </Box>
         );
@@ -111,7 +113,7 @@ export default function TasksTableContainer({ queue, selected }: Props) {
         <AggregatingTasksTableContainer queue={queue} />
       ) : (
         // Keyed by state: another tab starts on its first page with nothing
-        // selected.
+        // selected. TasksView keys this container by queue.
         <TasksTable
           key={selected}
           queue={queue}

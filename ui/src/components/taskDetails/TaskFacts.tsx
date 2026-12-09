@@ -16,6 +16,7 @@ import {
   timeAgo,
 } from "../../utils";
 import { Panel } from "../shared/Panel";
+import { microFontSize, radius } from "../../theme";
 
 // SectionLabel names a group of facts (Identity, Timing, Retries).
 function SectionLabel({ children }: { children: ReactNode }) {
@@ -24,7 +25,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
       component="h2"
       sx={{
         m: 0,
-        fontSize: 11,
+        fontSize: microFontSize,
         fontWeight: 600,
         letterSpacing: "0.06em",
         textTransform: "uppercase",
@@ -140,7 +141,7 @@ function RetryMeter({ retried, max }: { retried: number; max: number }) {
           flex: 1,
           maxWidth: 120,
           height: 4,
-          borderRadius: "2px",
+          borderRadius: radius("bar"),
           bgcolor: "divider",
           overflow: "hidden",
         }}
@@ -180,7 +181,6 @@ export default function TaskFacts({ task }: { task: TaskInfo }) {
             {task.queue}
           </Box>
         </Fact>
-        <Fact label="Group">{task.group || none}</Fact>
       </Section>
       <Section title="Timing">
         {/* Only the times that apply to the task's state. The task API

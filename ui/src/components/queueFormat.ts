@@ -1,4 +1,4 @@
-// Number formats of the Dashboard's totals and queue table.
+// Number formats: every count the UI shows, and the error rates.
 
 // formatCount is a task count with thousands separators.
 export function formatCount(n: number): string {

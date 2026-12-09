@@ -9,7 +9,9 @@ import LastPageIcon from "@mui/icons-material/LastPage";
 import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
 import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useId } from "react";
-import { rowsPerPageOptions } from "./TablePaginationActions";
+import { rowsPerPageOptions } from "../settings";
+import { iconSize } from "../theme";
+import { formatCount } from "./queueFormat";
 
 interface Props {
   count: number; // tasks in the list
@@ -19,7 +21,6 @@ interface Props {
   onRowsPerPageChange: (rowsPerPage: number) => void;
 }
 
-const num = (n: number) => n.toLocaleString();
 
 export default function TasksPagination({
   count,
@@ -82,13 +83,13 @@ export default function TasksPagination({
       </Select>
       <Box sx={{ flex: 1 }} />
       <Box component="span" sx={{ typography: "mono" }}>
-        {num(from)}–{num(to)} of {num(count)}
+        {formatCount(from)}–{formatCount(to)} of {formatCount(count)}
       </Box>
       <Box sx={{ display: "flex", gap: 0.25 }}>
-        {pageButton("First page", 0, page === 0, <FirstPageIcon sx={{ fontSize: 18 }} />)}
-        {pageButton("Previous page", page - 1, page === 0, <ChevronLeftIcon sx={{ fontSize: 18 }} />)}
-        {pageButton("Next page", page + 1, page >= lastPage, <ChevronRightIcon sx={{ fontSize: 18 }} />)}
-        {pageButton("Last page", lastPage, page >= lastPage, <LastPageIcon sx={{ fontSize: 18 }} />)}
+        {pageButton("First page", 0, page === 0, <FirstPageIcon sx={{ fontSize: iconSize("lg") }} />)}
+        {pageButton("Previous page", page - 1, page === 0, <ChevronLeftIcon sx={{ fontSize: iconSize("lg") }} />)}
+        {pageButton("Next page", page + 1, page >= lastPage, <ChevronRightIcon sx={{ fontSize: iconSize("lg") }} />)}
+        {pageButton("Last page", lastPage, page >= lastPage, <LastPageIcon sx={{ fontSize: iconSize("lg") }} />)}
       </Box>
     </Box>
   );

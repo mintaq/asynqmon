@@ -59,11 +59,10 @@ export function useQueueInfo(qname: string) {
   );
 }
 
-// useQueueNames is the queue names, for a breadcrumb menu or a queue filter.
-// With poll false it is fetched once on mount, as v0.7.2 did for the queue
-// page and task page breadcrumbs and the metrics filter; it still follows
-// any refetch of the list made elsewhere (another observer's poll, an
-// invalidateQueue).
+// useQueueNames is the queue names, for the Metrics queue filter and the 404
+// page's jump list. With poll false it is fetched once on mount, as v0.7.2
+// did for the metrics filter; it still follows any refetch of the list made
+// elsewhere (the sidebar's poll, an invalidateQueue).
 export function useQueueNames({ poll }: { poll: boolean }) {
   return useQueueList(poll, names);
 }

@@ -20,18 +20,16 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
-import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import PlayArrowOutlinedIcon from "@mui/icons-material/PlayArrowOutlined";
-import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
 import ConfirmDialog from "./shared/ConfirmDialog";
 import Mono from "./shared/Mono";
+import { MessageRow } from "./shared/Message";
 import { Panel } from "./shared/Panel";
 import StaleDataNotice from "./shared/StaleDataNotice";
 import { StateDot } from "./shared/StateChip";
 import TasksPagination from "./TasksPagination";
+import { taskActionMeta } from "./taskActionMeta";
 import { TaskColumn } from "./taskColumns";
 import { useTasksPage } from "../hooks/queueQueries";
 import {
@@ -47,7 +45,14 @@ import { TaskInfo } from "../api";
 import { taskDetailsPath } from "../paths";
 import { TaskState, taskStateLabel } from "../types/taskState";
 import { toErrorString } from "../utils";
-import { copyButtonClass, rowActionClass, taskRowSx } from "./tableStyles";
+import {
+  copyButtonClass,
+  rowActionClass,
+  taskRowSx,
+  visuallyHiddenSx,
+} from "./tableStyles";
+import { iconSize } from "../theme";
+import { formatCount } from "./queueFormat";
 
 interface Props {
   queue: string;
@@ -56,24 +61,6 @@ interface Props {
   group?: string; // the selected group, for taskState "aggregating" only
   columns: TaskColumn[]; // the columns after the ID
   toolbarStart?: ReactNode; // the toolbar's left end (search, group select)
-}
-
-// How each action looks, in the order the toolbars list them. Delete and
-// cancel turn red on hover.
-const actionMeta: Record<
-  TaskActionKind,
-  { label: string; Icon: typeof DeleteOutlineIcon; danger: boolean }
-> = {
-  run: { label: "Run", Icon: PlayArrowOutlinedIcon, danger: false },
-  archive: { label: "Archive", Icon: ArchiveOutlinedIcon, danger: false },
-  delete: { label: "Delete", Icon: DeleteOutlineIcon, danger: true },
-  cancel: { label: "Cancel", Icon: StopCircleOutlinedIcon, danger: true },
-};
-const displayOrder: TaskActionKind[] = ["run", "archive", "delete", "cancel"];
-
-function actionsOf(state: TaskState): TaskActionKind[] {
-  const kinds = taskActionKinds(state);
-  return displayOrder.filter((k) => kinds.includes(k));
 }
 
 // A confirmation the table is asking for.
@@ -85,7 +72,7 @@ interface ConfirmRequest {
 }
 
 const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  `${formatCount(n)} ${n === 1 ? one : many}`;
 
 export default function TasksTable(props: Props) {
   const { queue, taskState, columns } = props;
@@ -99,7 +86,7 @@ export default function TasksTable(props: Props) {
     state: taskState,
     group: props.group ?? "",
   };
-  const kinds = actionsOf(taskState);
+  const kinds = taskActionKinds(taskState);
   const batchAction = useBatchTaskAction(scope);
   const allAction = useAllTasksAction(scope);
   const readOnly = window.READ_ONLY;
@@ -153,7 +140,11 @@ export default function TasksTable(props: Props) {
             in {listName}?
           </>
         ),
-        body: "The selected tasks are removed from the queue. This can't be undone.",
+        body: `${
+          taskIds.length === 1
+            ? "The selected task is"
+            : `The ${formatCount(taskIds.length)} selected tasks are`
+        } removed from the queue. This can't be undone.`,
         confirmLabel: "Delete",
       },
       () =>
@@ -215,10 +206,8 @@ export default function TasksTable(props: Props) {
   let body: ReactNode;
   if (query.isError && !query.data) {
     body = (
-      <MessageRow colSpan={colSpan}>
-        <Box role="alert" sx={{ color: "error.main" }}>
-          Could not load tasks: {toErrorString(query.error)}
-        </Box>
+      <MessageRow colSpan={colSpan} error>
+        Could not load tasks: {toErrorString(query.error)}
       </MessageRow>
     );
   } else if (query.isPending) {
@@ -231,8 +220,26 @@ export default function TasksTable(props: Props) {
     ));
   } else if (tasks.length === 0) {
     body = (
-      <MessageRow colSpan={colSpan}>
-        <EmptyState state={taskState} queue={queue} group={props.group} />
+      <MessageRow
+        colSpan={colSpan}
+        mark={<StateDot state={taskState} size={8} />}
+        title={
+          taskState === "aggregating" ? (
+            <>
+              Group <Mono>{props.group}</Mono> is empty
+            </>
+          ) : (
+            `No ${taskState} tasks`
+          )
+        }
+      >
+        {taskState === "aggregating" ? (
+          "Its tasks have been run, archived or deleted."
+        ) : (
+          <>
+            Queue <Mono>{queue}</Mono> has nothing in this state right now.
+          </>
+        )}
       </MessageRow>
     );
   } else {
@@ -330,7 +337,7 @@ export default function TasksTable(props: Props) {
               ))}
               {!readOnly && (
                 <TableCell sx={{ width: kinds.length * 30 + 24 }}>
-                  <Box component="span" sx={visuallyHidden}>
+                  <Box component="span" sx={visuallyHiddenSx}>
                     Actions
                   </Box>
                 </TableCell>
@@ -369,78 +376,11 @@ export default function TasksTable(props: Props) {
   );
 }
 
-const checkboxSx = { p: 0.25, "& svg": { fontSize: 17 } };
-
-// Text for screen readers only (the actions column's header).
-const visuallyHidden = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
+const checkboxSx = { p: 0.25, "& svg": { fontSize: iconSize("md") } };
 
 // The action buttons and checkboxes sit inside a clickable row: a click on
 // them must not open the task.
 const stopPropagation = (e: React.MouseEvent) => e.stopPropagation();
-
-function MessageRow({
-  colSpan,
-  children,
-}: {
-  colSpan: number;
-  children: ReactNode;
-}) {
-  return (
-    <TableRow>
-      <TableCell colSpan={colSpan} sx={{ borderBottom: 0, py: 6, textAlign: "center" }}>
-        {children}
-      </TableCell>
-    </TableRow>
-  );
-}
-
-function EmptyState({
-  state,
-  queue,
-  group,
-}: {
-  state: TaskState;
-  queue: string;
-  group?: string;
-}) {
-  return (
-    <>
-      <Box
-        sx={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 1,
-          fontWeight: 500,
-        }}
-      >
-        <StateDot state={state} size={8} />
-        {state === "aggregating" ? (
-          <span>
-            Group <Mono>{group}</Mono> is empty
-          </span>
-        ) : (
-          `No ${state} tasks`
-        )}
-      </Box>
-      <Box sx={{ mt: 0.5, typography: "caption", color: "text.secondary" }}>
-        {state === "aggregating" ? (
-          "Its tasks have been run, archived or deleted."
-        ) : (
-          <>
-            Queue <Mono>{queue}</Mono> has nothing in this state right now.
-          </>
-        )}
-      </Box>
-    </>
-  );
-}
 
 // SelectionBar shows while rows are selected: how many, the batch actions,
 // and Clear. A running action shows a spinner in its button.
@@ -476,14 +416,14 @@ function SelectionBar({
       })}
     >
       <Box sx={{ typography: "mono", color: "primary.main", fontWeight: 600 }}>
-        {count.toLocaleString()}
+        {formatCount(count)}
       </Box>
       <Box sx={{ color: "text.secondary", mr: 0.5 }}>selected</Box>
       {kinds.map((kind) => (
         <Button
           key={kind}
           size="small"
-          color={actionMeta[kind].danger ? "error" : "inherit"}
+          color={taskActionMeta[kind].destructive ? "error" : "inherit"}
           disabled={pendingKind !== null}
           startIcon={
             pendingKind === kind ? (
@@ -493,7 +433,7 @@ function SelectionBar({
           onClick={() => onAction(kind)}
           sx={buttonSx}
         >
-          {actionMeta[kind].label}
+          {taskActionMeta[kind].label}
         </Button>
       ))}
       <Button
@@ -538,7 +478,7 @@ function AllActionsMenu({
           {pending ? (
             <CircularProgress size={18} color="inherit" />
           ) : (
-            <MoreHorizIcon sx={{ fontSize: 18 }} />
+            <MoreHorizIcon sx={{ fontSize: iconSize("lg") }} />
           )}
         </IconButton>
       </Tooltip>
@@ -551,7 +491,7 @@ function AllActionsMenu({
         slotProps={{ paper: { sx: { mt: 0.5, minWidth: 200 } } }}
       >
         {kinds.map((kind) => {
-          const { label, Icon, danger } = actionMeta[kind];
+          const { label, Icon, destructive } = taskActionMeta[kind];
           return (
             <MenuItem
               key={kind}
@@ -561,15 +501,15 @@ function AllActionsMenu({
                 setAnchor(null);
                 onAction(kind);
               }}
-              sx={{ gap: 1, color: danger ? "error.main" : undefined }}
+              sx={{ gap: 1, color: destructive ? "error.main" : undefined }}
             >
-              <Icon sx={{ fontSize: 17 }} />
+              <Icon sx={{ fontSize: iconSize("md") }} />
               {label} all{" "}
               <Box
                 component="span"
                 sx={{ typography: "mono", color: "text.secondary", ml: "auto" }}
               >
-                {count.toLocaleString()}
+                {formatCount(count)}
               </Box>
             </MenuItem>
           );
@@ -666,7 +606,7 @@ function TaskRow({
               }}
               sx={{ p: 0.25, flexShrink: 0, color: "text.secondary" }}
             >
-              <FileCopyOutlinedIcon sx={{ fontSize: 14 }} />
+              <FileCopyOutlinedIcon sx={{ fontSize: iconSize("xs") }} />
             </IconButton>
           </Tooltip>
         </Box>
@@ -695,7 +635,7 @@ function TaskRow({
             <RowActionProgress />
           ) : (
             kinds.map((kind) => {
-              const { label, Icon, danger } = actionMeta[kind];
+              const { label, Icon, destructive } = taskActionMeta[kind];
               return (
                 <Tooltip key={kind} title={label}>
                   {/* A disabled button fires no events; the span keeps the tooltip. */}
@@ -710,11 +650,11 @@ function TaskRow({
                         p: 0.5,
                         color: "text.secondary",
                         "&:hover": {
-                          color: danger ? "error.main" : "text.primary",
+                          color: destructive ? "error.main" : "text.primary",
                         },
                       }}
                     >
-                      <Icon sx={{ fontSize: 17 }} />
+                      <Icon sx={{ fontSize: iconSize("md") }} />
                     </IconButton>
                   </span>
                 </Tooltip>

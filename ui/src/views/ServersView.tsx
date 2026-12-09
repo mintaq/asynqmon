@@ -8,6 +8,7 @@ import { listServers } from "../api";
 import { queryKeys } from "../queryKeys";
 import { usePollIntervalMs } from "../hooks";
 import { toErrorString } from "../utils";
+import { formatCount } from "../components/queueFormat";
 
 export default function ServersView() {
   const pollIntervalMs = usePollIntervalMs();
@@ -24,10 +25,10 @@ export default function ServersView() {
     const capacity = servers.reduce((n, s) => n + s.concurrency, 0);
     subtitle = (
       <>
-        <Mono>{servers.length.toLocaleString()}</Mono> worker server
+        <Mono>{formatCount(servers.length)}</Mono> worker server
         {servers.length === 1 ? "" : "s"} ·{" "}
-        <Mono>{busy.toLocaleString()}</Mono> of{" "}
-        <Mono>{capacity.toLocaleString()}</Mono> workers busy
+        <Mono>{formatCount(busy)}</Mono> of{" "}
+        <Mono>{formatCount(capacity)}</Mono> workers busy
       </>
     );
   } else if (!error) {

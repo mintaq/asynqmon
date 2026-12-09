@@ -7,7 +7,6 @@ import Skeleton from "@mui/material/Skeleton";
 import { useTheme } from "@mui/material/styles";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import ShowChartOutlinedIcon from "@mui/icons-material/ShowChartOutlined";
-import prettyBytes from "pretty-bytes";
 import QueueMetricsChart, { Aggregate } from "../components/QueueMetricsChart";
 import MetricsFetchControls from "../components/MetricsFetchControls";
 import { Page, PageHeader, Panel } from "../components/shared/Panel";
@@ -17,27 +16,17 @@ import { currentUnixtime, toErrorString } from "../utils";
 import { getMetrics, MetricsResponse } from "../api";
 import { useQueueNames } from "../hooks/queueQueries";
 import { queryKeys } from "../queryKeys";
+import { iconSize } from "../theme";
+import { MetricFormat, metricFormats } from "../components/metricFormats";
 
 const ENDTIME_URL_PARAM_KEY = "end";
 const DURATION_URL_PARAM_KEY = "duration";
-
-// A count or a rate: whole numbers from 100 up, else at most two decimals.
-const formatNumber = (v: number) =>
-  Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : String(+v.toFixed(2));
-
-const formatBytes = (v: number) => {
-  try {
-    return prettyBytes(v);
-  } catch {
-    return v + "B";
-  }
-};
 
 interface ChartSpec {
   key: keyof MetricsResponse;
   title: string;
   description: string;
-  format?: (v: number) => string;
+  format?: MetricFormat;
   aggregate?: Aggregate;
 }
 
@@ -57,7 +46,7 @@ const charts: ChartSpec[] = [
     key: "error_rate",
     title: "Error rate",
     description: "Share of processed tasks that failed, over 5 minutes.",
-    format: (v) => `${(v * 100).toFixed(1)}%`,
+    format: metricFormats.percent,
     aggregate: "max",
   },
   {
@@ -70,7 +59,7 @@ const charts: ChartSpec[] = [
     title: "Queue latency",
     description:
       "Latency of queue, measured by the oldest pending task in the queue.",
-    format: (v) => `${v.toFixed(1)}s`,
+    format: metricFormats.seconds,
     aggregate: "max",
   },
   {
@@ -78,7 +67,7 @@ const charts: ChartSpec[] = [
     title: "Memory usage (approx)",
     description:
       "Memory usage by queue. Approximate value by sampling a few tasks in a queue.",
-    format: formatBytes,
+    format: metricFormats.bytes,
   },
   {
     key: "pending_tasks_by_queue",
@@ -236,7 +225,7 @@ function MetricsCharts() {
       {error && !data ? (
         <Panel>
           <Box role="alert" sx={{ display: "flex", alignItems: "center", gap: 1, p: 2 }}>
-            <ErrorOutlineIcon sx={{ fontSize: 18, color: "error.main" }} />
+            <ErrorOutlineIcon sx={{ fontSize: iconSize("lg"), color: "error.main" }} />
             <span>
               Could not load metrics:{" "}
               <Box component="span" sx={{ color: "text.secondary" }}>
@@ -263,7 +252,7 @@ function MetricsCharts() {
                   metrics={data[c.key]}
                   startTime={endTimeSec - durationSec}
                   endTime={endTimeSec}
-                  format={c.format ?? formatNumber}
+                  format={c.format ?? metricFormats.number}
                   aggregate={c.aggregate ?? "sum"}
                   colorOf={colorOf}
                   highlighted={highlighted}

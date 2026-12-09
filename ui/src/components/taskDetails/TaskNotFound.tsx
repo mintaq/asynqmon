@@ -5,6 +5,7 @@ import SearchOffIcon from "@mui/icons-material/SearchOff";
 import { paths, queueDetailsPath } from "../../paths";
 import { Panel } from "../shared/Panel";
 import Mono from "../shared/Mono";
+import { iconSize } from "../../theme";
 
 // TaskNotFound replaces the task once the API says it no longer exists.
 export default function TaskNotFound({
@@ -18,7 +19,7 @@ export default function TaskNotFound({
     <Panel sx={{ py: 7, px: 2, textAlign: "center" }}>
       <SearchOffIcon
         aria-hidden="true"
-        sx={{ fontSize: 28, color: "text.secondary" }}
+        sx={{ fontSize: iconSize("xl"), color: "text.secondary" }}
       />
       <Box component="h2" sx={{ typography: "h3", m: 0, mt: 1 }}>
         Task not found

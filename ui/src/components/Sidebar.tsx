@@ -1,6 +1,7 @@
 // Sidebar is the app's fixed left column (there is no top bar): the logo,
 // the screens, every queue as a jump list, and the poll interval at the
-// bottom. The current screen and queue have aria-current="page".
+// bottom. The current screen, or on a queue's pages the queue, has
+// aria-current="page".
 import { ReactNode } from "react";
 import { Link as RouterLink, useLocation } from "react-router";
 import Box from "@mui/material/Box";
@@ -17,9 +18,10 @@ import { Queue } from "../api";
 import { usePollIntervalMs } from "../hooks";
 import { useQueues } from "../hooks/queueQueries";
 import { paths, queueDetailsPath } from "../paths";
-import { isDarkTheme } from "../theme";
+import { iconSize, isDarkTheme, microFontSize, radius } from "../theme";
 import logoUrl from "../images/logo-color.svg";
 import logoDarkThemeUrl from "../images/logo-white.svg";
+import { formatCount } from "./queueFormat";
 
 interface NavEntry {
   to: string;
@@ -98,26 +100,30 @@ const itemSx = (current: boolean) =>
           top: 7,
           bottom: 7,
           width: 2,
-          borderRadius: "1px",
+          borderRadius: radius("indicator"),
           bgcolor: "accent",
         }
       : undefined,
   }) as const;
 
+// A queue's page shows Queues as current, but only the queue's own item
+// says so to a screen reader (ariaCurrent false): one current page.
 function NavItem({
   to,
   current,
+  ariaCurrent = current,
   children,
 }: {
   to: string;
   current: boolean;
+  ariaCurrent?: boolean;
   children: ReactNode;
 }) {
   return (
     <Box
       component={RouterLink}
       to={to}
-      aria-current={current ? "page" : undefined}
+      aria-current={ariaCurrent ? "page" : undefined}
       sx={{
         ...itemSx(current),
         gap: 1.25,
@@ -134,7 +140,7 @@ function SectionLabel({ children }: { children: ReactNode }) {
   return (
     <Box
       sx={{
-        fontSize: 11,
+        fontSize: microFontSize,
         fontWeight: 600,
         letterSpacing: "0.06em",
         textTransform: "uppercase",
@@ -172,7 +178,7 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
           <PauseIcon
             aria-label="paused"
             aria-hidden={false}
-            sx={{ fontSize: 13, color: "text.secondary" }}
+            sx={{ fontSize: iconSize("xs"), color: "text.secondary" }}
           />
         </Tooltip>
       )}
@@ -188,11 +194,11 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
                 component="span"
                 aria-label={`${queue[state]} ${state}`}
                 sx={{
-                  fontSize: 11,
+                  fontSize: microFontSize,
                   color: (theme) => theme.palette.taskStates[state].fg,
                 }}
               >
-                {queue[state].toLocaleString()}
+                {formatCount(queue[state])}
               </Box>
             </Tooltip>
           )
@@ -201,13 +207,13 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
         component="span"
         aria-label={`${queue.size} tasks`}
         sx={{
-          fontSize: 11,
+          fontSize: microFontSize,
           color: "text.secondary",
           minWidth: 18,
           textAlign: "right",
         }}
       >
-        {queue.size.toLocaleString()}
+        {formatCount(queue.size)}
       </Box>
     </Box>
   );
@@ -222,6 +228,7 @@ export default function Sidebar() {
   const currentQueue = pathname.startsWith("/queues/")
     ? decodeURIComponent(pathname.split("/")[2] ?? "")
     : null;
+  const queueIsCurrent = queues.some((q) => q.queue === currentQueue);
   return (
     <Box
       sx={{
@@ -254,8 +261,13 @@ export default function Sidebar() {
         sx={{ display: "flex", flexDirection: "column", gap: 0.25, pt: 0.5 }}
       >
         {navEntries().map(({ to, label, Icon, isCurrent }) => (
-          <NavItem key={to} to={to} current={isCurrent(pathname)}>
-            <Icon sx={{ fontSize: 17, opacity: 0.85 }} />
+          <NavItem
+            key={to}
+            to={to}
+            current={isCurrent(pathname)}
+            ariaCurrent={isCurrent(pathname) && !queueIsCurrent}
+          >
+            <Icon sx={{ fontSize: iconSize("md"), opacity: 0.85 }} />
             {label}
           </NavItem>
         ))}
@@ -285,7 +297,7 @@ export default function Sidebar() {
           px: 2.25,
           py: 1.25,
           typography: "mono",
-          fontSize: 11,
+          fontSize: microFontSize,
           color: "text.secondary",
         }}
       >

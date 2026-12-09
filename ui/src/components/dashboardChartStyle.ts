@@ -9,7 +9,7 @@ export function useDashboardChartStyle() {
   return {
     tick: {
       fill: palette.text.secondary,
-      fontSize: 11,
+      fontSize: typography.micro.fontSize,
       fontFamily: typography.mono.fontFamily,
     },
     line: palette.divider,

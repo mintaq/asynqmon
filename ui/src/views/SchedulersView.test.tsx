@@ -1,19 +1,10 @@
 import { ReactNode } from "react";
 import { afterEach, describe, expect, it, vi } from "vitest";
-import {
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter, useLocation } from "react-router";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
+import { useLocation } from "react-router";
 import { AxiosError, AxiosHeaders } from "axios";
-import { SettingsProvider } from "../settings";
-import { createAppTheme } from "../theme";
 import * as api from "../api";
+import { renderView } from "../testing";
 import SchedulersView from "./SchedulersView";
 
 vi.mock("../api");
@@ -24,21 +15,13 @@ function LocationProbe() {
   return <div data-testid="location">{location.pathname + location.search}</div>;
 }
 
-function renderView(ui: ReactNode, url = "/schedulers") {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  return render(
-    <QueryClientProvider client={client}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>
-          <MemoryRouter initialEntries={[url]}>
-            {ui}
-            <LocationProbe />
-          </MemoryRouter>
-        </ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
+function renderSchedulers(ui: ReactNode, url = "/schedulers") {
+  return renderView(
+    <>
+      {ui}
+      <LocationProbe />
+    </>,
+    { url }
   );
 }
 
@@ -86,7 +69,7 @@ describe("SchedulersView", () => {
       entries: [entry, soonerEntry],
     });
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
 
     await screen.findByText("@every 30s");
     const table = screen.getByRole("table", { name: "Scheduler entries" });
@@ -111,6 +94,51 @@ describe("SchedulersView", () => {
     ).toBeInTheDocument();
   });
 
+  describe("sorting, as in v0.7.2", () => {
+    const header = (name: string) =>
+      screen.getByRole("columnheader", { name: new RegExp(`^${name}`) });
+    // The entries' task types, top to bottom.
+    const typeOrder = () =>
+      screen
+        .getAllByRole("button", { name: /^(Show|Hide) enqueue history of / })
+        .map((b) => b.getAttribute("aria-label")!.split(" of ")[1]);
+
+    it("sorts by next enqueue at first, and says so on the header", async () => {
+      vi.mocked(api.listSchedulerEntries).mockResolvedValue({
+        entries: [entry, soonerEntry],
+      });
+      renderSchedulers(<SchedulersView />);
+      await screen.findByText("@every 30s");
+      expect(typeOrder()).toEqual(["catalog:sync", "report:daily"]);
+      expect(header("Next")).toHaveAttribute("aria-sort", "ascending");
+      expect(header("Entry ID")).not.toHaveAttribute("aria-sort");
+    });
+
+    it.each([
+      ["Entry ID", ["report:daily", "catalog:sync"]],
+      ["Spec", ["report:daily", "catalog:sync"]],
+      ["Type", ["catalog:sync", "report:daily"]],
+      ["Payload", ["report:daily", "catalog:sync"]],
+      ["Options", ["catalog:sync", "report:daily"]],
+      // report:daily was never enqueued: before any time.
+      ["Previous", ["report:daily", "catalog:sync"]],
+    ])("sorts by %s, and flips on a second click", async (column, order) => {
+      vi.mocked(api.listSchedulerEntries).mockResolvedValue({
+        entries: [entry, soonerEntry],
+      });
+      renderSchedulers(<SchedulersView />);
+      await screen.findByText("@every 30s");
+
+      fireEvent.click(within(header(column)).getByRole("button"));
+      expect(typeOrder()).toEqual(order);
+      expect(header(column)).toHaveAttribute("aria-sort", "ascending");
+      expect(header("Next")).not.toHaveAttribute("aria-sort");
+      fireEvent.click(within(header(column)).getByRole("button"));
+      expect(typeOrder()).toEqual([...order].reverse());
+      expect(header(column)).toHaveAttribute("aria-sort", "descending");
+    });
+  });
+
   it("shows the error when the entries can't be fetched", async () => {
     vi.mocked(api.listSchedulerEntries).mockRejectedValue(
       new AxiosError("Request failed", "ERR_BAD_RESPONSE", undefined, null, {
@@ -122,7 +150,7 @@ describe("SchedulersView", () => {
       })
     );
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
 
     await waitFor(() =>
       expect(screen.getByRole("alert")).toHaveTextContent(
@@ -134,7 +162,7 @@ describe("SchedulersView", () => {
   it("says when there are no entries", async () => {
     vi.mocked(api.listSchedulerEntries).mockResolvedValue({ entries: [] });
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
 
     expect(
       await screen.findByText("No scheduler entries")
@@ -150,7 +178,7 @@ describe("SchedulersView", () => {
       ],
     });
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
     fireEvent.click(
       await screen.findByRole("button", {
         name: "Show enqueue history of report:daily",
@@ -159,11 +187,9 @@ describe("SchedulersView", () => {
 
     expect(await historyTaskIds("newer")).toEqual(["newer", "older"]);
     expect(api.listSchedulerEnqueueEvents).toHaveBeenCalledWith("entry1");
-    // Each task links to its details, in the queue the entry enqueues to.
-    expect(screen.getByRole("link", { name: "newer" })).toHaveAttribute(
-      "href",
-      "/queues/reports/tasks/newer"
-    );
+    // Plain text, as in v0.7.2: the task may be long gone, and its queue
+    // is only a guess from the entry's options.
+    expect(screen.queryByRole("link", { name: "newer" })).toBeNull();
     expect(location()).toBe("/schedulers?entry=entry1");
     const definition = screen.getByRole("region", {
       name: "Definition of report:daily",
@@ -189,7 +215,7 @@ describe("SchedulersView", () => {
       events: [{ task_id: "first", enqueued_at: "2026-12-08T10:00:00Z" }],
     });
 
-    renderView(<SchedulersView />, "/schedulers?entry=entry1");
+    renderSchedulers(<SchedulersView />, "/schedulers?entry=entry1");
 
     expect(await historyTaskIds("first")).toEqual(["first"]);
     expect(
@@ -215,7 +241,7 @@ describe("SchedulersView", () => {
         ],
       });
 
-    renderView(<SchedulersView />);
+    renderSchedulers(<SchedulersView />);
     const toggle = await screen.findByRole("button", {
       name: /enqueue history of report:daily/,
     });

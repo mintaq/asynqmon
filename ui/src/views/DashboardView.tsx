@@ -1,29 +1,21 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
-import ToggleButton, { toggleButtonClasses } from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import {
-  DailyStat,
-  deleteQueue,
-  listQueueStats,
-  Queue,
-  pauseQueue,
-  resumeQueue,
-} from "../api";
+import { DailyStat, listQueueStats, Queue } from "../api";
 import { queryKeys } from "../queryKeys";
-import { invalidateQueue } from "../queryClient";
-import { useNotify } from "../notifications";
-import { logRequestError, toErrorString } from "../utils";
+import { toErrorString } from "../utils";
+import { useQueueActions } from "../hooks/queueActions";
 import { DailyStatsKey, useSettings, useUpdateSettings } from "../settings";
 import QueueSizeChart from "../components/QueueSizeChart";
 import QueuesOverviewTable from "../components/QueuesOverviewTable";
 import { useQueues } from "../hooks/queueQueries";
 import DailyStatsChart from "../components/DailyStatsChart";
+import ProcessedTodayChart from "../components/ProcessedTodayChart";
+import SegmentedControl from "../components/SegmentedControl";
 import QueueTotals from "../components/QueueTotals";
 import { Page, PageHeader, Panel } from "../components/shared/Panel";
+import Message from "../components/shared/Message";
 import StaleDataNotice from "../components/shared/StaleDataNotice";
 import { StateDot } from "../components/shared/StateChip";
 import { taskStateLabel, taskStates } from "../types/taskState";
@@ -70,62 +62,19 @@ function isSameUTCDate(ts1: string, ts2: string): boolean {
   );
 }
 
-type QueueAction = "pause" | "resume" | "delete";
-
-const queueActions: Record<
-  QueueAction,
-  { run: (qname: string) => Promise<void>; done: string }
-> = {
-  pause: { run: pauseQueue, done: "paused" },
-  resume: { run: resumeQueue, done: "resumed" },
-  delete: { run: deleteQueue, done: "deleted" },
-};
-
-// useQueueActions runs pause, resume and delete on a queue. pendingQueues
-// lists the queues with a request in flight, from the click until the queue
-// list has been refetched, so their buttons can't fire twice.
-function useQueueActions() {
-  const notify = useNotify();
-  const [pendingQueues, setPendingQueues] = useState<string[]>([]);
-  const mutation = useMutation({
-    mutationFn: ({ action, qname }: { action: QueueAction; qname: string }) =>
-      queueActions[action].run(qname),
-    onMutate: ({ qname }) => {
-      setPendingQueues((qs) => [...qs, qname]);
-    },
-    onSuccess: (_data, { action, qname }) => {
-      notify(`Queue "${qname}" ${queueActions[action].done}`);
-      // Returned, so the queue stays pending until the list shows the change.
-      return invalidateQueue(qname);
-    },
-    onError: (error, { action, qname }) => {
-      logRequestError(`${action} queue ${qname}`, error);
-      notify(`Could not ${action} queue "${qname}": ${toErrorString(error)}`, {
-        error: true,
-      });
-    },
-    onSettled: (_data, _error, { qname }) => {
-      setPendingQueues((qs) => qs.filter((q) => q !== qname));
-    },
-  });
-  const run = (action: QueueAction) => (qname: string) => {
-    if (pendingQueues.includes(qname)) return;
-    mutation.mutate({ action, qname });
-  };
-  return {
-    pendingQueues,
-    pause: run("pause"),
-    resume: run("resume"),
-    remove: run("delete"),
-  };
-}
-
-// The day ranges of the processed chart, as saved in Settings.
-const dailyRanges: { key: DailyStatsKey; label: string; days: number }[] = [
-  { key: "last-7d", label: "7d", days: 7 },
-  { key: "last-30d", label: "30d", days: 30 },
-  { key: "last-90d", label: "90d", days: 90 },
+// The ranges of the processed chart, as saved in Settings: today by queue
+// (v0.7.2's "today"), or the last 7, 30 or 90 days.
+const chartRanges: readonly (readonly [label: string, key: DailyStatsKey])[] = [
+  ["Today", "today"],
+  ["7d", "last-7d"],
+  ["30d", "last-30d"],
+  ["90d", "last-90d"],
 ];
+const rangeDays: Record<Exclude<DailyStatsKey, "today">, number> = {
+  "last-7d": 7,
+  "last-30d": 30,
+  "last-90d": 90,
+};
 
 function DailyStatsLegend() {
   const item = { display: "flex", alignItems: "center", gap: 0.75 } as const;
@@ -151,44 +100,6 @@ function DailyStatsLegend() {
         />
         Failed
       </Box>
-    </Box>
-  );
-}
-
-// PanelMessage fills a panel that has nothing to show: no queue yet, or the
-// load error when the list never arrived (role="alert").
-function PanelMessage({
-  title,
-  error = false,
-  children,
-}: {
-  title?: string;
-  error?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Box
-      role={error ? "alert" : undefined}
-      sx={{
-        display: "flex",
-        alignItems: "flex-start",
-        gap: 1,
-        px: 2,
-        py: 3,
-        color: "text.secondary",
-      }}
-    >
-      {error && (
-        <ErrorOutlineIcon sx={{ fontSize: 17, color: "error.main", mt: "1px" }} />
-      )}
-      <div>
-        {title && (
-          <Box sx={{ color: "text.primary", fontWeight: 600, mb: 0.5 }}>
-            {title}
-          </Box>
-        )}
-        {children}
-      </div>
     </Box>
   );
 }
@@ -249,10 +160,12 @@ export default function DashboardView() {
     statsQuery.refetch
   );
 
-  // "today" was v0.7.2's bar chart of today's counts by queue, which the
-  // totals strip and the table now show; a saved "today" shows 7 days.
-  const range = dailyStatsKey === "today" ? "last-7d" : dailyStatsKey;
   const queueStats = withTodayFrom(queues, statsQuery.data?.stats ?? {});
+  const processedToday = queues.map((q) => ({
+    queue: q.queue,
+    succeeded: q.processed - q.failed,
+    failed: q.failed,
+  }));
   const actions = useQueueActions();
   const pausedCount = queues.filter((q) => q.paused).length;
 
@@ -280,15 +193,15 @@ export default function DashboardView() {
         )}
         {queuesQuery.isPending && <TableSkeleton />}
         {queuesQuery.isError && !queuesQuery.data && (
-          <PanelMessage error>
+          <Message error>
             Could not retrieve queues live data:{" "}
             {toErrorString(queuesQuery.error)}
-          </PanelMessage>
+          </Message>
         )}
         {queues.length === 0 && queuesQuery.data && (
-          <PanelMessage title="No queues yet">
+          <Message title="No queues yet">
             A queue appears here once a task is enqueued to it.
-          </PanelMessage>
+          </Message>
         )}
         {queues.length > 0 && (
           <QueuesOverviewTable
@@ -314,38 +227,29 @@ export default function DashboardView() {
             </Box>
           </Panel>
           <Panel
-            title="Processed / failed per day"
+            title={
+              dailyStatsKey === "today"
+                ? "Processed / failed today"
+                : "Processed / failed per day"
+            }
             actions={
-              <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={range}
-                onChange={(_, key: DailyStatsKey | null) => {
-                  if (key) updateSettings({ dailyStatsChartType: key });
-                }}
+              <SegmentedControl
                 aria-label="Days shown"
-                sx={(theme) => ({
-                  [`& .${toggleButtonClasses.root}`]: {
-                    ...theme.typography.mono,
-                    py: 0.125,
-                    px: 1,
-                    lineHeight: 1.6,
-                  },
-                })}
-              >
-                {dailyRanges.map((r) => (
-                  <ToggleButton key={r.key} value={r.key}>
-                    {r.label}
-                  </ToggleButton>
-                ))}
-              </ToggleButtonGroup>
+                options={chartRanges}
+                value={dailyStatsKey}
+                onChange={(key) => updateSettings({ dailyStatsChartType: key })}
+              />
             }
           >
             <Box sx={{ p: 1.5, pt: 2 }}>
-              <DailyStatsChart
-                data={queueStats}
-                numDays={dailyRanges.find((r) => r.key === range)!.days}
-              />
+              {dailyStatsKey === "today" ? (
+                <ProcessedTodayChart data={processedToday} />
+              ) : (
+                <DailyStatsChart
+                  data={queueStats}
+                  numDays={rangeDays[dailyStatsKey]}
+                />
+              )}
               <DailyStatsLegend />
             </Box>
           </Panel>

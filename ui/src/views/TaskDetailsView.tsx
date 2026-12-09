@@ -25,12 +25,21 @@ import LastError from "../components/taskDetails/LastError";
 import TaskActionButtons from "../components/taskDetails/TaskActionButtons";
 import TaskFacts from "../components/taskDetails/TaskFacts";
 import TaskNotFound from "../components/taskDetails/TaskNotFound";
+import { iconSize } from "../theme";
 
 // The API answers 404 when the task, or its queue, no longer exists: a task
 // that was processed (and not retained), whose retention expired, or that was
 // deleted while this page was open.
 function isNotFound(error: AxiosError | null): boolean {
   return error?.response?.status === 404;
+}
+
+// hasActions tells whether the header offers the state's actions. An
+// aggregating task's actions are routed through its group, which the task
+// API doesn't return: they are offered on the queue page's aggregating tab,
+// which lists each group's tasks.
+function hasActions(state: TaskState): boolean {
+  return !window.READ_ONLY && state !== "aggregating";
 }
 
 // BackLink leads to the queue, on the tab of the task's state once known.
@@ -50,7 +59,7 @@ function BackLink({ qname, state }: { qname: string; state?: TaskState }) {
         "&:hover": { color: "text.primary" },
       }}
     >
-      <ArrowBackIcon aria-hidden="true" sx={{ fontSize: 14, mr: 0.5 }} />
+      <ArrowBackIcon aria-hidden="true" sx={{ fontSize: iconSize("xs"), mr: 0.5 }} />
       <Box component="span" sx={{ typography: "mono" }}>
         {qname}
       </Box>
@@ -75,13 +84,10 @@ export default function TaskDetailsView() {
       isNotFound(query.state.error) ? false : pollIntervalMs,
   });
   // The actions act on the task's current state. Before the task has loaded
-  // there are no buttons, so the placeholder state is never acted on.
+  // there are no buttons, so the placeholder state is never acted on. An
+  // aggregating task has none either (see hasActions), so no group is needed.
   const action = useTaskAction(
-    {
-      qname,
-      state: (data?.state ?? "pending") as TaskState,
-      group: data?.group ?? "",
-    },
+    { qname, state: (data?.state ?? "pending") as TaskState, group: "" },
     taskId
   );
   const pendingKind = action.isPending ? action.variables?.kind : undefined;
@@ -152,7 +158,7 @@ export default function TaskDetailsView() {
           </Box>
         )}
         <Box sx={{ flex: 1 }} />
-        {state && !window.READ_ONLY && (
+        {state && hasActions(state) && (
           <TaskActionButtons
             taskId={taskId}
             state={state}

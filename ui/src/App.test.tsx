@@ -156,6 +156,11 @@ describe("App", () => {
     fireEvent.click(links[1]);
     expect(links[1]).toHaveAttribute("aria-current", "page");
     expect(links[0]).not.toHaveAttribute("aria-current");
+    // One current page in the sidebar: the queue, not also the Queues screen.
+    const main = screen.getByRole("navigation", { name: "Main" });
+    expect(within(main).getByRole("link", { name: "Queues" })).not.toHaveAttribute(
+      "aria-current"
+    );
   });
 
   it("says how often it polls", () => {

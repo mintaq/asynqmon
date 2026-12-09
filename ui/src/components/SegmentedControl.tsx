@@ -1,6 +1,7 @@
 // SegmentedControl is a row of joined buttons of which one is chosen: the
-// Settings choices (theme, rows per page) and the Metrics time windows. Each
-// button has aria-pressed; value null chooses none (a custom Metrics window).
+// Settings choices (theme, rows per page), the Dashboard's processed chart
+// range and the Metrics time windows. Each button has aria-pressed; value
+// null chooses none (a custom Metrics window).
 import ToggleButton, { toggleButtonClasses } from "@mui/material/ToggleButton";
 import ToggleButtonGroup, {
   toggleButtonGroupClasses,

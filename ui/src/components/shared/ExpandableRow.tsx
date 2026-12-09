@@ -1,7 +1,7 @@
 // The parts of a table whose rows open in place (the servers and scheduler
 // entries tables): the chevron toggle, the sunken details row under an open
-// row, section labels inside it, and the one-cell message a table shows
-// instead of rows (empty, failed).
+// row, and section labels inside it. Such a table shows a MessageRow
+// (./Message) instead of rows when it has none.
 import { ReactNode } from "react";
 import Box from "@mui/material/Box";
 import IconButton from "@mui/material/IconButton";
@@ -9,6 +9,7 @@ import TableCell from "@mui/material/TableCell";
 import TableRow from "@mui/material/TableRow";
 import { SxProps, Theme } from "@mui/material/styles";
 import KeyboardArrowRightIcon from "@mui/icons-material/KeyboardArrowRight";
+import { iconSize } from "../../theme";
 
 // The width of the toggle column, the first of an expandable table.
 export const toggleCellSx: SxProps<Theme> = { width: 36, px: 0, textAlign: "center" };
@@ -43,7 +44,7 @@ export function ExpandToggle({
     >
       <KeyboardArrowRightIcon
         sx={{
-          fontSize: 18,
+          fontSize: iconSize("lg"),
           color: "text.secondary",
           transition: "transform 120ms",
           transform: open ? "rotate(90deg)" : "none",
@@ -91,50 +92,5 @@ export function SectionLabel({ children }: { children: ReactNode }) {
     >
       {children}
     </Box>
-  );
-}
-
-// TableMessage stands in for a table's rows: nothing to show (a title and
-// a line of explanation), or the load error when there is no data at all.
-export function TableMessage({
-  colSpan,
-  title,
-  error,
-  children,
-}: {
-  colSpan: number;
-  title?: ReactNode;
-  error?: boolean;
-  children?: ReactNode;
-}) {
-  return (
-    <TableRow>
-      <TableCell colSpan={colSpan} sx={{ height: "auto", borderBottom: 0 }}>
-        {error ? (
-          <Box role="alert" sx={{ py: 1.5, color: "error.main" }}>
-            {children}
-          </Box>
-        ) : (
-          <Box sx={{ py: 5, textAlign: "center", color: "text.secondary" }}>
-            {title && (
-              <Box sx={{ fontWeight: 600, color: "text.primary" }}>{title}</Box>
-            )}
-            {children && (
-              <Box
-                sx={{
-                  mt: 0.5,
-                  typography: "caption",
-                  maxWidth: 480,
-                  mx: "auto",
-                  lineHeight: 1.6,
-                }}
-              >
-                {children}
-              </Box>
-            )}
-          </Box>
-        )}
-      </TableCell>
-    </TableRow>
   );
 }

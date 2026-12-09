@@ -9,6 +9,8 @@ import { Queue } from "../../api";
 import { queueDetailsPath } from "../../paths";
 import { taskStateLabel, taskStates } from "../../types/taskState";
 import { StateDot } from "./StateChip";
+import { radius } from "../../theme";
+import { formatCount } from "../queueFormat";
 
 function Breakdown({ queue, total }: { queue: Queue; total: number }) {
   return (
@@ -36,7 +38,7 @@ function Breakdown({ queue, total }: { queue: Queue; total: number }) {
             {taskStateLabel[state]}
           </Box>
           <Box sx={{ typography: "mono", textAlign: "right" }}>
-            {queue[state].toLocaleString()}
+            {formatCount(queue[state])}
           </Box>
           <Box sx={{ typography: "mono", textAlign: "right" }}>
             {total ? `${Math.round((queue[state] / total) * 100)}%` : "—"}
@@ -70,7 +72,7 @@ export default function StateDistribution({
           gap: "1px",
           height,
           width: "100%",
-          borderRadius: "2px",
+          borderRadius: radius("bar"),
           bgcolor: total ? "transparent" : "background.sunken",
           outline: queue.paused ? "1px dashed" : "none",
           outlineColor: "borderStrong",
@@ -85,21 +87,21 @@ export default function StateDistribution({
               key={state}
               component={RouterLink}
               to={queueDetailsPath(queue.queue, state)}
+              data-focus-ring="outside"
               aria-label={`${taskStateLabel[state]}: ${n} ${n === 1 ? "task" : "tasks"}`}
               sx={{
                 flexGrow: n,
                 flexBasis: 0,
                 minWidth: 3,
                 bgcolor: (theme) => theme.palette.taskStates[state].solid,
-                "&:first-of-type": { borderRadius: "2px 0 0 2px" },
-                "&:last-of-type": { borderRadius: "0 2px 2px 0" },
-                "&:only-of-type": { borderRadius: "2px" },
-                "&:hover": { filter: "brightness(1.15)" },
-                "&:focus-visible": {
-                  outlineOffset: 2,
-                  position: "relative",
-                  zIndex: 1,
+                "&:first-of-type": {
+                  borderRadius: (theme) => `${radius("bar")(theme)} 0 0 ${radius("bar")(theme)}`,
                 },
+                "&:last-of-type": {
+                  borderRadius: (theme) => `0 ${radius("bar")(theme)} ${radius("bar")(theme)} 0`,
+                },
+                "&:only-of-type": { borderRadius: radius("bar") },
+                "&:hover": { filter: "brightness(1.15)" },
               }}
             />
           );

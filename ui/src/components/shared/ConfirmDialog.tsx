@@ -1,12 +1,14 @@
-// ConfirmDialog asks before an action runs. Every destructive action (delete,
-// cancel) goes through it: it then focuses Cancel, so Enter never destroys,
-// and its confirm button is red. Put the queue or task name in the title in
-// <Mono>.
+// ConfirmDialog asks before an action runs. Every delete (a task, the
+// selected tasks, all tasks of a list, a queue) goes through it with
+// destructive: it then focuses Cancel, so Enter never destroys, and its
+// confirm button is red. Cancel, run and archive never ask. Put the queue or
+// task name in the title in <Mono>.
 import { ReactNode, useId } from "react";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Dialog from "@mui/material/Dialog";
 import WarningAmberOutlinedIcon from "@mui/icons-material/WarningAmberOutlined";
+import { iconSize } from "../../theme";
 
 interface Props {
   open: boolean;
@@ -58,7 +60,7 @@ export default function ConfirmDialog({
               color: "error.main",
             }}
           >
-            <WarningAmberOutlinedIcon sx={{ fontSize: 17 }} />
+            <WarningAmberOutlinedIcon sx={{ fontSize: iconSize("md") }} />
           </Box>
         )}
         <Box sx={{ minWidth: 0 }}>

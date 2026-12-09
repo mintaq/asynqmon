@@ -1,25 +1,14 @@
 import { describe, expect, it, vi, beforeEach } from "vitest";
-import {
-  fireEvent,
-  getDefaultNormalizer,
-  render,
-  screen,
-  waitFor,
-  within,
-} from "@testing-library/react";
-import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes, useParams } from "react-router";
-import { ThemeProvider } from "@mui/material/styles";
+import { fireEvent, getDefaultNormalizer, screen, waitFor, within } from "@testing-library/react";
+import { Link, Route, Routes, useParams } from "react-router";
 import * as api from "../api";
 import { Queue, TaskInfo } from "../api";
-import { createAppTheme } from "../theme";
 import { tokens } from "../theme/tokens";
 import { paths } from "../paths";
 import { TaskState } from "../types/taskState";
 import { queryKeys } from "../queryKeys";
 import { queryClient } from "../queryClient";
-import { SettingsProvider } from "../settings";
-import { NotificationsProvider } from "../notifications";
+import { renderView } from "../testing";
 import TasksView from "./TasksView";
 
 vi.mock("../api");
@@ -91,22 +80,18 @@ function renderQueuePage(url: string, pollIntervalSec = 8) {
     "asynqmon:state",
     JSON.stringify({ settings: { pollInterval: pollIntervalSec } })
   );
-  render(
-    <QueryClientProvider client={client}>
-      <SettingsProvider>
-        <ThemeProvider theme={createAppTheme("light")}>
-          {/* Inside the theme, as in App.tsx: the snackbar uses it. */}
-          <NotificationsProvider>
-            <MemoryRouter initialEntries={[url]}>
-              <Routes>
-                <Route path={paths.QUEUE_DETAILS} element={<TasksView />} />
-                <Route path={paths.TASK_DETAILS} element={<TaskPageStub />} />
-              </Routes>
-            </MemoryRouter>
-          </NotificationsProvider>
-        </ThemeProvider>
-      </SettingsProvider>
-    </QueryClientProvider>
+  renderView(
+    <>
+      <Routes>
+        <Route path={paths.QUEUE_DETAILS} element={<TasksView />} />
+        <Route path={paths.TASK_DETAILS} element={<TaskPageStub />} />
+      </Routes>
+      {/* The sidebar's jump to another queue, on the same tab. */}
+      <Link to={`/queues/other?status=${new URLSearchParams(url.split("?")[1]).get("status") ?? ""}`}>
+        Jump to other
+      </Link>
+    </>,
+    { client, url, notifications: true }
   );
   return { client };
 }
@@ -329,6 +314,79 @@ describe("TasksView", () => {
     expect(
       screen.queryByRole("toolbar", { name: "Selected tasks" })
     ).not.toBeInTheDocument();
+  });
+
+  it("starts another queue on its first page with nothing selected", async () => {
+    mocked.listQueues.mockResolvedValue({
+      queues: [
+        queue({ pending: 45 }),
+        queue({ queue: "other", pending: 45 }),
+      ],
+    });
+    const other = deferred<api.ListTasksResponse>();
+    mocked.listPendingTasks.mockImplementation(async (qname) =>
+      qname === "default"
+        ? { tasks: [task("taska")], stats: queue() }
+        : other.promise
+    );
+    renderQueuePage("/queues/default?status=pending");
+    expect(await screen.findByText("taska")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Pagination" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    await waitFor(() =>
+      expect(mocked.listPendingTasks).toHaveBeenCalledWith("default", {
+        page: 2,
+        size: 20,
+      })
+    );
+    selectRow("taska");
+
+    fireEvent.click(screen.getByRole("link", { name: "Jump to other" }));
+
+    await waitFor(() =>
+      expect(mocked.listPendingTasks).toHaveBeenCalledWith("other", {
+        page: 1,
+        size: 20,
+      })
+    );
+    // other is still loading: default's row and its selection are gone, so
+    // no batch action can reach other with default's task IDs.
+    expect(screen.queryByText("taska")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("toolbar", { name: "Selected tasks" })
+    ).not.toBeInTheDocument();
+    expect(mocked.listPendingTasks).not.toHaveBeenCalledWith("other", {
+      page: 2,
+      size: 20,
+    });
+  });
+
+  it("asks for a group again on another queue's aggregating tab", async () => {
+    mocked.listQueues.mockResolvedValue({
+      queues: [queue(), queue({ queue: "other" })],
+    });
+    mocked.listGroups.mockResolvedValue({
+      stats: queue(),
+      groups: [{ group: "g1", size: 1 }],
+    });
+    mocked.listAggregatingTasks.mockResolvedValue({
+      tasks: [task("taska", { state: "aggregating", group: "g1" })],
+      stats: queue(),
+      groups: [],
+    });
+    renderQueuePage("/queues/default?status=aggregating");
+    await selectGroup("g1");
+    expect(await screen.findByText("taska")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Jump to other" }));
+
+    expect(await screen.findByText("Select a group")).toBeInTheDocument();
+    expect(screen.queryByText("taska")).not.toBeInTheDocument();
+    expect(mocked.listAggregatingTasks).not.toHaveBeenCalledWith(
+      "other",
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   it("refetches the list and the counts after a task action", async () => {
@@ -951,6 +1009,29 @@ describe("delete confirmation", () => {
       expect(mocked.batchDeletePendingTasks).not.toHaveBeenCalled();
       expect(mocked.deleteAllPendingTasks).not.toHaveBeenCalled();
       expect(screen.getByText("pending01")).toBeInTheDocument();
+    }
+  );
+
+  it.each([
+    [1, "Delete 1 selected task in default?", "The selected task is removed"],
+    [2, "Delete 2 selected tasks in default?", "The 2 selected tasks are removed"],
+  ])(
+    "words a batch delete of %i task(s) to agree with the count",
+    async (n, title, body) => {
+      await openTab("pending");
+
+      selectRow("pending01");
+      if (n === 2) selectRow("pending02");
+      fireEvent.click(batchAction("Delete"));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveAccessibleName(title);
+      const description = document.getElementById(
+        dialog.getAttribute("aria-describedby")!
+      );
+      expect(description).toHaveTextContent(
+        `${body} from the queue. This can't be undone.`
+      );
     }
   );
 

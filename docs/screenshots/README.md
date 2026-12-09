@@ -2,7 +2,7 @@
 
 Two sets, both taken on data from `tools/seed`. Files are named `<route>.<light|dark>.png` and are 1440×1400 viewport shots, not full pages.
 
-- `v0.8.4/` is the redesigned UI of step 2 of #5 (#43–#48), the current reference: compare UI changes against it.
+- `v0.8.4/` is the redesigned UI of step 2 of #5 (#43–#49, with the review fixes), the current reference: compare UI changes against it.
 - `baseline/` is fork commit `f546cb6`, which is still upstream v0.7.2's UI, from before the rewrite tracked in #5. Keep it unchanged, for comparison with the original.
 
 In each set:
@@ -14,7 +14,7 @@ In each set:
 Gaps. These need a click that a one-shot headless capture can't provide, so check them by hand with `docs/manual-testing.md`:
 
 - the Aggregating tab with a group selected (the selected group is component state, not in the URL)
-- expanded rows on Servers and Schedulers, dialogs, menus and snackbars
+- expanded rows on Schedulers, other sort orders, the Dashboard's Today chart, the Metrics custom window popover, dialogs, menus and snackbars
 
 ## Capturing
 
