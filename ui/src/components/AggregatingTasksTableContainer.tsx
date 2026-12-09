@@ -1,38 +1,76 @@
-import Alert from "@mui/material/Alert";
-import AlertTitle from "@mui/material/AlertTitle";
+// The aggregating tab: its tasks are listed one aggregation group at a time,
+// picked in the toolbar's group select.
+import { ReactNode, useState } from "react";
 import Box from "@mui/material/Box";
-import { useState } from "react";
+import Skeleton from "@mui/material/Skeleton";
 import { GroupInfo } from "../api";
 import { useGroups } from "../hooks/queueQueries";
 import { toErrorString } from "../utils";
-import AggregatingTasksTable from "./AggregatingTasksTable";
 import GroupSelect from "./GroupSelect";
-import { flushAlertSx } from "./tableStyles";
+import Mono from "./shared/Mono";
+import { Panel } from "./shared/Panel";
+import { StateDot } from "./shared/StateChip";
+import TaskIdSearch from "./TaskIdSearch";
+import TasksTable from "./TasksTable";
+import { taskColumns } from "./taskColumns";
 
 interface Props {
   queue: string;
 }
 
-export default function AggregatingTasksTableContainer(props: Props) {
-  const [selectedGroup, setSelectedGroup] = useState<GroupInfo | null>(null);
-  const { data, error } = useGroups(props.queue);
-  const groups = data?.groups ?? [];
-  const groupsError = error ? toErrorString(error) : "";
+// The toolbar and a message panel, for when there is no table to show.
+function NoTable({ toolbar, children }: { toolbar: ReactNode; children: ReactNode }) {
+  return (
+    <>
+      <Box
+        sx={(theme) => ({
+          display: "flex",
+          alignItems: "center",
+          gap: 1,
+          mb: theme.shell.gap,
+          minHeight: 30,
+        })}
+      >
+        {toolbar}
+      </Box>
+      <Panel sx={{ py: 6, px: 2, textAlign: "center" }}>{children}</Panel>
+    </>
+  );
+}
 
-  if (groupsError.length > 0) {
+export default function AggregatingTasksTableContainer({ queue }: Props) {
+  const [selectedGroup, setSelectedGroup] = useState<GroupInfo | null>(null);
+  const { data, error, isPending } = useGroups(queue);
+  const groups = data?.groups ?? [];
+  const search = <TaskIdSearch qname={queue} />;
+
+  if (error && !data) {
     return (
-      <Alert severity="error" sx={flushAlertSx}>
-        <AlertTitle>Error</AlertTitle>
-        {groupsError}
-      </Alert>
+      <NoTable toolbar={search}>
+        <Box role="alert" sx={{ color: "error.main" }}>
+          Could not load the groups: {toErrorString(error)}
+        </Box>
+      </NoTable>
+    );
+  }
+  if (isPending) {
+    return (
+      <NoTable toolbar={search}>
+        <Skeleton />
+      </NoTable>
     );
   }
   if (groups.length === 0) {
     return (
-      <Alert severity="info" sx={flushAlertSx}>
-        <AlertTitle>Info</AlertTitle>
-        No aggregating tasks at this time.
-      </Alert>
+      <NoTable toolbar={search}>
+        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1, fontWeight: 500 }}>
+          <StateDot state="aggregating" size={8} />
+          No aggregating tasks
+        </Box>
+        <Box sx={{ mt: 0.5, typography: "caption", color: "text.secondary" }}>
+          Queue <Mono>{queue}</Mono> has no aggregation groups right now.
+        </Box>
+      </NoTable>
     );
   }
 
@@ -40,32 +78,41 @@ export default function AggregatingTasksTableContainer(props: Props) {
   // latest poll while the group still exists.
   const currentGroup =
     groups.find((g) => g.group === selectedGroup?.group) ?? selectedGroup;
+  const toolbar = (
+    <>
+      {search}
+      <GroupSelect
+        selected={selectedGroup}
+        onSelect={setSelectedGroup}
+        groups={groups}
+      />
+    </>
+  );
 
+  if (currentGroup === null) {
+    return (
+      <NoTable toolbar={toolbar}>
+        <Box sx={{ fontWeight: 500 }}>Select a group</Box>
+        <Box sx={{ mt: 0.5, typography: "caption", color: "text.secondary" }}>
+          Aggregating tasks are listed by group:{" "}
+          {groups.length.toLocaleString()}{" "}
+          {groups.length === 1 ? "group" : "groups"} in <Mono>{queue}</Mono>.
+        </Box>
+      </NoTable>
+    );
+  }
+
+  // Keyed by group: a new group starts on its first page with nothing
+  // selected, so no batch action reaches it with the old group's IDs.
   return (
-    <div>
-      <Box sx={{ py: 1, px: 2 }}>
-        <GroupSelect
-          selected={selectedGroup}
-          onSelect={setSelectedGroup}
-          groups={groups}
-          error={groupsError}
-        />
-      </Box>
-      {currentGroup !== null ? (
-        // Keyed by group: a new group starts on its first page with nothing
-        // selected, so no batch action reaches it with the old group's IDs.
-        <AggregatingTasksTable
-          key={currentGroup.group}
-          queue={props.queue}
-          totalTaskCount={currentGroup.size}
-          selectedGroup={currentGroup.group}
-        />
-      ) : (
-        <Alert severity="info" sx={flushAlertSx}>
-          <AlertTitle>Info</AlertTitle>
-          <div>Please select group</div>
-        </Alert>
-      )}
-    </div>
+    <TasksTable
+      key={currentGroup.group}
+      queue={queue}
+      taskState="aggregating"
+      group={currentGroup.group}
+      totalTaskCount={currentGroup.size}
+      columns={taskColumns.aggregating}
+      toolbarStart={toolbar}
+    />
   );
 }
