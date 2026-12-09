@@ -1,15 +1,18 @@
+// DailyStatsChart is the tasks processed per day over every queue, the last
+// numDays days, as stacked bars: succeeded in the completed colour, failed
+// in the error colour.
 import {
-  LineChart,
-  Line,
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
   XAxis,
   YAxis,
-  CartesianGrid,
-  Tooltip,
-  Legend,
-  ResponsiveContainer,
 } from "recharts";
 import { useTheme } from "@mui/material/styles";
 import { DailyStat } from "../api";
+import { useDashboardChartStyle } from "./dashboardChartStyle";
 
 interface Props {
   data: { [qname: string]: DailyStat[] };
@@ -17,41 +20,49 @@ interface Props {
 }
 
 interface ChartData {
+  date: string; // YYYY-MM-DD
+  label: string; // MM-DD, on the axis
   succeeded: number;
   failed: number;
-  date: string;
 }
 
 export default function DailyStatsChart(props: Props) {
   const data = makeChartData(props.data, props.numDays);
   const theme = useTheme();
+  const style = useDashboardChartStyle();
   return (
-    <ResponsiveContainer>
-      <LineChart data={data}>
-        <CartesianGrid strokeDasharray="3 3" />
+    <ResponsiveContainer width="100%" height={200}>
+      <BarChart data={data} margin={{ top: 4, right: 8, bottom: 0, left: -16 }}>
+        <CartesianGrid vertical={false} stroke={style.line} />
         <XAxis
-          dataKey="date"
-          minTickGap={10}
-          stroke={theme.palette.text.secondary}
+          dataKey="label"
+          tick={style.tick}
+          axisLine={{ stroke: style.line }}
+          tickLine={false}
+          minTickGap={12}
         />
-        <YAxis stroke={theme.palette.text.secondary} />
-        <Tooltip />
-        <Legend />
-        {/* recharts 2.1 never drew these dots on the dashboard (its line
-            animation hid them); 2.15 does. Off to keep the old look. */}
-        <Line
-          type="monotone"
+        <YAxis
+          tick={style.tick}
+          axisLine={false}
+          tickLine={false}
+          allowDecimals={false}
+        />
+        <Tooltip {...style.tooltip} />
+        <Bar
           dataKey="succeeded"
-          stroke={theme.palette.success.main}
-          dot={false}
+          name="Succeeded"
+          stackId="day"
+          fill={theme.palette.taskStates.completed.solid}
+          isAnimationActive={false}
         />
-        <Line
-          type="monotone"
+        <Bar
           dataKey="failed"
-          stroke={theme.palette.error.main}
-          dot={false}
+          name="Failed"
+          stackId="day"
+          fill={theme.palette.error.main}
+          isAnimationActive={false}
         />
-      </LineChart>
+      </BarChart>
     </ResponsiveContainer>
   );
 }
@@ -63,11 +74,14 @@ function makeChartData(
   const dataByDate: { [date: string]: ChartData } = {};
   for (const qname in queueStats) {
     for (const stat of queueStats[qname]) {
-      if (!dataByDate.hasOwnProperty(stat.date)) {
-        dataByDate[stat.date] = { succeeded: 0, failed: 0, date: stat.date };
-      }
-      dataByDate[stat.date].succeeded += stat.processed - stat.failed;
-      dataByDate[stat.date].failed += stat.failed;
+      const day = (dataByDate[stat.date] ??= {
+        date: stat.date,
+        label: stat.date.slice(5),
+        succeeded: 0,
+        failed: 0,
+      });
+      day.succeeded += stat.processed - stat.failed;
+      day.failed += stat.failed;
     }
   }
   return Object.values(dataByDate).sort(sortByDate).slice(-numDays);
