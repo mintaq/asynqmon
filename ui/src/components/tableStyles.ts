@@ -1,22 +1,46 @@
 // Styles shared by the tables: the task tables (TasksTable and its seven row
-// components), the group selector, the servers and scheduler entries tables.
+// components), the group selector, the servers and scheduler entries tables,
+// and the key/value lists.
+//
+// Densities (#5, step 2): data rows 36px under a 32px header (set for every
+// MUI TableCell in theme/index.ts), panel headers 40px, key/value rows 28px.
 import { tableCellClasses } from "@mui/material/TableCell";
 import { tableRowClasses } from "@mui/material/TableRow";
 import { alpha, SxProps, Theme } from "@mui/material/styles";
+import { isDarkTheme } from "../theme";
 
-// A count in a small rounded badge: task counts in the state chips, group
-// sizes in the group selector.
+// A cell of mono text: IDs, task types, queue names.
+export const monoCellSx: SxProps<Theme> = { typography: "mono" };
+
+// A number in a table: mono, right-aligned so the digits line up.
+export const numCellSx: SxProps<Theme> = {
+  typography: "mono",
+  textAlign: "right",
+  fontVariantNumeric: "tabular-nums",
+};
+
+// A row of a key/value list (task details, Redis info).
+export const kvRowSx: SxProps<Theme> = (theme) => ({
+  display: "flex",
+  alignItems: "center",
+  minHeight: theme.shell.density.kvRow,
+  borderBottom: 1,
+  borderColor: "divider",
+});
+
+// A count in a small badge: task counts in the state tabs, group sizes in
+// the group selector.
 export const countBadgeSx = (theme: Theme) => ({
-  fontSize: "12px",
+  ...theme.typography.mono,
   color: "text.secondary",
-  bgcolor: "background.subtle",
+  bgcolor: "background.sunken",
   textAlign: "center",
-  padding: "3px 6px",
-  borderRadius: `${theme.shell.countBadgeRadius}px`,
+  padding: "2px 6px",
+  borderRadius: `${theme.shell.radius.chip}px`,
 });
 
 // An Alert that sits flush under a table header or the breadcrumb has square
-// top corners (as in MUI v4). The colours come from the theme.
+// top corners.
 export const flushAlertSx: SxProps<Theme> = {
   borderTopLeftRadius: 0,
   borderTopRightRadius: 0,
@@ -26,37 +50,43 @@ export const flushAlertSx: SxProps<Theme> = {
 // styles hide the button until the row is hovered.
 export const copyButtonClass = "TaskRow-copyButton";
 
+// The tint of a selected row: the accent at 8% (light) or 14% (dark), a bit
+// stronger on hover.
+export const selectedRowBg = (theme: Theme, hover = false) =>
+  alpha(
+    theme.palette.accent,
+    (isDarkTheme(theme) ? 0.14 : 0.08) + (hover ? 0.03 : 0)
+  );
+
+// A clickable row: the sunken grey on hover. A selected row is told apart
+// from a hovered one by the accent tint and a 2px accent edge on the left.
+export const clickableRowSx: SxProps<Theme> = (theme) => ({
+  cursor: "pointer",
+  "&:hover": { backgroundColor: theme.palette.background.sunken },
+  [`&.${tableRowClasses.selected}`]: {
+    backgroundColor: selectedRowBg(theme),
+    boxShadow: `inset 2px 0 0 ${theme.palette.accent}`,
+  },
+  [`&.${tableRowClasses.selected}:hover`]: {
+    backgroundColor: selectedRowBg(theme, true),
+  },
+});
+
 // Styles of a task row and its cells (see each task table's Row).
 export const taskRowSx: Record<
   "root" | "actionCell" | "actionButton" | "idCell" | "idGroup",
   SxProps<Theme>
 > = {
-  root: (theme: Theme) => ({
-    cursor: "pointer",
-    [`& .${copyButtonClass}`]: {
-      display: "none",
+  root: [
+    clickableRowSx,
+    {
+      [`& .${copyButtonClass}`]: { display: "none" },
+      [`&:hover .${copyButtonClass}`]: { display: "inline-block" },
     },
-    "&:hover": {
-      boxShadow: theme.shadows[2],
-      [`& .${copyButtonClass}`]: {
-        display: "inline-block",
-      },
-    },
-    [`&:hover .${tableCellClasses.root}`]: {
-      borderBottomColor: theme.palette.background.paper,
-    },
-    // MUI v4 shaded a selected row with the secondary colour, MUI 9 uses the
-    // primary one.
-    [`&.${tableRowClasses.selected}, &.${tableRowClasses.selected}:hover`]: {
-      backgroundColor: alpha(
-        theme.palette.secondary.main,
-        theme.palette.action.selectedOpacity
-      ),
-    },
-  }),
+  ] as SxProps<Theme>,
   actionCell: { width: "140px" },
   actionButton: { mx: "3px" },
-  idCell: { width: "200px" },
+  idCell: { width: "200px", typography: "mono" },
   idGroup: { display: "flex", alignItems: "center" },
 };
 
@@ -64,5 +94,5 @@ export const taskRowSx: Record<
 // entries tables). Names the cells, because a plain "& > *" would lose to
 // TableCell's own border style.
 export const borderlessRowSx = {
-  "& > td, & > th": { borderBottom: "unset" },
+  [`& > .${tableCellClasses.root}`]: { borderBottom: "unset" },
 } as const;

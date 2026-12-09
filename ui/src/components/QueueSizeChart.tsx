@@ -69,7 +69,7 @@ function QueueSizeChart(props: Props) {
             key={state}
             dataKey={state}
             stackId="a"
-            fill={theme.shell.chart.taskStates[state]}
+            fill={theme.palette.taskStates[state].solid}
           />
         ))}
       </BarChart>

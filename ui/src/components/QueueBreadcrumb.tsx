@@ -10,7 +10,7 @@ import { paths, queueDetailsPath } from "../paths";
 
 // The cast keeps Chip's `component` prop, which styled() drops from the type.
 const StyledBreadcrumb = styled(Chip)(({ theme }) => ({
-  backgroundColor: theme.palette.background.subtle,
+  backgroundColor: theme.palette.background.sunken,
   height: theme.spacing(3),
   color: theme.palette.text.secondary,
   fontWeight: 400,

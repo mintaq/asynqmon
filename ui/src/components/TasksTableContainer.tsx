@@ -17,7 +17,6 @@ import { countBadgeSx } from "./tableStyles";
 import { useNavigate } from "react-router";
 import { queueDetailsPath, taskDetailsPath } from "../paths";
 import { useQueueInfo } from "../hooks/queueQueries";
-import { isDarkTheme } from "../theme";
 
 interface TabPanelProps {
   children?: React.ReactNode;
@@ -64,7 +63,7 @@ interface Props {
 const chipSx: SxProps<Theme> = {
   ml: 1,
   [`&.${chipClasses.outlined}`]: {
-    borderColor: "outlinedBorder",
+    borderColor: "borderStrong",
   },
   [`&.${chipClasses.colorPrimary}`]: {
     borderColor: "primary.main",
@@ -74,15 +73,14 @@ const chipSx: SxProps<Theme> = {
   },
 };
 
-// In light mode the search box is grey (darker on hover), in dark mode it
-// has the subtle surface colour.
+// The search box sits on the sunken surface, darker on hover.
 const searchSx: SxProps<Theme> = (theme) => ({
   position: "relative",
   maxWidth: 400,
-  borderRadius: `${theme.shell.searchRadius}px`,
-  bgcolor: isDarkTheme(theme) ? "background.subtle" : "grey.100",
+  borderRadius: `${theme.shape.borderRadius}px`,
+  bgcolor: "background.sunken",
   "&:hover, &:focus": {
-    bgcolor: isDarkTheme(theme) ? "background.subtle" : "grey.200",
+    bgcolor: "action.hover",
   },
 });
 

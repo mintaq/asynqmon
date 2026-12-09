@@ -22,7 +22,7 @@ interface Props {
 }
 
 const buttonSx: SxProps<Theme> = {
-  bgcolor: "background.subtle",
+  bgcolor: "background.sunken",
   color: "text.primary",
   "&:hover": {
     bgcolor: "action.hover",

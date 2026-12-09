@@ -269,7 +269,7 @@ function useTaskActionMutation<V extends { kind: TaskActionKind }, R>(
         count(vars)
       );
       logRequestError(message, error);
-      notify(message);
+      notify(message, { error: true });
     },
   });
 }

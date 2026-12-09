@@ -51,7 +51,7 @@ const defaultTickFormatter = (val: number) => val.toString();
 
 function QueueMetricsChart(props: Props) {
   const theme = useTheme();
-  const lineColors = theme.shell.chart.lines;
+  const lineColors = theme.palette.chartSeries;
 
   const data = toChartData(props.data);
   const keys = props.data.map((x) => x.metric.queue);
