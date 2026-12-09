@@ -20,18 +20,15 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import Tooltip from "@mui/material/Tooltip";
-import ArchiveOutlinedIcon from "@mui/icons-material/ArchiveOutlined";
-import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import PlayArrowOutlinedIcon from "@mui/icons-material/PlayArrowOutlined";
-import StopCircleOutlinedIcon from "@mui/icons-material/StopCircleOutlined";
 import ConfirmDialog from "./shared/ConfirmDialog";
 import Mono from "./shared/Mono";
 import { Panel } from "./shared/Panel";
 import StaleDataNotice from "./shared/StaleDataNotice";
 import { StateDot } from "./shared/StateChip";
 import TasksPagination from "./TasksPagination";
+import { taskActionMeta } from "./taskActionMeta";
 import { TaskColumn } from "./taskColumns";
 import { useTasksPage } from "../hooks/queueQueries";
 import {
@@ -59,24 +56,6 @@ interface Props {
   toolbarStart?: ReactNode; // the toolbar's left end (search, group select)
 }
 
-// How each action looks, in the order the toolbars list them. Delete and
-// cancel turn red on hover.
-const actionMeta: Record<
-  TaskActionKind,
-  { label: string; Icon: typeof DeleteOutlineIcon; danger: boolean }
-> = {
-  run: { label: "Run", Icon: PlayArrowOutlinedIcon, danger: false },
-  archive: { label: "Archive", Icon: ArchiveOutlinedIcon, danger: false },
-  delete: { label: "Delete", Icon: DeleteOutlineIcon, danger: true },
-  cancel: { label: "Cancel", Icon: StopCircleOutlinedIcon, danger: true },
-};
-const displayOrder: TaskActionKind[] = ["run", "archive", "delete", "cancel"];
-
-function actionsOf(state: TaskState): TaskActionKind[] {
-  const kinds = taskActionKinds(state);
-  return displayOrder.filter((k) => kinds.includes(k));
-}
-
 // A confirmation the table is asking for.
 interface ConfirmRequest {
   title: ReactNode;
@@ -100,7 +79,7 @@ export default function TasksTable(props: Props) {
     state: taskState,
     group: props.group ?? "",
   };
-  const kinds = actionsOf(taskState);
+  const kinds = taskActionKinds(taskState);
   const batchAction = useBatchTaskAction(scope);
   const allAction = useAllTasksAction(scope);
   const readOnly = window.READ_ONLY;
@@ -488,7 +467,7 @@ function SelectionBar({
         <Button
           key={kind}
           size="small"
-          color={actionMeta[kind].danger ? "error" : "inherit"}
+          color={taskActionMeta[kind].destructive ? "error" : "inherit"}
           disabled={pendingKind !== null}
           startIcon={
             pendingKind === kind ? (
@@ -498,7 +477,7 @@ function SelectionBar({
           onClick={() => onAction(kind)}
           sx={buttonSx}
         >
-          {actionMeta[kind].label}
+          {taskActionMeta[kind].label}
         </Button>
       ))}
       <Button
@@ -556,7 +535,7 @@ function AllActionsMenu({
         slotProps={{ paper: { sx: { mt: 0.5, minWidth: 200 } } }}
       >
         {kinds.map((kind) => {
-          const { label, Icon, danger } = actionMeta[kind];
+          const { label, Icon, destructive } = taskActionMeta[kind];
           return (
             <MenuItem
               key={kind}
@@ -566,7 +545,7 @@ function AllActionsMenu({
                 setAnchor(null);
                 onAction(kind);
               }}
-              sx={{ gap: 1, color: danger ? "error.main" : undefined }}
+              sx={{ gap: 1, color: destructive ? "error.main" : undefined }}
             >
               <Icon sx={{ fontSize: iconSize("md") }} />
               {label} all{" "}
@@ -700,7 +679,7 @@ function TaskRow({
             <RowActionProgress />
           ) : (
             kinds.map((kind) => {
-              const { label, Icon, danger } = actionMeta[kind];
+              const { label, Icon, destructive } = taskActionMeta[kind];
               return (
                 <Tooltip key={kind} title={label}>
                   {/* A disabled button fires no events; the span keeps the tooltip. */}
@@ -715,7 +694,7 @@ function TaskRow({
                         p: 0.5,
                         color: "text.secondary",
                         "&:hover": {
-                          color: danger ? "error.main" : "text.primary",
+                          color: destructive ? "error.main" : "text.primary",
                         },
                       }}
                     >
