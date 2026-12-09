@@ -24,6 +24,7 @@ import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import ConfirmDialog from "./shared/ConfirmDialog";
 import Mono from "./shared/Mono";
+import { MessageRow } from "./shared/Message";
 import { Panel } from "./shared/Panel";
 import StaleDataNotice from "./shared/StaleDataNotice";
 import { StateDot } from "./shared/StateChip";
@@ -199,10 +200,8 @@ export default function TasksTable(props: Props) {
   let body: ReactNode;
   if (query.isError && !query.data) {
     body = (
-      <MessageRow colSpan={colSpan}>
-        <Box role="alert" sx={{ color: "error.main" }}>
-          Could not load tasks: {toErrorString(query.error)}
-        </Box>
+      <MessageRow colSpan={colSpan} error>
+        Could not load tasks: {toErrorString(query.error)}
       </MessageRow>
     );
   } else if (query.isPending) {
@@ -215,8 +214,26 @@ export default function TasksTable(props: Props) {
     ));
   } else if (tasks.length === 0) {
     body = (
-      <MessageRow colSpan={colSpan}>
-        <EmptyState state={taskState} queue={queue} group={props.group} />
+      <MessageRow
+        colSpan={colSpan}
+        mark={<StateDot state={taskState} size={8} />}
+        title={
+          taskState === "aggregating" ? (
+            <>
+              Group <Mono>{props.group}</Mono> is empty
+            </>
+          ) : (
+            `No ${taskState} tasks`
+          )
+        }
+      >
+        {taskState === "aggregating" ? (
+          "Its tasks have been run, archived or deleted."
+        ) : (
+          <>
+            Queue <Mono>{queue}</Mono> has nothing in this state right now.
+          </>
+        )}
       </MessageRow>
     );
   } else {
@@ -368,63 +385,6 @@ const visuallyHidden = {
 // The action buttons and checkboxes sit inside a clickable row: a click on
 // them must not open the task.
 const stopPropagation = (e: React.MouseEvent) => e.stopPropagation();
-
-function MessageRow({
-  colSpan,
-  children,
-}: {
-  colSpan: number;
-  children: ReactNode;
-}) {
-  return (
-    <TableRow>
-      <TableCell colSpan={colSpan} sx={{ borderBottom: 0, py: 6, textAlign: "center" }}>
-        {children}
-      </TableCell>
-    </TableRow>
-  );
-}
-
-function EmptyState({
-  state,
-  queue,
-  group,
-}: {
-  state: TaskState;
-  queue: string;
-  group?: string;
-}) {
-  return (
-    <>
-      <Box
-        sx={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: 1,
-          fontWeight: 500,
-        }}
-      >
-        <StateDot state={state} size={8} />
-        {state === "aggregating" ? (
-          <span>
-            Group <Mono>{group}</Mono> is empty
-          </span>
-        ) : (
-          `No ${state} tasks`
-        )}
-      </Box>
-      <Box sx={{ mt: 0.5, typography: "caption", color: "text.secondary" }}>
-        {state === "aggregating" ? (
-          "Its tasks have been run, archived or deleted."
-        ) : (
-          <>
-            Queue <Mono>{queue}</Mono> has nothing in this state right now.
-          </>
-        )}
-      </Box>
-    </>
-  );
-}
 
 // SelectionBar shows while rows are selected: how many, the batch actions,
 // and Clear. A running action shows a spinner in its button.

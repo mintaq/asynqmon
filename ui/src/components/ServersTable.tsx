@@ -22,10 +22,10 @@ import {
   ExpandedRow,
   ExpandToggle,
   SectionLabel,
-  TableMessage,
   expandableRowSx,
   toggleCellSx,
-} from "./ExpandableRow";
+} from "./shared/ExpandableRow";
+import { MessageRow } from "./shared/Message";
 import { radius } from "../theme";
 
 const COLUMNS = 6;
@@ -195,9 +195,9 @@ function WorkersTable({ server }: { server: ServerInfo }) {
           </TableHead>
           <TableBody>
             {server.active_workers.length === 0 ? (
-              <TableMessage colSpan={5} title="Idle">
+              <MessageRow colSpan={5} title="Idle">
                 No task is running on this server right now.
-              </TableMessage>
+              </MessageRow>
             ) : (
               server.active_workers.map((w) => <WorkerRow key={w.task_id} worker={w} />)
             )}
@@ -389,9 +389,9 @@ export default function ServersTable({ servers, loadError }: Props) {
   let body;
   if (loadError) {
     body = (
-      <TableMessage colSpan={COLUMNS} error>
+      <MessageRow colSpan={COLUMNS} error>
         Could not load servers: {loadError}
-      </TableMessage>
+      </MessageRow>
     );
   } else if (!servers) {
     body = (
@@ -403,10 +403,10 @@ export default function ServersTable({ servers, loadError }: Props) {
     );
   } else if (servers.length === 0) {
     body = (
-      <TableMessage colSpan={COLUMNS} title="No servers running">
+      <MessageRow colSpan={COLUMNS} title="No servers running">
         A worker server shows up here while it is connected to this Redis (it
         sends a heartbeat every few seconds).
-      </TableMessage>
+      </MessageRow>
     );
   } else {
     body = sortServers(servers).map((s) => <ServerRow key={s.id} server={s} />);

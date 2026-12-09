@@ -14,7 +14,8 @@ import {
 import { queryKeys } from "../queryKeys";
 import { durationBefore, localTime, timeAgo, toErrorString } from "../utils";
 import { Panel } from "./shared/Panel";
-import { SectionLabel, TableMessage } from "./ExpandableRow";
+import { SectionLabel } from "./shared/ExpandableRow";
+import { MessageRow } from "./shared/Message";
 
 // mergeEvents adds fetched events to those already loaded, one per task ID,
 // newest first whatever order the server sends (v0.7.2's uniqBy + sort).
@@ -61,9 +62,9 @@ export default function SchedulerEnqueueEventsTable({ entry }: Props) {
   let body;
   if (events === undefined && error) {
     body = (
-      <TableMessage colSpan={COLUMNS} error>
+      <MessageRow colSpan={COLUMNS} error>
         Could not load the enqueue history: {toErrorString(error)}
-      </TableMessage>
+      </MessageRow>
     );
   } else if (events === undefined) {
     body = (
@@ -75,10 +76,10 @@ export default function SchedulerEnqueueEventsTable({ entry }: Props) {
     );
   } else if (events.length === 0) {
     body = (
-      <TableMessage colSpan={COLUMNS} title="Not enqueued yet">
+      <MessageRow colSpan={COLUMNS} title="Not enqueued yet">
         No enqueue of this entry has been recorded yet. The next one is due{" "}
         {durationBefore(entry.next_enqueue_at)}.
-      </TableMessage>
+      </MessageRow>
     );
   } else {
     body = events.map((e) => (

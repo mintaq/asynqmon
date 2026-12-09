@@ -7,12 +7,14 @@ import { GroupInfo } from "../api";
 import { useGroups } from "../hooks/queueQueries";
 import { toErrorString } from "../utils";
 import GroupSelect from "./GroupSelect";
+import Message from "./shared/Message";
 import Mono from "./shared/Mono";
 import { Panel } from "./shared/Panel";
 import { StateDot } from "./shared/StateChip";
 import TaskIdSearch from "./TaskIdSearch";
 import TasksTable from "./TasksTable";
 import { taskColumns } from "./taskColumns";
+import { formatCount } from "./queueFormat";
 
 interface Props {
   queue: string;
@@ -33,7 +35,7 @@ function NoTable({ toolbar, children }: { toolbar: ReactNode; children: ReactNod
       >
         {toolbar}
       </Box>
-      <Panel sx={{ py: 6, px: 2, textAlign: "center" }}>{children}</Panel>
+      <Panel>{children}</Panel>
     </>
   );
 }
@@ -47,29 +49,28 @@ export default function AggregatingTasksTableContainer({ queue }: Props) {
   if (error && !data) {
     return (
       <NoTable toolbar={search}>
-        <Box role="alert" sx={{ color: "error.main" }}>
-          Could not load the groups: {toErrorString(error)}
-        </Box>
+        <Message error>Could not load the groups: {toErrorString(error)}</Message>
       </NoTable>
     );
   }
   if (isPending) {
     return (
       <NoTable toolbar={search}>
-        <Skeleton />
+        <Box sx={{ px: 2, py: 5 }}>
+          <Skeleton />
+        </Box>
       </NoTable>
     );
   }
   if (groups.length === 0) {
     return (
       <NoTable toolbar={search}>
-        <Box sx={{ display: "inline-flex", alignItems: "center", gap: 1, fontWeight: 500 }}>
-          <StateDot state="aggregating" size={8} />
-          No aggregating tasks
-        </Box>
-        <Box sx={{ mt: 0.5, typography: "caption", color: "text.secondary" }}>
+        <Message
+          title="No aggregating tasks"
+          mark={<StateDot state="aggregating" size={8} />}
+        >
           Queue <Mono>{queue}</Mono> has no aggregation groups right now.
-        </Box>
+        </Message>
       </NoTable>
     );
   }
@@ -97,12 +98,10 @@ export default function AggregatingTasksTableContainer({ queue }: Props) {
   if (currentGroup === null) {
     return (
       <NoTable toolbar={toolbar}>
-        <Box sx={{ fontWeight: 500 }}>Select a group</Box>
-        <Box sx={{ mt: 0.5, typography: "caption", color: "text.secondary" }}>
-          Aggregating tasks are listed by group:{" "}
-          {groups.length.toLocaleString()}{" "}
+        <Message title="Select a group">
+          Aggregating tasks are listed by group: {formatCount(groups.length)}{" "}
           {groups.length === 1 ? "group" : "groups"} in <Mono>{queue}</Mono>.
-        </Box>
+        </Message>
       </NoTable>
     );
   }

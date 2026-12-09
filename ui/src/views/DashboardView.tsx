@@ -1,10 +1,9 @@
-import { ReactNode, useEffect, useRef } from "react";
+import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
 import ToggleButton, { toggleButtonClasses } from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
-import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import { DailyStat, listQueueStats, Queue } from "../api";
 import { queryKeys } from "../queryKeys";
 import { toErrorString } from "../utils";
@@ -16,10 +15,10 @@ import { useQueues } from "../hooks/queueQueries";
 import DailyStatsChart from "../components/DailyStatsChart";
 import QueueTotals from "../components/QueueTotals";
 import { Page, PageHeader, Panel } from "../components/shared/Panel";
+import Message from "../components/shared/Message";
 import StaleDataNotice from "../components/shared/StaleDataNotice";
 import { StateDot } from "../components/shared/StateChip";
 import { taskStateLabel, taskStates } from "../types/taskState";
-import { iconSize } from "../theme";
 
 // useRefetchOnChange calls refetch whenever value changes, except when it is
 // first defined (the query has just fetched on mount).
@@ -94,44 +93,6 @@ function DailyStatsLegend() {
         />
         Failed
       </Box>
-    </Box>
-  );
-}
-
-// PanelMessage fills a panel that has nothing to show: no queue yet, or the
-// load error when the list never arrived (role="alert").
-function PanelMessage({
-  title,
-  error = false,
-  children,
-}: {
-  title?: string;
-  error?: boolean;
-  children: ReactNode;
-}) {
-  return (
-    <Box
-      role={error ? "alert" : undefined}
-      sx={{
-        display: "flex",
-        alignItems: "flex-start",
-        gap: 1,
-        px: 2,
-        py: 3,
-        color: "text.secondary",
-      }}
-    >
-      {error && (
-        <ErrorOutlineIcon sx={{ fontSize: iconSize("md"), color: "error.main", mt: "1px" }} />
-      )}
-      <div>
-        {title && (
-          <Box sx={{ color: "text.primary", fontWeight: 600, mb: 0.5 }}>
-            {title}
-          </Box>
-        )}
-        {children}
-      </div>
     </Box>
   );
 }
@@ -223,15 +184,15 @@ export default function DashboardView() {
         )}
         {queuesQuery.isPending && <TableSkeleton />}
         {queuesQuery.isError && !queuesQuery.data && (
-          <PanelMessage error>
+          <Message error>
             Could not retrieve queues live data:{" "}
             {toErrorString(queuesQuery.error)}
-          </PanelMessage>
+          </Message>
         )}
         {queues.length === 0 && queuesQuery.data && (
-          <PanelMessage title="No queues yet">
+          <Message title="No queues yet">
             A queue appears here once a task is enqueued to it.
-          </PanelMessage>
+          </Message>
         )}
         {queues.length > 0 && (
           <QueuesOverviewTable

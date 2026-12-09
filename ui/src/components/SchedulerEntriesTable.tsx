@@ -27,10 +27,10 @@ import {
   ExpandedRow,
   ExpandToggle,
   SectionLabel,
-  TableMessage,
   expandableRowSx,
   toggleCellSx,
-} from "./ExpandableRow";
+} from "./shared/ExpandableRow";
+import { MessageRow } from "./shared/Message";
 
 const COLUMNS = 8;
 
@@ -289,9 +289,9 @@ export default function SchedulerEntriesTable({
   let body;
   if (loadError) {
     body = (
-      <TableMessage colSpan={COLUMNS} error>
+      <MessageRow colSpan={COLUMNS} error>
         Could not load scheduler entries: {loadError}
-      </TableMessage>
+      </MessageRow>
     );
   } else if (!entries) {
     body = (
@@ -303,10 +303,10 @@ export default function SchedulerEntriesTable({
     );
   } else if (entries.length === 0) {
     body = (
-      <TableMessage colSpan={COLUMNS} title="No scheduler entries">
+      <MessageRow colSpan={COLUMNS} title="No scheduler entries">
         Periodic tasks registered with an <Mono>asynq.Scheduler</Mono> show up
         here while the scheduler is running.
-      </TableMessage>
+      </MessageRow>
     );
   } else {
     body = sortByNextEnqueue(entries).map((e) => (
