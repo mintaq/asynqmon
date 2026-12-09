@@ -25,6 +25,7 @@ const fakeIndexHTML = `<!DOCTYPE html>
       window.FLAG_ROOT_PATH="/[[.RootPath]]";
       window.FLAG_PROMETHEUS_SERVER_ADDRESS="/[[.PrometheusAddr]]";
       window.FLAG_READ_ONLY="/[[.ReadOnly]]";
+      window.FLAG_AUTH_ENABLED="/[[.AuthEnabled]]";
     </script>
   </head>
   <body><script type="module" src="/[[.RootPath]]/assets/index.js"></script></body>
@@ -39,7 +40,7 @@ func newTestUI(t *testing.T, rootPath string, ui fs.FS) http.Handler {
 		RedisConnOpt:      asynq.RedisClientOpt{Addr: "127.0.0.1:0"},
 		PrometheusAddress: "http://prometheus:9090",
 		ReadOnly:          true,
-	}, ui)
+	}, handlerEnv{ui: ui})
 	t.Cleanup(func() { h.Close() })
 	return h
 }
@@ -70,6 +71,7 @@ func TestUIIndexRendersUnderRootPath(t *testing.T) {
 				`window.FLAG_ROOT_PATH="";`,
 				`window.FLAG_PROMETHEUS_SERVER_ADDRESS="http:\/\/prometheus:9090";`,
 				`window.FLAG_READ_ONLY="true";`,
+				`window.FLAG_AUTH_ENABLED="false";`,
 			},
 		},
 		{
@@ -81,6 +83,7 @@ func TestUIIndexRendersUnderRootPath(t *testing.T) {
 				`window.FLAG_ROOT_PATH="\/monitoring";`,
 				`window.FLAG_PROMETHEUS_SERVER_ADDRESS="http:\/\/prometheus:9090";`,
 				`window.FLAG_READ_ONLY="true";`,
+				`window.FLAG_AUTH_ENABLED="false";`,
 			},
 		},
 	}

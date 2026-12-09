@@ -46,4 +46,20 @@ export default function parseFlagsUnderWindow() {
   } else {
     window.READ_ONLY = window.FLAG_READ_ONLY === "true";
   }
+
+  // AUTH_ENABLED
+  if (window.FLAG_AUTH_ENABLED === undefined) {
+    console.log("AUTH_ENABLED is not defined. Falling back to false");
+    window.AUTH_ENABLED = false;
+  } else if (window.FLAG_AUTH_ENABLED.startsWith(goTmplActionPrefix)) {
+    // The Vite dev server, in front of a Go server that may have
+    // Credentials. One without them never answers 401, so the login screen
+    // can't show by mistake; only the Log out button is extra.
+    console.log(
+      "AUTH_ENABLED was not evaluated by the server. Falling back to true"
+    );
+    window.AUTH_ENABLED = true;
+  } else {
+    window.AUTH_ENABLED = window.FLAG_AUTH_ENABLED === "true";
+  }
 }
