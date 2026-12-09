@@ -24,6 +24,8 @@ ONLY=${ONLY:-.}
 ROUTES=(
   "dashboard|/"
   "servers|/servers"
+  "servers-selected|/servers?queue=default"
+  "servers-table|/servers?view=table"
   "schedulers|/schedulers"
   "redis|/redis"
   "settings|/settings"

@@ -89,6 +89,19 @@ describe("design tokens (#5, step 2)", () => {
     }
   );
 
+  it.each(modes)(
+    "keeps the Servers grid's numbers readable (AA) on every utilization fill in %s mode",
+    (mode) => {
+      // ServersGrid: busy on the active tone's bg, near full on its border,
+      // full on its solid with the surface colour as text.
+      const m = tokens.modes[mode];
+      const active = tokens.taskStates[mode].active;
+      expect(contrast(m.text, active.bg)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(m.text, active.border)).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(m.surface, active.solid)).toBeGreaterThanOrEqual(4.5);
+    }
+  );
+
   it.each(modes)("draws chart lines at 3:1 or more in %s mode", (mode) => {
     const surface = tokens.modes[mode].surface;
     expect(tokens.chartSeries[mode]).toHaveLength(8);
