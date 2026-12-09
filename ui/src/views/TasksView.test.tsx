@@ -954,6 +954,29 @@ describe("delete confirmation", () => {
     }
   );
 
+  it.each([
+    [1, "Delete 1 selected task in default?", "The selected task is removed"],
+    [2, "Delete 2 selected tasks in default?", "The 2 selected tasks are removed"],
+  ])(
+    "words a batch delete of %i task(s) to agree with the count",
+    async (n, title, body) => {
+      await openTab("pending");
+
+      selectRow("pending01");
+      if (n === 2) selectRow("pending02");
+      fireEvent.click(batchAction("Delete"));
+
+      const dialog = await screen.findByRole("dialog");
+      expect(dialog).toHaveAccessibleName(title);
+      const description = document.getElementById(
+        dialog.getAttribute("aria-describedby")!
+      );
+      expect(description).toHaveTextContent(
+        `${body} from the queue. This can't be undone.`
+      );
+    }
+  );
+
   it("names the group in the aggregating tab's Delete all", async () => {
     await openTab("aggregating");
 

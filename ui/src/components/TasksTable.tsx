@@ -153,7 +153,11 @@ export default function TasksTable(props: Props) {
             in {listName}?
           </>
         ),
-        body: "The selected tasks are removed from the queue. This can't be undone.",
+        body: `${
+          taskIds.length === 1
+            ? "The selected task is"
+            : `The ${taskIds.length.toLocaleString()} selected tasks are`
+        } removed from the queue. This can't be undone.`,
         confirmLabel: "Delete",
       },
       () =>
