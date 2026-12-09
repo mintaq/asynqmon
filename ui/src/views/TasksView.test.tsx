@@ -1203,13 +1203,18 @@ describe("task table", () => {
     expect(
       await screen.findByText("Its tasks have been run, archived or deleted.")
     ).toBeInTheDocument();
+    // The count comes from the groups query, which polls separately from the
+    // task list above and may refetch a beat later: wait for the open menu
+    // to catch up rather than reading it once.
     openAllMenu();
     for (const label of ["Run", "Archive", "Delete"]) {
-      const item = screen.getByRole("menuitem", {
-        name: new RegExp(`^${label} all`),
+      await waitFor(() => {
+        const item = screen.getByRole("menuitem", {
+          name: new RegExp(`^${label} all`),
+        });
+        expect(item).toHaveTextContent(`${label} all 0`);
+        expect(item).toHaveAttribute("aria-disabled", "true");
       });
-      expect(item).toHaveTextContent(`${label} all 0`);
-      expect(item).toHaveAttribute("aria-disabled", "true");
     }
   });
 
