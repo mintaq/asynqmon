@@ -8,7 +8,7 @@ import {
   within,
 } from "@testing-library/react";
 import { QueryClientProvider } from "@tanstack/react-query";
-import { MemoryRouter, Route, Routes, useParams } from "react-router";
+import { Link, MemoryRouter, Route, Routes, useParams } from "react-router";
 import { ThemeProvider } from "@mui/material/styles";
 import * as api from "../api";
 import { Queue, TaskInfo } from "../api";
@@ -102,6 +102,10 @@ function renderQueuePage(url: string, pollIntervalSec = 8) {
                 <Route path={paths.QUEUE_DETAILS} element={<TasksView />} />
                 <Route path={paths.TASK_DETAILS} element={<TaskPageStub />} />
               </Routes>
+              {/* The sidebar's jump to another queue, on the same tab. */}
+              <Link to={`/queues/other?status=${new URLSearchParams(url.split("?")[1]).get("status") ?? ""}`}>
+                Jump to other
+              </Link>
             </MemoryRouter>
           </NotificationsProvider>
         </ThemeProvider>
@@ -329,6 +333,79 @@ describe("TasksView", () => {
     expect(
       screen.queryByRole("toolbar", { name: "Selected tasks" })
     ).not.toBeInTheDocument();
+  });
+
+  it("starts another queue on its first page with nothing selected", async () => {
+    mocked.listQueues.mockResolvedValue({
+      queues: [
+        queue({ pending: 45 }),
+        queue({ queue: "other", pending: 45 }),
+      ],
+    });
+    const other = deferred<api.ListTasksResponse>();
+    mocked.listPendingTasks.mockImplementation(async (qname) =>
+      qname === "default"
+        ? { tasks: [task("taska")], stats: queue() }
+        : other.promise
+    );
+    renderQueuePage("/queues/default?status=pending");
+    expect(await screen.findByText("taska")).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Pagination" });
+    fireEvent.click(within(nav).getByRole("button", { name: "Next page" }));
+    await waitFor(() =>
+      expect(mocked.listPendingTasks).toHaveBeenCalledWith("default", {
+        page: 2,
+        size: 20,
+      })
+    );
+    selectRow("taska");
+
+    fireEvent.click(screen.getByRole("link", { name: "Jump to other" }));
+
+    await waitFor(() =>
+      expect(mocked.listPendingTasks).toHaveBeenCalledWith("other", {
+        page: 1,
+        size: 20,
+      })
+    );
+    // other is still loading: default's row and its selection are gone, so
+    // no batch action can reach other with default's task IDs.
+    expect(screen.queryByText("taska")).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("toolbar", { name: "Selected tasks" })
+    ).not.toBeInTheDocument();
+    expect(mocked.listPendingTasks).not.toHaveBeenCalledWith("other", {
+      page: 2,
+      size: 20,
+    });
+  });
+
+  it("asks for a group again on another queue's aggregating tab", async () => {
+    mocked.listQueues.mockResolvedValue({
+      queues: [queue(), queue({ queue: "other" })],
+    });
+    mocked.listGroups.mockResolvedValue({
+      stats: queue(),
+      groups: [{ group: "g1", size: 1 }],
+    });
+    mocked.listAggregatingTasks.mockResolvedValue({
+      tasks: [task("taska", { state: "aggregating", group: "g1" })],
+      stats: queue(),
+      groups: [],
+    });
+    renderQueuePage("/queues/default?status=aggregating");
+    await selectGroup("g1");
+    expect(await screen.findByText("taska")).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole("link", { name: "Jump to other" }));
+
+    expect(await screen.findByText("Select a group")).toBeInTheDocument();
+    expect(screen.queryByText("taska")).not.toBeInTheDocument();
+    expect(mocked.listAggregatingTasks).not.toHaveBeenCalledWith(
+      "other",
+      expect.anything(),
+      expect.anything()
+    );
   });
 
   it("refetches the list and the counts after a task action", async () => {

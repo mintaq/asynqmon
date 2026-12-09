@@ -18,7 +18,10 @@ export default function TasksView() {
   return (
     <Page>
       <QueueHeader qname={qname} />
-      <TasksTableContainer queue={qname} selected={selected} />
+      {/* Keyed by queue: another queue starts on its first page with
+          nothing selected and no group picked, so no action reaches it with
+          the old queue's task IDs. */}
+      <TasksTableContainer key={qname} queue={qname} selected={selected} />
     </Page>
   );
 }

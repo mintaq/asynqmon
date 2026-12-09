@@ -111,7 +111,7 @@ export default function TasksTableContainer({ queue, selected }: Props) {
         <AggregatingTasksTableContainer queue={queue} />
       ) : (
         // Keyed by state: another tab starts on its first page with nothing
-        // selected.
+        // selected. TasksView keys this container by queue.
         <TasksTable
           key={selected}
           queue={queue}
