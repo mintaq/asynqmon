@@ -2,8 +2,6 @@ import { useEffect, useRef } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
-import ToggleButton, { toggleButtonClasses } from "@mui/material/ToggleButton";
-import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import { DailyStat, listQueueStats, Queue } from "../api";
 import { queryKeys } from "../queryKeys";
 import { toErrorString } from "../utils";
@@ -13,6 +11,8 @@ import QueueSizeChart from "../components/QueueSizeChart";
 import QueuesOverviewTable from "../components/QueuesOverviewTable";
 import { useQueues } from "../hooks/queueQueries";
 import DailyStatsChart from "../components/DailyStatsChart";
+import ProcessedTodayChart from "../components/ProcessedTodayChart";
+import SegmentedControl from "../components/SegmentedControl";
 import QueueTotals from "../components/QueueTotals";
 import { Page, PageHeader, Panel } from "../components/shared/Panel";
 import Message from "../components/shared/Message";
@@ -62,12 +62,19 @@ function isSameUTCDate(ts1: string, ts2: string): boolean {
   );
 }
 
-// The day ranges of the processed chart, as saved in Settings.
-const dailyRanges: { key: DailyStatsKey; label: string; days: number }[] = [
-  { key: "last-7d", label: "7d", days: 7 },
-  { key: "last-30d", label: "30d", days: 30 },
-  { key: "last-90d", label: "90d", days: 90 },
+// The ranges of the processed chart, as saved in Settings: today by queue
+// (v0.7.2's "today"), or the last 7, 30 or 90 days.
+const chartRanges: readonly (readonly [label: string, key: DailyStatsKey])[] = [
+  ["Today", "today"],
+  ["7d", "last-7d"],
+  ["30d", "last-30d"],
+  ["90d", "last-90d"],
 ];
+const rangeDays: Record<Exclude<DailyStatsKey, "today">, number> = {
+  "last-7d": 7,
+  "last-30d": 30,
+  "last-90d": 90,
+};
 
 function DailyStatsLegend() {
   const item = { display: "flex", alignItems: "center", gap: 0.75 } as const;
@@ -153,10 +160,12 @@ export default function DashboardView() {
     statsQuery.refetch
   );
 
-  // "today" was v0.7.2's bar chart of today's counts by queue, which the
-  // totals strip and the table now show; a saved "today" shows 7 days.
-  const range = dailyStatsKey === "today" ? "last-7d" : dailyStatsKey;
   const queueStats = withTodayFrom(queues, statsQuery.data?.stats ?? {});
+  const processedToday = queues.map((q) => ({
+    queue: q.queue,
+    succeeded: q.processed - q.failed,
+    failed: q.failed,
+  }));
   const actions = useQueueActions();
   const pausedCount = queues.filter((q) => q.paused).length;
 
@@ -218,38 +227,29 @@ export default function DashboardView() {
             </Box>
           </Panel>
           <Panel
-            title="Processed / failed per day"
+            title={
+              dailyStatsKey === "today"
+                ? "Processed / failed today"
+                : "Processed / failed per day"
+            }
             actions={
-              <ToggleButtonGroup
-                size="small"
-                exclusive
-                value={range}
-                onChange={(_, key: DailyStatsKey | null) => {
-                  if (key) updateSettings({ dailyStatsChartType: key });
-                }}
+              <SegmentedControl
                 aria-label="Days shown"
-                sx={(theme) => ({
-                  [`& .${toggleButtonClasses.root}`]: {
-                    ...theme.typography.mono,
-                    py: 0.125,
-                    px: 1,
-                    lineHeight: 1.6,
-                  },
-                })}
-              >
-                {dailyRanges.map((r) => (
-                  <ToggleButton key={r.key} value={r.key}>
-                    {r.label}
-                  </ToggleButton>
-                ))}
-              </ToggleButtonGroup>
+                options={chartRanges}
+                value={dailyStatsKey}
+                onChange={(key) => updateSettings({ dailyStatsChartType: key })}
+              />
             }
           >
             <Box sx={{ p: 1.5, pt: 2 }}>
-              <DailyStatsChart
-                data={queueStats}
-                numDays={dailyRanges.find((r) => r.key === range)!.days}
-              />
+              {dailyStatsKey === "today" ? (
+                <ProcessedTodayChart data={processedToday} />
+              ) : (
+                <DailyStatsChart
+                  data={queueStats}
+                  numDays={rangeDays[dailyStatsKey]}
+                />
+              )}
               <DailyStatsLegend />
             </Box>
           </Panel>

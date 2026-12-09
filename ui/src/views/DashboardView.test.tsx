@@ -24,6 +24,9 @@ vi.mock("../components/QueueSizeChart", () => chartStub("queue-size-chart"));
 vi.mock("../components/DailyStatsChart", () =>
   chartStub("daily-stats-chart")
 );
+vi.mock("../components/ProcessedTodayChart", () =>
+  chartStub("processed-today-chart")
+);
 
 function chartProps(testId: string) {
   return JSON.parse(screen.getByTestId(testId).textContent!);
@@ -445,21 +448,31 @@ describe("DashboardView", () => {
     ]);
   });
 
-  it("shows a saved \"today\" range, which is gone, as the last 7 days", async () => {
-    mocked.listQueues.mockResolvedValue({ queues: [queue()] });
+  it("charts today's succeeded and failed tasks by queue, as v0.7.2's \"today\"", async () => {
+    mocked.listQueues.mockResolvedValue({
+      queues: [
+        queue({ queue: "default", processed: 9, failed: 2 }),
+        queue({ queue: "low", processed: 0, failed: 0 }),
+      ],
+    });
     renderDashboard({ dailyStatsChartType: "today" });
+
+    const panel = await screen.findByRole("region", {
+      name: "Processed / failed today",
+    });
     await waitFor(() =>
-      expect(chartProps("daily-stats-chart").numDays).toBe(7)
+      expect(chartProps("processed-today-chart")).toEqual({
+        data: [
+          { queue: "default", succeeded: 7, failed: 2 },
+          { queue: "low", succeeded: 0, failed: 0 },
+        ],
+      })
     );
-    expect(screen.getByRole("button", { name: "7d" })).toHaveAttribute(
+    expect(screen.queryByTestId("daily-stats-chart")).toBeNull();
+    expect(within(panel).getByRole("button", { name: "Today" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
-    // Left as saved until another range is picked.
-    expect(
-      JSON.parse(localStorage.getItem("asynqmon:state")!).settings
-        .dailyStatsChartType
-    ).toBe("today");
   });
 
   it.each([
@@ -518,7 +531,7 @@ describe("DashboardView", () => {
       within(panel)
         .getAllByRole("button")
         .map((b) => b.textContent)
-    ).toEqual(["7d", "30d", "90d"]);
+    ).toEqual(["Today", "7d", "30d", "90d"]);
     fireEvent.click(within(panel).getByRole("button", { name: "30d" }));
     await waitFor(() =>
       expect(chartProps("daily-stats-chart").numDays).toBe(30)
@@ -533,6 +546,15 @@ describe("DashboardView", () => {
       JSON.parse(localStorage.getItem("asynqmon:state")!).settings
         .dailyStatsChartType
     ).toBe("last-30d");
+
+    // Today is saved as v0.7.2 saved it.
+    fireEvent.click(within(panel).getByRole("button", { name: "Today" }));
+    expect(await screen.findByTestId("processed-today-chart")).toBeInTheDocument();
+    expect(screen.queryByTestId("daily-stats-chart")).toBeNull();
+    expect(
+      JSON.parse(localStorage.getItem("asynqmon:state")!).settings
+        .dailyStatsChartType
+    ).toBe("today");
   });
 
   it("charts nothing while there is no queue", async () => {
