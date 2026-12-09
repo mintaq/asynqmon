@@ -1,10 +1,7 @@
-import Button from "@mui/material/Button";
-import Dialog from "@mui/material/Dialog";
-import DialogActions from "@mui/material/DialogActions";
-import DialogContent from "@mui/material/DialogContent";
-import DialogContentText from "@mui/material/DialogContentText";
-import DialogTitle from "@mui/material/DialogTitle";
+import { useState } from "react";
 import { Queue } from "../api";
+import ConfirmDialog from "./shared/ConfirmDialog";
+import Mono from "./shared/Mono";
 
 interface Props {
   queue: Queue | null; // queue to delete
@@ -14,72 +11,54 @@ interface Props {
   onDeleteClick: (qname: string) => void;
 }
 
-// MUI v4 kept 8px between the title and the content; the new DialogContent
-// removes its top padding after a title. The doubled class beats that rule.
-const contentSx = { "&&": { pt: 1 } };
-
+// A queue can be deleted only when empty: for a non-empty one the dialog
+// only says so.
 export default function DeleteQueueConfirmationDialog(props: Props) {
-  const handleDeleteClick = () => {
-    if (!props.queue) {
-      return;
-    }
-    props.onDeleteClick(props.queue.queue);
-    props.onClose();
-  };
+  const open = props.queue !== null;
+  // The last queue asked about stays on screen while the dialog closes.
+  const [lastQueue, setLastQueue] = useState(props.queue);
+  if (props.queue !== null && props.queue !== lastQueue) {
+    setLastQueue(props.queue);
+  }
+  const queue = props.queue ?? lastQueue;
+  if (queue !== null && queue.size > 0) {
+    return (
+      <ConfirmDialog
+        open={open}
+        title={
+          <>
+            Queue <Mono>{queue.queue}</Mono> is not empty
+          </>
+        }
+        confirmLabel="OK"
+        cancelLabel={null}
+        onConfirm={props.onClose}
+        onCancel={props.onClose}
+      >
+        Empty the queue before deleting it.
+      </ConfirmDialog>
+    );
+  }
   return (
-    <Dialog
-      open={props.queue !== null}
-      onClose={props.onClose}
-      aria-labelledby="alert-dialog-title"
-      aria-describedby="alert-dialog-description"
+    <ConfirmDialog
+      open={open}
+      title={
+        <>
+          Delete queue <Mono>{queue?.queue}</Mono>?
+        </>
+      }
+      confirmLabel="Delete queue"
+      destructive
+      pending={props.requestPending}
+      onConfirm={() => {
+        if (!props.queue) return;
+        props.onDeleteClick(props.queue.queue);
+        props.onClose();
+      }}
+      onCancel={props.onClose}
     >
-      {props.queue !== null &&
-        (props.queue.size > 0 ? (
-          <>
-            <DialogTitle id="alert-dialog-title">
-              Queue is not empty
-            </DialogTitle>
-            <DialogContent sx={contentSx}>
-              <DialogContentText id="alert-dialog-description">
-                You are trying to delete a non-emtpy queue "{props.queue.queue}
-                ". Please empty the queue first before deleting.
-              </DialogContentText>
-            </DialogContent>
-            <DialogActions>
-              <Button onClick={props.onClose} color="primary">
-                OK
-              </Button>
-            </DialogActions>
-          </>
-        ) : (
-          <>
-            <DialogTitle id="alert-dialog-title">
-              Are you sure you want to delete "{props.queue.queue}"?
-            </DialogTitle>
-            <DialogContent sx={contentSx}>
-              <DialogContentText id="alert-dialog-description">
-                You can't undo this action.
-              </DialogContentText>
-            </DialogContent>
-            <DialogActions>
-              <Button
-                onClick={props.onClose}
-                disabled={props.requestPending}
-                color="primary"
-              >
-                Cancel
-              </Button>
-              <Button
-                onClick={handleDeleteClick}
-                disabled={props.requestPending}
-                color="primary"
-                autoFocus
-              >
-                Delete
-              </Button>
-            </DialogActions>
-          </>
-        ))}
-    </Dialog>
+      The queue and its statistics are removed from Redis. This can't be
+      undone.
+    </ConfirmDialog>
   );
 }

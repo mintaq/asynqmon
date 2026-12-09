@@ -102,13 +102,14 @@ function renderDashboard(
   return render(
     <QueryClientProvider client={queryClient}>
       <SettingsProvider>
-        <NotificationsProvider>
-          <ThemeProvider theme={createAppTheme("light")}>
+        <ThemeProvider theme={createAppTheme("light")}>
+          {/* Inside the theme, as in App.tsx: the snackbar uses it. */}
+          <NotificationsProvider>
             <MemoryRouter>
               <DashboardView />
             </MemoryRouter>
-          </ThemeProvider>
-        </NotificationsProvider>
+          </NotificationsProvider>
+        </ThemeProvider>
       </SettingsProvider>
     </QueryClientProvider>
   );
@@ -180,9 +181,10 @@ describe("DashboardView", () => {
     const row = await hoverActions("low");
     fireEvent.click(row.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent('Are you sure you want to delete "low"?');
+    expect(dialog).toHaveAccessibleName("Delete queue low?");
+    expect(within(dialog).getByRole("button", { name: "Cancel" })).toHaveFocus();
     expect(mocked.deleteQueue).not.toHaveBeenCalled();
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete queue" }));
     expect(await screen.findByText('Queue "low" deleted')).toBeInTheDocument();
     expect(mocked.deleteQueue).toHaveBeenCalledWith("low");
     await waitFor(() => {
@@ -214,9 +216,10 @@ describe("DashboardView", () => {
     renderDashboard();
     const row = await hoverActions("default");
     fireEvent.click(row.getByRole("button", { name: "Pause" }));
-    expect(
-      await screen.findByText('Could not pause queue "default": redis is down')
-    ).toBeInTheDocument();
+    // A failure stays on screen as an alert until dismissed.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      'Could not pause queue "default": redis is down'
+    );
     expect(row.getByText("run")).toBeInTheDocument();
     // The button is usable again once the request has failed.
     expect(row.getByRole("button", { name: "Pause" })).toBeEnabled();
@@ -363,7 +366,7 @@ describe("DashboardView", () => {
     const row = await hoverActions("low");
     fireEvent.click(row.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete queue" }));
     await waitFor(() => expect(mocked.listQueueStats).toHaveBeenCalledTimes(2));
   });
 
@@ -373,9 +376,9 @@ describe("DashboardView", () => {
     const row = await hoverActions("default");
     fireEvent.click(row.getByRole("button", { name: "Delete" }));
     const dialog = await screen.findByRole("dialog");
-    expect(dialog).toHaveTextContent("Queue is not empty");
+    expect(dialog).toHaveAccessibleName("Queue default is not empty");
     expect(
-      within(dialog).queryByRole("button", { name: "Delete" })
+      within(dialog).queryByRole("button", { name: /Delete/ })
     ).not.toBeInTheDocument();
   });
 });

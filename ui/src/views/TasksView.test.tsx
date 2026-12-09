@@ -87,15 +87,16 @@ function renderQueuePage(url: string, pollIntervalSec = 8) {
   render(
     <QueryClientProvider client={client}>
       <SettingsProvider>
-        <NotificationsProvider>
-          <ThemeProvider theme={createAppTheme("light")}>
+        <ThemeProvider theme={createAppTheme("light")}>
+          {/* Inside the theme, as in App.tsx: the snackbar uses it. */}
+          <NotificationsProvider>
             <MemoryRouter initialEntries={[url]}>
               <Routes>
                 <Route path={paths.QUEUE_DETAILS} element={<TasksView />} />
               </Routes>
             </MemoryRouter>
-          </ThemeProvider>
-        </NotificationsProvider>
+          </NotificationsProvider>
+        </ThemeProvider>
       </SettingsProvider>
     </QueryClientProvider>
   );
@@ -498,9 +499,10 @@ describe("task actions", () => {
 
     clickRowAction("pending01", "Delete");
 
-    expect(
-      await screen.findByText("Could not delete pending task: task not found")
-    ).toBeInTheDocument();
+    // A failure stays on screen as an alert until dismissed.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not delete pending task: task not found"
+    );
     expect(screen.getByText("pending01")).toBeInTheDocument();
     expect(screen.getByText("pending02")).toBeInTheDocument();
   });
@@ -685,9 +687,10 @@ describe("task actions", () => {
     selectRow("archived02");
     fireEvent.click(screen.getByRole("button", { name: "Delete" }));
 
-    expect(
-      await screen.findByText("Could not delete 2 archived tasks: redis is down")
-    ).toBeInTheDocument();
+    // A failure stays on screen as an alert until dismissed.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not delete 2 archived tasks: redis is down"
+    );
     expect(screen.getByRole("button", { name: "Delete" })).toBeEnabled();
     const row = screen.getByText("archived01").closest("tr")!;
     expect(within(row).getByRole("checkbox")).toBeChecked();
@@ -703,8 +706,9 @@ describe("task actions", () => {
     openAllMenu();
     fireEvent.click(screen.getByRole("menuitem", { name: "Run All" }));
 
-    expect(
-      await screen.findByText("Could not run all tasks in group g1: redis is down")
-    ).toBeInTheDocument();
+    // A failure stays on screen as an alert until dismissed.
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not run all tasks in group g1: redis is down"
+    );
   });
 });

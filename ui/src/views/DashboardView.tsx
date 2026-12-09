@@ -123,7 +123,9 @@ function useQueueActions() {
     },
     onError: (error, { action, qname }) => {
       logRequestError(`${action} queue ${qname}`, error);
-      notify(`Could not ${action} queue "${qname}": ${toErrorString(error)}`);
+      notify(`Could not ${action} queue "${qname}": ${toErrorString(error)}`, {
+        error: true,
+      });
     },
     onSettled: (_data, _error, { qname }) => {
       setPendingQueues((qs) => qs.filter((q) => q !== qname));
