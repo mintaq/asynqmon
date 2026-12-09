@@ -86,6 +86,7 @@ export default function StateDistribution({
               key={state}
               component={RouterLink}
               to={queueDetailsPath(queue.queue, state)}
+              data-focus-ring="outside"
               aria-label={`${taskStateLabel[state]}: ${n} ${n === 1 ? "task" : "tasks"}`}
               sx={{
                 flexGrow: n,
@@ -100,11 +101,6 @@ export default function StateDistribution({
                 },
                 "&:only-of-type": { borderRadius: radius("bar") },
                 "&:hover": { filter: "brightness(1.15)" },
-                "&:focus-visible": {
-                  outlineOffset: 2,
-                  position: "relative",
-                  zIndex: 1,
-                },
               }}
             />
           );

@@ -47,7 +47,7 @@ export const flushAlertSx: SxProps<Theme> = {
 };
 
 // Class name of the "copy full ID" button in a task row's ID cell. The row's
-// styles hide the button until the row is hovered.
+// styles show it only while the row is hovered or the button focused.
 export const copyButtonClass = "TaskRow-copyButton";
 
 // Class name of a task row's action buttons: always shown, in the muted grey,
@@ -76,14 +76,15 @@ export const clickableRowSx: SxProps<Theme> = (theme) => ({
   },
 });
 
-// Styles of a task row (TasksTable): the copy button shows on hover (and
-// while it has the focus), the action buttons darken.
+// Styles of a task row (TasksTable): the copy button shows on hover and
+// while it has the focus (transparent, not hidden, so Tab still reaches it
+// and the focus ring shows), the action buttons darken.
 export const taskRowSx: SxProps<Theme> = [
   clickableRowSx,
   {
-    [`& .${copyButtonClass}`]: { visibility: "hidden" },
+    [`& .${copyButtonClass}`]: { opacity: 0 },
     [`&:hover .${copyButtonClass}, & .${copyButtonClass}:focus-visible`]: {
-      visibility: "visible",
+      opacity: 1,
     },
     [`&:hover .${rowActionClass}`]: { color: "text.primary" },
   },

@@ -2,7 +2,6 @@ import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import Box from "@mui/material/Box";
 import ButtonBase from "@mui/material/ButtonBase";
-import InputBase from "@mui/material/InputBase";
 import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
@@ -10,7 +9,6 @@ import TableCell from "@mui/material/TableCell";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import { Theme } from "@mui/material/styles";
-import SearchIcon from "@mui/icons-material/Search";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import { getRedisInfo, RedisInfo, RedisInfoResponse } from "../api";
 import { usePollIntervalMs } from "../hooks";
@@ -19,6 +17,7 @@ import { timeAgoUnix, toErrorString } from "../utils";
 import { Page, PageHeader, Panel } from "../components/shared/Panel";
 import Mono from "../components/shared/Mono";
 import StaleDataNotice from "../components/shared/StaleDataNotice";
+import SearchBox from "../components/shared/SearchBox";
 import QueueLocationTable from "../components/QueueLocationTable";
 import { iconSize } from "../theme";
 
@@ -279,7 +278,16 @@ function InfoTable({ title, raw }: { title: string; raw: string }) {
     <Panel
       title={title}
       count={`${shown.length}/${entries.length}`}
-      actions={<FilterInput value={filter} onChange={setFilter} />}
+      actions={
+        <SearchBox
+          value={filter}
+          onChange={setFilter}
+          placeholder="Filter keys and values"
+          label="Filter INFO keys and values"
+          width={240}
+          height={28}
+        />
+      }
     >
       {hasSections && (
         <Box
@@ -350,42 +358,6 @@ function InfoTable({ title, raw }: { title: string; raw: string }) {
         </Table>
       </Box>
     </Panel>
-  );
-}
-
-function FilterInput({
-  value,
-  onChange,
-}: {
-  value: string;
-  onChange: (v: string) => void;
-}) {
-  return (
-    <Box
-      sx={{
-        display: "flex",
-        alignItems: "center",
-        gap: 0.75,
-        height: 28,
-        width: 240,
-        px: 1,
-        border: 1,
-        borderColor: "divider",
-        borderRadius: 1,
-        "&:focus-within": { borderColor: "accent" },
-        // The box draws the focus, not the input inside it.
-        "& input:focus-visible": { outline: "none" },
-      }}
-    >
-      <SearchIcon sx={{ fontSize: iconSize("sm"), color: "text.secondary" }} />
-      <InputBase
-        value={value}
-        onChange={(e) => onChange(e.target.value)}
-        placeholder="Filter keys and values"
-        inputProps={{ "aria-label": "Filter INFO keys and values" }}
-        sx={{ flex: 1, typography: "mono", "& input": { p: 0 } }}
-      />
-    </Box>
   );
 }
 

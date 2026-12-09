@@ -126,6 +126,13 @@ function themeOptions(mode: ThemeMode): ThemeOptions {
           "table :focus-visible, [role=table] :focus-visible": {
             outlineOffset: -2,
           },
+          // An element too small to hold an inset ring (a segment of the
+          // state distribution bar) keeps it outside, above its neighbours.
+          "[data-focus-ring=outside]:focus-visible": {
+            outlineOffset: 2,
+            position: "relative",
+            zIndex: 1,
+          },
         }),
       },
       MuiTypography: {
@@ -138,6 +145,16 @@ function themeOptions(mode: ThemeMode): ThemeOptions {
       },
       MuiButton: {
         defaultProps: { disableElevation: true },
+      },
+      MuiInputBase: {
+        styleOverrides: {
+          // A text box shows the ring around the whole box (its border,
+          // icons and hints), not around the bare input inside it.
+          root: {
+            "&:has(input:focus-visible)": focusRing,
+            "& input:focus-visible": { outline: "none" },
+          },
+        },
       },
       MuiPaper: {
         styleOverrides: {
