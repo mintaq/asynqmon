@@ -25,14 +25,15 @@ export type Hue = keyof typeof hues;
 // The hue of each task state: the one colour decision #5 fixes for good;
 // every chip and every chart uses it.
 //
-// - active: sky, "running now", in the blue family but lighter and greener
-//   than the accent, which stays for links, selection and primary buttons.
-// - pending: indigo, "ready, waiting for a worker". It is the bulk of most
-//   queues, so it gets a calm cool hue rather than grey (grey read as
-//   disabled and looked dull in the distribution bars).
+// - active: indigo, "running now": a deeper, more saturated blue-violet
+//   than pending, so the tasks being worked on stand out from the queue.
+// - pending: sky, "ready, waiting for a worker". It is the bulk of most
+//   queues, so it gets the lighter, calmer hue (grey read as disabled and
+//   made the distribution bars dull). Both stay apart from the accent blue,
+//   which is for links, selection and primary buttons.
 // - aggregating (teal) and scheduled (fuchsia): waiting too, but on a
-//   condition (a group, a time). Scheduled moved from violet to fuchsia
-//   because violet sat too close to indigo pending in the bars.
+//   condition (a group, a time). Scheduled is fuchsia, not violet, because
+//   violet sat too close to indigo in the bars.
 // - retry: amber, failing but will try again. archived: rose, gave up. Told
 //   apart at a glance, and rose rather than red so it never reads as the
 //   error colour of failed counts and delete buttons.
@@ -49,8 +50,8 @@ export type Hue = keyof typeof hues;
 // - completed is the happy path: emerald, or zinc so it fades into the
 //   background?
 const stateHue: Record<TaskState, Hue> = {
-  active: "sky",
-  pending: "indigo",
+  active: "indigo",
+  pending: "sky",
   aggregating: "teal",
   scheduled: "fuchsia",
   retry: "amber",
