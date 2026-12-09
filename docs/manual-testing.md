@@ -52,7 +52,7 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
 
 - [ ] **Normal.** `go run ./cmd/asynqmon --redis-db 2`
 - [ ] **Read-only.** `go run ./cmd/asynqmon --redis-db 2 --read-only`
-  - [ ] No row checkboxes, no Actions column, no ⋯ bulk menu on any task tab
+  - [ ] No row checkboxes, no Actions column, no ⋯ bulk menu on any task tab, no Pause/Resume on a queue page
   - [ ] No Pause, Resume or Delete on the Dashboard queue table
   - [ ] Pages and task details still load
   - [ ] The server rejects writes too: `curl -i -X POST localhost:8080/api/queues/default:pause` returns 405 and the queue stays running
@@ -100,25 +100,26 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
 
 Use `default` unless stated.
 
-- [ ] The header shows Queue name, Queue state, Queue size, Task groups, Memory usage, Latency, Processed, Failed and Error rate
-- [ ] The breadcrumb `default ▾` switches to another queue
+- [ ] The header shows the breadcrumb `Queues / default`, the queue name, and Size, Latency, Memory, Processed today and Failed today with the error rate
+- [ ] **Breadcrumb** `Queues` goes back to the Dashboard; the sidebar's queue list switches to another queue
 - [ ] Each tab updates the URL (`?status=active` …) and shows its count; reloading keeps the tab
-- [ ] **Search by ID**: typing `retry02` on the Retry tab and pressing Enter opens that task's page (`/queues/default/tasks/retry02`); the list is not filtered
+- [ ] **Go to task ID**: typing `retry02` on the Retry tab and pressing Enter opens that task's page (`/queues/default/tasks/retry02`); the list is not filtered
 - [ ] Pagination on Pending: 45 tasks, pages of 20; next, previous, first and last work; **Rows per page** changes the page size and survives a reload
-- [ ] The copy icon next to an ID copies the full ID
-- [ ] Clicking a row opens its task page
-- [ ] `/queues/reports` shows state paused
+- [ ] Hovering a row shows the copy icon next to its ID, which copies the full ID
+- [ ] Clicking a row, or its ID, opens its task page
+- [ ] Hovering a payload, result or last error shows all of it in a tooltip
+- [ ] `/queues/reports` shows the PAUSED badge and banner. **Resume queue** resumes it (badge and banner go), **Pause queue** pauses it again
 - [ ] `/queues/no-such-queue` shows an error message, not a blank or broken page
 
 #### Task actions
 
-Each action has three forms: **single** (the row's action icon), **batch** (select rows with the checkboxes, then use the toolbar icons that appear) and **all** (the ⋯ menu above the table). Check every cell. Batch and all are destructive, so reset between groups.
+Each action has three forms: **single** (the row's action icon), **batch** (select rows with the checkboxes, then use the bar that appears: "2 selected  Run  Archive  Delete  Clear") and **all** (the ⋯ menu above the table, which shows how many tasks each item reaches: "Delete all 45"). Every delete asks first in a dialog that names the task, the queue or the group, with Cancel focused: Cancel deletes nothing. Check every cell. Batch and all are destructive, so reset between groups.
 
 | Tab | Single | Batch | All (⋯ menu) | Expected result |
 |---|---|---|---|---|
 | Active | Cancel | Cancel | Cancel All | the task goes to Retry; a pending task becomes active |
 | Pending | Delete, Archive | Delete, Archive | Delete All, Archive All | it disappears / moves to Archived |
-| Aggregating | Run, Archive, Delete | Run, Archive, Delete | Run All, Archive All, Delete All | first pick a group (`digest:shop-a.myshopify.com` has 5 tasks). Run moves it to Pending; group counts update |
+| Aggregating | Run, Archive, Delete | Run, Archive, Delete | Run All, Archive All, Delete All | first pick a group in the toolbar's group select (`digest:shop-a.myshopify.com` has 5 tasks). Run moves it to Pending; group counts update |
 | Scheduled | Run, Archive, Delete | Run, Archive, Delete | Run All, Archive All, Delete All | Run moves it to Pending |
 | Retry | Run, Archive, Delete | Run, Archive, Delete | Run All, Archive All, Delete All | Run moves it to Pending |
 | Archived | Run, Delete | Run, Delete | Run All, Delete All | Run moves it to Pending |
@@ -131,7 +132,7 @@ Each action has three forms: **single** (the row's action icon), **batch** (sele
 - [ ] Retry: Run, Archive, Delete, the batch forms, Run All, Archive All, Delete All
 - [ ] Archived: Run, Delete, the batch forms, Run All, Delete All
 - [ ] Completed: Delete, batch Delete, Delete All
-- [ ] The header checkbox selects all rows on the page, and the toolbar shows how many are selected
+- [ ] The header checkbox selects all rows on the page, and the bar shows how many are selected; selected rows are tinted with an accent edge, unlike a hovered row
 - [ ] Each action shows a success snackbar, and an error snackbar when it fails (stop Redis briefly to force one)
 
 ### `/queues/:qname/tasks/:taskId` Task details

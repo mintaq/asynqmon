@@ -1,224 +1,126 @@
-import React, { useState } from "react";
+// TasksTableContainer is the lower part of the queue page: a tab per task
+// state (dot, label, count; ?status= in the URL) and the selected state's
+// table.
+import { Link } from "react-router";
 import Box from "@mui/material/Box";
-import Typography from "@mui/material/Typography";
-import Paper from "@mui/material/Paper";
-import Chip, { chipClasses } from "@mui/material/Chip";
-import InputBase, { inputBaseClasses } from "@mui/material/InputBase";
-import { SxProps, Theme } from "@mui/material/styles";
-import SearchIcon from "@mui/icons-material/Search";
-import ActiveTasksTable from "./ActiveTasksTable";
-import PendingTasksTable from "./PendingTasksTable";
-import ScheduledTasksTable from "./ScheduledTasksTable";
-import RetryTasksTable from "./RetryTasksTable";
-import ArchivedTasksTable from "./ArchivedTasksTable";
-import CompletedTasksTable from "./CompletedTasksTable";
 import AggregatingTasksTableContainer from "./AggregatingTasksTableContainer";
-import { countBadgeSx } from "./tableStyles";
-import { useNavigate } from "react-router";
-import { queueDetailsPath, taskDetailsPath } from "../paths";
+import TasksTable from "./TasksTable";
+import TaskIdSearch from "./TaskIdSearch";
+import { StateDot } from "./shared/StateChip";
+import { taskColumns } from "./taskColumns";
+import { queueDetailsPath } from "../paths";
 import { useQueueInfo } from "../hooks/queueQueries";
+import { TaskState, taskStateLabel, taskStates } from "../types/taskState";
 
-interface TabPanelProps {
-  children?: React.ReactNode;
-  selected: string; // currently selected value
-  value: string; // tab panel will be shown if selected value equals to the value
-}
-
-function TabPanel(props: TabPanelProps) {
-  const { children, value, selected, ...other } = props;
-
+function StateTabs({
+  qname,
+  selected,
+  counts,
+}: {
+  qname: string;
+  selected: TaskState;
+  counts?: Record<TaskState, number>;
+}) {
   return (
-    <div
-      role="tabpanel"
-      hidden={value !== selected}
-      id={`scrollable-auto-tabpanel-${selected}`}
-      aria-labelledby={`scrollable-auto-tab-${selected}`}
-      style={{ flex: 1, overflowY: "scroll" }}
-      {...other}
+    <Box
+      component="nav"
+      aria-label="Task states"
+      sx={(theme) => ({
+        display: "flex",
+        gap: 0.5,
+        borderBottom: 1,
+        borderColor: "divider",
+        mb: theme.shell.gap,
+        overflowX: "auto",
+      })}
     >
-      {value === selected && children}
-    </div>
+      {taskStates.map((state) => {
+        const current = state === selected;
+        const count = counts?.[state];
+        return (
+          <Box
+            key={state}
+            component={Link}
+            to={queueDetailsPath(qname, state)}
+            aria-current={current ? "page" : undefined}
+            sx={{
+              display: "flex",
+              alignItems: "center",
+              gap: 0.875,
+              height: 38,
+              px: 1.25,
+              mb: "-1px",
+              borderBottom: 2,
+              borderColor: current ? "accent" : "transparent",
+              color: current ? "text.primary" : "text.secondary",
+              fontWeight: current ? 600 : 500,
+              textDecoration: "none",
+              whiteSpace: "nowrap",
+              "&:hover": {
+                color: "text.primary",
+                borderColor: current ? "accent" : "borderStrong",
+              },
+            }}
+          >
+            <StateDot state={state} size={7} />
+            {taskStateLabel[state]}{" "}
+            <Box
+              component="span"
+              sx={(theme) => ({
+                typography: "mono",
+                fontSize: theme.typography.pxToRem(11),
+                fontWeight: 500,
+                minWidth: 20,
+                textAlign: "center",
+                px: 0.625,
+                py: 0.125,
+                borderRadius: `${theme.shell.radius.chip}px`,
+                border: 1,
+                borderColor: current ? "divider" : "transparent",
+                bgcolor: current ? "background.sunken" : "transparent",
+                color: count ? "text.primary" : "text.secondary",
+              })}
+            >
+              {count === undefined ? "·" : count.toLocaleString()}
+            </Box>
+          </Box>
+        );
+      })}
+    </Box>
   );
 }
 
-// Counts shown until the queue list arrives (or if the queue is not in it).
-const noCounts = {
-  active: 0,
-  pending: 0,
-  aggregating: 0,
-  scheduled: 0,
-  retry: 0,
-  archived: 0,
-  completed: 0,
-};
-
 interface Props {
   queue: string;
-  selected: string;
+  selected: TaskState;
 }
 
-// MUI v4's outlined Chip had a translucent border (a full-strength one in
-// the primary colour) and 12px of label padding; MUI 9's uses grey[400]
-// or grey[700], primary at 70% and 11px.
-const chipSx: SxProps<Theme> = {
-  ml: 1,
-  [`&.${chipClasses.outlined}`]: {
-    borderColor: "borderStrong",
-  },
-  [`&.${chipClasses.colorPrimary}`]: {
-    borderColor: "primary.main",
-  },
-  [`& .${chipClasses.label}`]: {
-    px: "12px",
-  },
-};
-
-// The search box sits on the sunken surface, darker on hover.
-const searchSx: SxProps<Theme> = (theme) => ({
-  position: "relative",
-  maxWidth: 400,
-  borderRadius: `${theme.shape.borderRadius}px`,
-  bgcolor: "background.sunken",
-  "&:hover, &:focus": {
-    bgcolor: "action.hover",
-  },
-});
-
-const searchInputSx: SxProps<Theme> = {
-  color: "inherit",
-  width: "100%",
-  [`& .${inputBaseClasses.input}`]: {
-    py: 1,
-    pr: 1,
-    // vertical padding + font size from the search icon
-    pl: (theme) => `calc(1em + ${theme.spacing(4)})`,
-    width: "100%",
-    fontSize: "0.85rem",
-    // MUI v4's input height; MUI 9's is 1.4375em.
-    height: "1.1876em",
-  },
-};
-
-export default function TasksTableContainer(props: Props) {
-  const currentStats = useQueueInfo(props.queue).data ?? noCounts;
-  const navigate = useNavigate();
-  const chips = [
-    { key: "active", label: "Active", count: currentStats.active },
-    { key: "pending", label: "Pending", count: currentStats.pending },
-    {
-      key: "aggregating",
-      label: "Aggregating",
-      count: currentStats.aggregating,
-    },
-    { key: "scheduled", label: "Scheduled", count: currentStats.scheduled },
-    { key: "retry", label: "Retry", count: currentStats.retry },
-    { key: "archived", label: "Archived", count: currentStats.archived },
-    { key: "completed", label: "Completed", count: currentStats.completed },
-  ];
-
-  const [searchQuery, setSearchQuery] = useState<string>("");
+export default function TasksTableContainer({ queue, selected }: Props) {
+  const info = useQueueInfo(queue).data;
+  const counts = info
+    ? (Object.fromEntries(taskStates.map((s) => [s, info[s]])) as Record<
+        TaskState,
+        number
+      >)
+    : undefined;
 
   return (
-    <Paper
-      variant="outlined"
-      sx={{ width: "100%", height: "100%", bgcolor: "background.paper" }}
-    >
-      <Box sx={{ display: "flex", alignItems: "center", pt: 1 }}>
-        <Typography color="textPrimary" sx={{ py: 1, px: 2 }}>
-          Tasks
-        </Typography>
-        <div>
-          {chips.map((c) => (
-            <Chip
-              key={c.key}
-              sx={chipSx}
-              label={
-                <div>
-                  {c.label}{" "}
-                  <Box component="span" sx={[countBadgeSx, { ml: "2px" }]}>
-                    {c.count}
-                  </Box>
-                </div>
-              }
-              variant="outlined"
-              color={props.selected === c.key ? "primary" : "default"}
-              onClick={() => navigate(queueDetailsPath(props.queue, c.key))}
-            />
-          ))}
-        </div>
-        <Box sx={{ px: 1, mr: 1, flex: 1 }}>
-          <Box sx={searchSx}>
-            <Box
-              sx={{
-                px: 2,
-                height: "100%",
-                position: "absolute",
-                pointerEvents: "none",
-                display: "flex",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <SearchIcon />
-            </Box>
-            <InputBase
-              placeholder="Search by ID"
-              sx={searchInputSx}
-              value={searchQuery}
-              onChange={(e) => {
-                setSearchQuery(e.target.value);
-              }}
-              inputProps={{
-                "aria-label": "search",
-                onKeyDown: (e) => {
-                  if (e.key === "Enter") {
-                    navigate(taskDetailsPath(props.queue, searchQuery.trim()));
-                  }
-                },
-              }}
-            />
-          </Box>
-        </Box>
-      </Box>
-      <TabPanel value="active" selected={props.selected}>
-        <ActiveTasksTable
-          queue={props.queue}
-          totalTaskCount={currentStats.active}
+    <>
+      <StateTabs qname={queue} selected={selected} counts={counts} />
+      {selected === "aggregating" ? (
+        <AggregatingTasksTableContainer queue={queue} />
+      ) : (
+        // Keyed by state: another tab starts on its first page with nothing
+        // selected.
+        <TasksTable
+          key={selected}
+          queue={queue}
+          taskState={selected}
+          totalTaskCount={counts?.[selected] ?? 0}
+          columns={taskColumns[selected]}
+          toolbarStart={<TaskIdSearch qname={queue} />}
         />
-      </TabPanel>
-      <TabPanel value="pending" selected={props.selected}>
-        <PendingTasksTable
-          queue={props.queue}
-          totalTaskCount={currentStats.pending}
-        />
-      </TabPanel>
-      <TabPanel value="aggregating" selected={props.selected}>
-        <AggregatingTasksTableContainer queue={props.queue} />
-      </TabPanel>
-      <TabPanel value="scheduled" selected={props.selected}>
-        <ScheduledTasksTable
-          queue={props.queue}
-          totalTaskCount={currentStats.scheduled}
-        />
-      </TabPanel>
-      <TabPanel value="retry" selected={props.selected}>
-        <RetryTasksTable
-          queue={props.queue}
-          totalTaskCount={currentStats.retry}
-        />
-      </TabPanel>
-      <TabPanel value="archived" selected={props.selected}>
-        <ArchivedTasksTable
-          queue={props.queue}
-          totalTaskCount={currentStats.archived}
-        />
-      </TabPanel>
-      <TabPanel value="completed" selected={props.selected}>
-        <CompletedTasksTable
-          queue={props.queue}
-          totalTaskCount={currentStats.completed}
-        />
-      </TabPanel>
-    </Paper>
+      )}
+    </>
   );
 }

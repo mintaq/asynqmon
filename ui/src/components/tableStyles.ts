@@ -50,6 +50,10 @@ export const flushAlertSx: SxProps<Theme> = {
 // styles hide the button until the row is hovered.
 export const copyButtonClass = "TaskRow-copyButton";
 
+// Class name of a task row's action buttons: always shown, in the muted grey,
+// darker while the row is hovered.
+export const rowActionClass = "TaskRow-action";
+
 // The tint of a selected row: the accent at 8% (light) or 14% (dark), a bit
 // stronger on hover.
 export const selectedRowBg = (theme: Theme, hover = false) =>
@@ -72,23 +76,18 @@ export const clickableRowSx: SxProps<Theme> = (theme) => ({
   },
 });
 
-// Styles of a task row and its cells (see each task table's Row).
-export const taskRowSx: Record<
-  "root" | "actionCell" | "actionButton" | "idCell" | "idGroup",
-  SxProps<Theme>
-> = {
-  root: [
-    clickableRowSx,
-    {
-      [`& .${copyButtonClass}`]: { display: "none" },
-      [`&:hover .${copyButtonClass}`]: { display: "inline-block" },
+// Styles of a task row (TasksTable): the copy button shows on hover (and
+// while it has the focus), the action buttons darken.
+export const taskRowSx: SxProps<Theme> = [
+  clickableRowSx,
+  {
+    [`& .${copyButtonClass}`]: { visibility: "hidden" },
+    [`&:hover .${copyButtonClass}, & .${copyButtonClass}:focus-visible`]: {
+      visibility: "visible",
     },
-  ] as SxProps<Theme>,
-  actionCell: { width: "140px" },
-  actionButton: { mx: "3px" },
-  idCell: { width: "200px", typography: "mono" },
-  idGroup: { display: "flex", alignItems: "center" },
-};
+    [`&:hover .${rowActionClass}`]: { color: "text.primary" },
+  },
+] as SxProps<Theme>;
 
 // A table row whose own cells draw no bottom border (servers and scheduler
 // entries tables). Names the cells, because a plain "& > *" would lose to
