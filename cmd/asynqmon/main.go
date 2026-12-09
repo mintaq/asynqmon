@@ -46,6 +46,8 @@ type Config struct {
 	AuthPassword string
 	// Signs Sessions, so replicas sharing it accept each other's.
 	AuthSessionSecret string
+	// Marks the Session cookie Secure whatever the request says.
+	AuthSecureCookie bool
 
 	// Prometheus related configs
 	EnableMetricsExporter bool
@@ -84,6 +86,7 @@ func parseFlags(progname string, args []string) (cfg *Config, output string, err
 	flags.StringVar(&conf.AuthUsername, "auth-username", getEnvDefaultString("AUTH_USERNAME", ""), "username to log in to the web UI with; requires --auth-password")
 	flags.StringVar(&conf.AuthPassword, "auth-password", getEnvDefaultString("AUTH_PASSWORD", ""), "password to log in to the web UI with; requires --auth-username")
 	flags.StringVar(&conf.AuthSessionSecret, "auth-session-secret", getEnvDefaultString("AUTH_SESSION_SECRET", ""), "key of at least 32 bytes to sign sessions with, the same on every replica; default: random per process")
+	flags.BoolVar(&conf.AuthSecureCookie, "auth-secure-cookie", getEnvOrDefaultBool("AUTH_SECURE_COOKIE", false), "always mark the session cookie Secure, for HTTPS consoles behind proxies that do not pass X-Forwarded-Proto: https; requires the username and password")
 
 	err = flags.Parse(args)
 	if err != nil {
@@ -97,6 +100,9 @@ func parseFlags(progname string, args []string) (cfg *Config, output string, err
 func checkAuthConfig(cfg *Config) error {
 	if (cfg.AuthUsername == "") != (cfg.AuthPassword == "") {
 		return errors.New("--auth-username and --auth-password (AUTH_USERNAME, AUTH_PASSWORD) must be set together")
+	}
+	if cfg.AuthSecureCookie && cfg.AuthUsername == "" {
+		return errors.New("--auth-secure-cookie (AUTH_SECURE_COOKIE) needs --auth-username and --auth-password")
 	}
 	if cfg.AuthSessionSecret == "" {
 		return nil
@@ -190,6 +196,7 @@ func main() {
 		Username:          cfg.AuthUsername,
 		Password:          cfg.AuthPassword,
 		SessionSecret:     cfg.AuthSessionSecret,
+		SecureCookie:      cfg.AuthSecureCookie,
 	})
 	defer h.Close()
 

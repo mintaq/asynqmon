@@ -119,6 +119,7 @@ _Note_: Use `--redis-url` to specify address, db-number, and password with one f
 | `--auth-username`(string)         | `AUTH_USERNAME`           | username to log in to the web UI with; requires `--auth-password`                                                            | ""               |
 | `--auth-password`(string)         | `AUTH_PASSWORD`           | password to log in to the web UI with; requires `--auth-username`                                                            | ""               |
 | `--auth-session-secret`(string)   | `AUTH_SESSION_SECRET`     | key of at least 32 bytes to sign sessions with, the same on every replica; requires the username and password               | random per process |
+| `--auth-secure-cookie`(bool)      | `AUTH_SECURE_COOKIE`      | always mark the session cookie Secure, for proxies without `X-Forwarded-Proto: https`; requires the username and password    | false            |
 
 ### Connecting to Redis
 
@@ -160,7 +161,7 @@ $ AUTH_USERNAME=admin AUTH_PASSWORD="$(openssl rand -base64 24)" ./asynqmon
 - Use a long random password. There is no account lockout (it would let anyone lock you out); each failed attempt only waits about a second.
 - A login lasts 24 hours and is not extended by use. Logging out clears the cookie in that browser only.
 - By default sessions are signed with a key generated at startup, so **restarting the process ends every session** and a session from one replica is not accepted by another. **Behind a load balancer with several replicas, set `AUTH_SESSION_SECRET`** to the same value on every replica, or the login screen keeps coming back. Generate it once with `openssl rand -base64 32` and keep it as secret as the password. Sessions then survive restarts too; changing the password or the secret ends them all.
-- The cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` when the request arrives over HTTPS (directly, or with `X-Forwarded-Proto: https` from a proxy). Serve asynqmon over HTTPS so the password and the cookie are not sent in the clear.
+- The cookie is `HttpOnly` and `SameSite=Strict`, and `Secure` when the request arrives over HTTPS (directly, or with `X-Forwarded-Proto: https` from a proxy). Serve asynqmon over HTTPS so the password and the cookie are not sent in the clear. **If a proxy in front of it does not pass `X-Forwarded-Proto: https` through** (a TLS-terminating CDN in front of an ingress, say), set `AUTH_SECURE_COOKIE=true` (`--auth-secure-cookie`; `SecureCookie` in the library's `Options`) so the cookie is always `Secure`. Otherwise the browser also sends it on a plain `http://` request to the same host.
 - The login covers the web UI and its API only. The Prometheus exporter at `/metrics` (`--enable-metrics-exporter`) stays open, so that Prometheus can scrape it.
 - `--read-only` still applies after login.
 
