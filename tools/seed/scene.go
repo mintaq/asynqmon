@@ -221,8 +221,8 @@ func wipeAsynqKeys(ctx context.Context, opt asynq.RedisClientOpt) error {
 	defer c.Close()
 	iter := c.Scan(ctx, 0, "asynq:*", 500).Iterator()
 	var batch []string
-	for iter.Next(ctx) {
-		batch = append(batch, iter.Val())
+	for key := range iter.Vals(ctx) {
+		batch = append(batch, key)
 		if len(batch) == 500 {
 			if err := c.Del(ctx, batch...).Err(); err != nil {
 				return err
