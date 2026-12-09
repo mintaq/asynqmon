@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- (pkg): Added `Options.SessionSecret`. Replicas given the same secret and credentials accept each other's sessions, so a console behind a load balancer no longer sends the Operator back to the login screen on every request that reaches another replica, and sessions survive restarts. Changing the password or the secret ends every session. It must be at least 32 bytes and needs `Username` and `Password`; otherwise `New` panics. Without it, sessions are signed with a random key per process, as before
+- (cmd): Added the `--auth-session-secret` flag (env `AUTH_SESSION_SECRET`)
+
 ## [0.9.1] - 2026-12-09
 
 ### Fixed

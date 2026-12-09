@@ -26,6 +26,9 @@ const (
 	// maxLoginBodyBytes bounds the login request body, far above any real
 	// pair of Credentials.
 	maxLoginBodyBytes = 64 << 10
+	// minSessionSecretLen is the shortest Options.SessionSecret New accepts:
+	// as many bytes as the HMAC-SHA256 key it stands in for.
+	minSessionSecretLen = 32
 )
 
 // sessionAuth checks the Credentials and signs and verifies Sessions.
@@ -33,7 +36,7 @@ type sessionAuth struct {
 	// SHA-256 of the Credentials, so the comparison is constant-time
 	// whatever the lengths of the values tried.
 	username, password [sha256.Size]byte
-	secret             []byte // HMAC-SHA256 key, random per process
+	secret             []byte // HMAC-SHA256 key, see sessionKey
 	cookiePath         string
 	now                func() time.Time
 	failureDelay       time.Duration
@@ -41,17 +44,20 @@ type sessionAuth struct {
 
 // newSessionAuth returns the auth for opts, or nil when opts has no
 // Credentials. It panics when only one of Username and Password is set, so a
-// missing env var cannot leave the console open without anyone noticing.
+// missing env var cannot leave the console open without anyone noticing, and
+// for the same reason when SessionSecret is set without them or is too short.
 func newSessionAuth(opts Options, env handlerEnv) *sessionAuth {
 	if opts.Username == "" && opts.Password == "" {
+		if opts.SessionSecret != "" {
+			panic("asynqmon.New: SessionSecret is set but Username and Password are not")
+		}
 		return nil
 	}
 	if opts.Username == "" || opts.Password == "" {
 		panic("asynqmon.New: Username and Password must be set together; only one of them is set")
 	}
-	secret := make([]byte, 32)
-	if _, err := rand.Read(secret); err != nil {
-		panic("asynqmon.New: cannot generate the session secret: " + err.Error())
+	if opts.SessionSecret != "" && len(opts.SessionSecret) < minSessionSecretLen {
+		panic("asynqmon.New: SessionSecret must be at least " + strconv.Itoa(minSessionSecretLen) + " bytes long")
 	}
 	cookiePath := opts.RootPath
 	if cookiePath == "" {
@@ -60,11 +66,34 @@ func newSessionAuth(opts Options, env handlerEnv) *sessionAuth {
 	return &sessionAuth{
 		username:     sha256.Sum256([]byte(opts.Username)),
 		password:     sha256.Sum256([]byte(opts.Password)),
-		secret:       secret,
+		secret:       sessionKey(opts),
 		cookiePath:   cookiePath,
 		now:          env.now,
 		failureDelay: env.loginFailureDelay,
 	}
+}
+
+// sessionKey returns the HMAC key Sessions are signed with. Without a
+// SessionSecret it is random, so only this process accepts its Sessions.
+// With one it is derived from the secret and the Credentials, so every
+// replica given the same three accepts the others' Sessions, and changing
+// the password ends the Sessions signed before. Anyone holding a cookie
+// still needs the secret to test password guesses against it.
+func sessionKey(opts Options) []byte {
+	if opts.SessionSecret == "" {
+		key := make([]byte, sha256.Size)
+		if _, err := rand.Read(key); err != nil {
+			panic("asynqmon.New: cannot generate the session secret: " + err.Error())
+		}
+		return key
+	}
+	u := sha256.Sum256([]byte(opts.Username))
+	p := sha256.Sum256([]byte(opts.Password))
+	m := hmac.New(sha256.New, []byte(opts.SessionSecret))
+	m.Write([]byte("asynqmon session key v1\x00"))
+	m.Write(u[:])
+	m.Write(p[:])
+	return m.Sum(nil)
 }
 
 // credentialsMatch compares both values in constant time, and always both,

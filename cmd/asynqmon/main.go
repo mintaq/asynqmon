@@ -3,6 +3,7 @@ package main
 import (
 	"bytes"
 	"crypto/tls"
+	"errors"
 	"flag"
 	"fmt"
 	"log"
@@ -43,6 +44,8 @@ type Config struct {
 	// Credentials the Operator logs in with. Both or neither.
 	AuthUsername string
 	AuthPassword string
+	// Signs Sessions, so replicas sharing it accept each other's.
+	AuthSessionSecret string
 
 	// Prometheus related configs
 	EnableMetricsExporter bool
@@ -80,6 +83,7 @@ func parseFlags(progname string, args []string) (cfg *Config, output string, err
 	// Not USERNAME/PASSWORD: some operating systems and shells already set those.
 	flags.StringVar(&conf.AuthUsername, "auth-username", getEnvDefaultString("AUTH_USERNAME", ""), "username to log in to the web UI with; requires --auth-password")
 	flags.StringVar(&conf.AuthPassword, "auth-password", getEnvDefaultString("AUTH_PASSWORD", ""), "password to log in to the web UI with; requires --auth-username")
+	flags.StringVar(&conf.AuthSessionSecret, "auth-session-secret", getEnvDefaultString("AUTH_SESSION_SECRET", ""), "key of at least 32 bytes to sign sessions with, the same on every replica; default: random per process")
 
 	err = flags.Parse(args)
 	if err != nil {
@@ -87,6 +91,23 @@ func parseFlags(progname string, args []string) (cfg *Config, output string, err
 	}
 	conf.Args = flags.Args()
 	return &conf, buf.String(), nil
+}
+
+// checkAuthConfig reports the auth settings asynqmon.New would panic on.
+func checkAuthConfig(cfg *Config) error {
+	if (cfg.AuthUsername == "") != (cfg.AuthPassword == "") {
+		return errors.New("--auth-username and --auth-password (AUTH_USERNAME, AUTH_PASSWORD) must be set together")
+	}
+	if cfg.AuthSessionSecret == "" {
+		return nil
+	}
+	if cfg.AuthUsername == "" {
+		return errors.New("--auth-session-secret (AUTH_SESSION_SECRET) needs --auth-username and --auth-password")
+	}
+	if len(cfg.AuthSessionSecret) < 32 {
+		return errors.New("--auth-session-secret (AUTH_SESSION_SECRET) must be at least 32 bytes long")
+	}
+	return nil
 }
 
 func makeTLSConfig(cfg *Config) *tls.Config {
@@ -150,9 +171,9 @@ func main() {
 		os.Exit(1)
 	}
 
-	// asynqmon.New panics on this; say it without a stack trace.
-	if (cfg.AuthUsername == "") != (cfg.AuthPassword == "") {
-		log.Fatal("error: --auth-username and --auth-password (AUTH_USERNAME, AUTH_PASSWORD) must be set together")
+	// asynqmon.New panics on these; say it without a stack trace.
+	if err := checkAuthConfig(cfg); err != nil {
+		log.Fatal("error: ", err)
 	}
 
 	redisConnOpt, err := makeRedisConnOpt(cfg)
@@ -168,6 +189,7 @@ func main() {
 		ReadOnly:          cfg.ReadOnly,
 		Username:          cfg.AuthUsername,
 		Password:          cfg.AuthPassword,
+		SessionSecret:     cfg.AuthSessionSecret,
 	})
 	defer h.Close()
 

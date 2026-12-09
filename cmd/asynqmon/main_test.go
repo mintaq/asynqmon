@@ -95,6 +95,40 @@ func TestParseFlagsCredentials(t *testing.T) {
 	})
 }
 
+func TestParseFlagsSessionSecret(t *testing.T) {
+	secret := strings.Repeat("s", 32)
+	t.Setenv("AUTH_SESSION_SECRET", secret)
+	cfg, _, err := parseFlags("asynqmon", nil)
+	if err != nil {
+		t.Fatalf("parseFlags returned error: %v", err)
+	}
+	if cfg.AuthSessionSecret != secret {
+		t.Errorf("AuthSessionSecret = %q, want %q", cfg.AuthSessionSecret, secret)
+	}
+}
+
+// checkAuthConfig refuses what asynqmon.New would panic on, so main can say
+// it without a stack trace.
+func TestCheckAuthConfig(t *testing.T) {
+	secret := strings.Repeat("s", 32)
+	for _, tc := range []struct {
+		desc string
+		cfg  Config
+		ok   bool
+	}{
+		{"no auth", Config{}, true},
+		{"Credentials", Config{AuthUsername: "operator", AuthPassword: "s3cret"}, true},
+		{"Credentials and secret", Config{AuthUsername: "operator", AuthPassword: "s3cret", AuthSessionSecret: secret}, true},
+		{"username only", Config{AuthUsername: "operator"}, false},
+		{"secret without Credentials", Config{AuthSessionSecret: secret}, false},
+		{"short secret", Config{AuthUsername: "operator", AuthPassword: "s3cret", AuthSessionSecret: secret[:31]}, false},
+	} {
+		if err := checkAuthConfig(&tc.cfg); (err == nil) != tc.ok {
+			t.Errorf("%s: checkAuthConfig = %v, want ok = %v", tc.desc, err, tc.ok)
+		}
+	}
+}
+
 func TestMakeRedisConnOpt(t *testing.T) {
 	var tests = []struct {
 		desc string

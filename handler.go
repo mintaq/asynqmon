@@ -48,12 +48,24 @@ type Options struct {
 	// Username and Password are the Credentials the Operator logs in with.
 	// Setting both turns on the login screen: every /api route except login
 	// then needs a Session, a signed cookie that lasts 24 hours. The UI bundle
-	// stays public. Sessions are signed with a key generated in New, so
-	// restarting the process ends every Session.
+	// stays public. Without SessionSecret, Sessions are signed with a key
+	// generated in New, so restarting the process ends every Session and
+	// another process does not accept them.
 	//
 	// These fields are optional. Setting only one of them makes New panic.
 	Username string
 	Password string
+
+	// SessionSecret is the key Sessions are signed with, together with the
+	// Credentials. Give every replica behind one load balancer the same
+	// value, or a login on one replica is refused by the others. Sessions
+	// then also survive restarts, until they expire or the password changes.
+	// Keep it as secret as the password, and change it to end every Session.
+	//
+	// This field is optional. When set it must be at least 32 bytes long
+	// (for example `openssl rand -base64 32`), and Username and Password must
+	// be set too; otherwise New panics.
+	SessionSecret string
 }
 
 // HTTPHandler is a http.Handler for asynqmon application.
