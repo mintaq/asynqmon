@@ -1,9 +1,18 @@
 import { ReactNode } from "react";
-import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import {
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from "vitest";
+import { act, fireEvent, render, screen, within } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ThemeProvider } from "@mui/material/styles";
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation } from "react-router";
+import { AxiosError, AxiosResponse } from "axios";
 import { SettingsProvider } from "../settings";
 import { createAppTheme } from "../theme";
 import * as api from "../api";
@@ -20,25 +29,58 @@ beforeAll(() => {
   };
 });
 
+// Shows the URL's query string, to check what the page writes there.
+function Search() {
+  return <span data-testid="search">{useLocation().search}</span>;
+}
+
 function renderView(ui: ReactNode, url = "/q/metrics") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
   });
-  return render(
+  render(
     <QueryClientProvider client={client}>
       <SettingsProvider>
         <ThemeProvider theme={createAppTheme("light")}>
-          <MemoryRouter initialEntries={[url]}>{ui}</MemoryRouter>
+          <MemoryRouter initialEntries={[url]}>
+            {ui}
+            <Search />
+          </MemoryRouter>
         </ThemeProvider>
       </SettingsProvider>
     </QueryClientProvider>
   );
+  return client;
 }
 
-const series: api.PrometheusMetricsResponse = {
-  status: "success",
-  data: { resultType: "matrix", result: [] },
-};
+const search = () => screen.getByTestId("search").textContent;
+
+function httpError(status: number, data = ""): AxiosError {
+  return new AxiosError(
+    `Request failed with status code ${status}`,
+    "ERR_BAD_RESPONSE",
+    undefined,
+    undefined,
+    { status, data } as AxiosResponse
+  );
+}
+
+function matrix(
+  ...series: [queue: string, values: [number, string][]][]
+): api.PrometheusMetricsResponse {
+  return {
+    status: "success",
+    data: {
+      resultType: "matrix",
+      result: series.map(([queue, values]) => ({
+        metric: { __name__: "", instance: "", job: "", queue },
+        values,
+      })),
+    },
+  };
+}
+
+const series = matrix();
 
 // Only the charts present in a response are rendered.
 const processedOnly = {
@@ -54,6 +96,7 @@ function queue(name: string): api.Queue {
 }
 
 const hour = 60 * 60;
+const nowSec = () => Math.floor(Date.now() / 1000);
 
 // A promise the test settles by hand, to look at the page mid-request.
 function deferred<T>() {
@@ -72,6 +115,14 @@ function setVisibility(state: DocumentVisibilityState) {
   window.dispatchEvent(new Event("visibilitychange"));
 }
 
+function chart(title: string) {
+  return screen.getByRole("region", { name: title });
+}
+
+beforeEach(() => {
+  window.PROMETHEUS_SERVER_ADDRESS = "http://localhost:9090";
+});
+
 afterEach(() => {
   setVisibility("visible");
   vi.useRealTimers();
@@ -87,8 +138,17 @@ describe("MetricsView", () => {
 
     renderView(<MetricsView />);
 
-    expect(await screen.findByText("Tasks Processed")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks processed /s")).toBeInTheDocument();
     expect(api.getMetrics).toHaveBeenCalledWith(expect.any(Number), hour, []);
+    expect(screen.getByRole("button", { name: "1h" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByText(/→ now/)).toBeInTheDocument();
   });
 
   it("takes the window from the URL", async () => {
@@ -97,8 +157,17 @@ describe("MetricsView", () => {
 
     renderView(<MetricsView />, "/q/metrics?end=1765180800&duration=21600");
 
-    expect(await screen.findByText("Tasks Processed")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks processed /s")).toBeInTheDocument();
     expect(api.getMetrics).toHaveBeenCalledWith(1765180800, 6 * hour, []);
+    expect(screen.getByRole("button", { name: "6h" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+    expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+    expect(screen.queryByText(/→ now/)).not.toBeInTheDocument();
   });
 
   it("keeps the charts on screen while a new duration loads", async () => {
@@ -109,10 +178,9 @@ describe("MetricsView", () => {
     );
 
     renderView(<MetricsView />);
-    await screen.findByText("Tasks Processed");
+    await screen.findByText("Tasks processed /s");
 
-    fireEvent.click(screen.getByRole("button", { name: /Realtime: 1h/ }));
-    fireEvent.click(screen.getByLabelText("6h"));
+    fireEvent.click(screen.getByRole("button", { name: "6h" }));
 
     await vi.waitFor(() =>
       expect(api.getMetrics).toHaveBeenCalledWith(
@@ -121,15 +189,55 @@ describe("MetricsView", () => {
         []
       )
     );
+    expect(search()).toBe("?duration=21600");
     // The 6h request is still pending: the 1h charts stay, no blank page.
-    expect(screen.getByText("Tasks Processed")).toBeInTheDocument();
-    expect(screen.queryByText("Tasks Failed")).not.toBeInTheDocument();
+    expect(screen.getByText("Tasks processed /s")).toBeInTheDocument();
+    expect(screen.queryByText("Tasks failed /s")).not.toBeInTheDocument();
 
     sixHours.resolve(processedAndFailed);
-    expect(await screen.findByText("Tasks Failed")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks failed /s")).toBeInTheDocument();
   });
 
-  it("refetches for the remaining queues when one is filtered out", async () => {
+  it("steps the window back and forward, and back to live", async () => {
+    vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+    vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
+
+    renderView(<MetricsView />);
+    await screen.findByText("Tasks processed /s");
+    expect(screen.getByRole("button", { name: "Later" })).toBeDisabled();
+
+    const now = nowSec();
+    fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
+
+    await vi.waitFor(() => {
+      const [end, duration] = vi.mocked(api.getMetrics).mock.lastCall!;
+      expect(duration).toBe(hour);
+      expect(now - hour - end).toBeLessThanOrEqual(1);
+      expect(search()).toBe(`?duration=${hour}&end=${end}`);
+    });
+    expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute(
+      "aria-pressed",
+      "false"
+    );
+
+    // A step that reaches now goes live again.
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    await vi.waitFor(() => expect(search()).toBe(`?duration=${hour}`));
+    expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute(
+      "aria-pressed",
+      "true"
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
+    await vi.waitFor(() => expect(search()).toMatch(/end=/));
+    fireEvent.click(screen.getByRole("button", { name: "Live" }));
+    await vi.waitFor(() => expect(search()).toBe(`?duration=${hour}`));
+    const [end] = vi.mocked(api.getMetrics).mock.lastCall!;
+    expect(nowSec() - end).toBeLessThanOrEqual(1);
+  });
+
+  it("fetches only the queues picked in the filter", async () => {
     vi.mocked(api.listQueues).mockResolvedValue({
       queues: [queue("default"), queue("critical"), queue("low")],
     });
@@ -139,21 +247,175 @@ describe("MetricsView", () => {
     );
 
     renderView(<MetricsView />);
-    await screen.findByText("Tasks Processed");
+    await screen.findByText("Tasks processed /s");
+    const filter = screen.getByRole("group", { name: "Queues" });
 
-    fireEvent.click(screen.getByLabelText("filter"));
-    fireEvent.click(await screen.findByRole("checkbox", { name: "low" }));
+    fireEvent.click(await within(filter).findByRole("button", { name: "low" }));
+    fireEvent.click(within(filter).getByRole("button", { name: "critical" }));
 
     await vi.waitFor(() =>
       expect(api.getMetrics).toHaveBeenCalledWith(expect.any(Number), hour, [
-        "default",
+        "low",
         "critical",
       ])
     );
-    expect(screen.getByText("Tasks Processed")).toBeInTheDocument();
+    expect(
+      within(filter).getByRole("button", { name: "low" })
+    ).toHaveAttribute("aria-pressed", "true");
+    expect(screen.getByText("Tasks processed /s")).toBeInTheDocument();
 
     filtered.resolve(processedAndFailed);
-    expect(await screen.findByText("Tasks Failed")).toBeInTheDocument();
+    expect(await screen.findByText("Tasks failed /s")).toBeInTheDocument();
+
+    fireEvent.click(within(filter).getByRole("button", { name: "All queues" }));
+    await vi.waitFor(() =>
+      expect(vi.mocked(api.getMetrics).mock.lastCall![2]).toEqual([])
+    );
+  });
+
+  it("shows each chart's value now: the total, or the max for rates and latency", async () => {
+    vi.mocked(api.listQueues).mockResolvedValue({
+      queues: [queue("default"), queue("critical")],
+    });
+    vi.mocked(api.getMetrics).mockResolvedValue({
+      queue_size: matrix(
+        ["default", [[1, "10"], [2, "40"]]],
+        ["critical", [[1, "3"], [2, "2"]]]
+      ),
+      error_rate: matrix(
+        ["default", [[1, "0.5"], [2, "0.125"]]],
+        ["critical", [[1, "0"], [2, "NaN"]]]
+      ),
+      queue_latency_seconds: matrix(
+        ["default", [[2, "1.5"]]],
+        ["critical", [[2, "12.25"]]]
+      ),
+      tasks_processed_per_second: matrix(),
+    } as api.MetricsResponse);
+
+    renderView(<MetricsView />);
+
+    expect(
+      await within(await screen.findByRole("region", { name: "Queue size" })).findByText(
+        "42"
+      )
+    ).toBeInTheDocument();
+    expect(within(chart("Queue size")).getByText("total now")).toBeInTheDocument();
+    expect(within(chart("Error rate")).getByText("12.5%")).toBeInTheDocument();
+    expect(within(chart("Error rate")).getByText("max now")).toBeInTheDocument();
+    expect(within(chart("Queue latency")).getByText("12.3s")).toBeInTheDocument();
+    // No series at all: no value.
+    expect(within(chart("Tasks processed /s")).getByText("—")).toBeInTheDocument();
+  });
+
+  it("gives every queue the same colour on every chart, by sorted name", async () => {
+    vi.mocked(api.listQueues).mockResolvedValue({
+      queues: [queue("default"), queue("low"), queue("critical")],
+    });
+    vi.mocked(api.getMetrics).mockResolvedValue({
+      queue_size: matrix(["low", [[1, "1"]]], ["default", [[1, "1"]]]),
+      pending_tasks_by_queue: matrix(["critical", [[1, "1"]]], ["low", [[1, "1"]]]),
+    } as api.MetricsResponse);
+
+    renderView(<MetricsView />);
+    const size = await screen.findByRole("region", { name: "Queue size" });
+
+    // Sorted: critical, default, low: the palette's first three colours.
+    const swatch = (region: HTMLElement, q: string) =>
+      within(region).getByTestId(`swatch-${q}`);
+    expect(swatch(size, "default")).toHaveStyle({ backgroundColor: "#d97706" });
+    expect(swatch(size, "low")).toHaveStyle({ backgroundColor: "#0d9488" });
+    const pending = chart("Pending tasks");
+    expect(swatch(pending, "critical")).toHaveStyle({
+      backgroundColor: "#4f46e5",
+    });
+    expect(swatch(pending, "low")).toHaveStyle({ backgroundColor: "#0d9488" });
+  });
+
+  it("picks a queue out on every chart while its legend entry is hovered", async () => {
+    vi.mocked(api.listQueues).mockResolvedValue({
+      queues: [queue("default"), queue("critical")],
+    });
+    const both = matrix(["default", [[1, "1"]]], ["critical", [[1, "2"]]]);
+    vi.mocked(api.getMetrics).mockResolvedValue({
+      queue_size: both,
+      pending_tasks_by_queue: both,
+    } as api.MetricsResponse);
+
+    renderView(<MetricsView />);
+    const size = await screen.findByRole("region", { name: "Queue size" });
+    const legendItem = (region: HTMLElement, q: string) =>
+      within(within(region).getByRole("list", { name: "Legend" })).getByText(q);
+
+    fireEvent.mouseEnter(legendItem(size, "default"));
+    const pending = chart("Pending tasks");
+    expect(legendItem(pending, "critical")).toHaveAttribute("data-dimmed", "true");
+    expect(legendItem(pending, "default")).toHaveAttribute("data-dimmed", "false");
+
+    fireEvent.mouseLeave(legendItem(size, "default"));
+    expect(legendItem(pending, "critical")).toHaveAttribute("data-dimmed", "false");
+  });
+
+  it("says when Prometheus could not give a chart's data", async () => {
+    vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+    vi.mocked(api.getMetrics).mockResolvedValue({
+      tasks_processed_per_second: {
+        status: "error",
+        error: "query timed out",
+        errorType: "timeout",
+      },
+    } as api.MetricsResponse);
+
+    renderView(<MetricsView />);
+
+    expect(
+      await within(
+        await screen.findByRole("region", { name: "Tasks processed /s" })
+      ).findByText("Failed to get metrics data: query timed out")
+    ).toBeInTheDocument();
+  });
+
+  it("shows the load error when the metrics request fails", async () => {
+    vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+    vi.mocked(api.getMetrics).mockRejectedValue(httpError(500, "no prometheus"));
+
+    renderView(<MetricsView />);
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "Could not load metrics: no prometheus"
+    );
+  });
+
+  it("keeps the charts on screen when a later request fails", async () => {
+    vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+    vi.mocked(api.getMetrics).mockResolvedValue(processedOnly);
+    const client = renderView(<MetricsView />);
+    await screen.findByText("Tasks processed /s");
+
+    vi.mocked(api.getMetrics).mockRejectedValue(httpError(500, "boom"));
+    await act(() => client.refetchQueries({ queryKey: ["metrics"] }));
+
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      /Could not refresh: .*boom/
+    );
+    expect(screen.getByText("Tasks processed /s")).toBeInTheDocument();
+  });
+
+  it("explains how to turn Prometheus on when no address is set", async () => {
+    window.PROMETHEUS_SERVER_ADDRESS = "";
+    vi.mocked(api.listQueues).mockResolvedValue({ queues: [] });
+
+    renderView(<MetricsView />);
+
+    expect(
+      screen.getByRole("heading", { name: "Prometheus is not configured" })
+    ).toBeInTheDocument();
+    expect(screen.getByText(/--enable-metrics-exporter/)).toHaveTextContent(
+      "--prometheus-addr="
+    );
+    expect(screen.getByText("PrometheusAddress", { exact: false })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Live" })).not.toBeInTheDocument();
+    expect(api.getMetrics).not.toHaveBeenCalled();
   });
 
   it("doesn't move the real-time window while the tab is hidden, and catches up once on return", async () => {
@@ -164,12 +426,14 @@ describe("MetricsView", () => {
     const calls = () => vi.mocked(api.getMetrics).mock.calls;
 
     renderView(<MetricsView />);
-    await screen.findByText("Tasks Processed");
+    await screen.findByText("Tasks processed /s");
 
     // Visible: every poll interval moves the window and fetches it.
     let before = calls().length;
     await vi.advanceTimersByTimeAsync(pollMs);
     await vi.waitFor(() => expect(calls().length).toBe(before + 1));
+    // The live window doesn't write the URL on every move.
+    expect(search()).toBe("");
 
     // Hidden: no requests, however long the tab stays hidden.
     setVisibility("hidden");
