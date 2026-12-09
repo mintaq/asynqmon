@@ -1,24 +1,23 @@
 import { useQuery } from "@tanstack/react-query";
+import { Link } from "react-router";
+import Box from "@mui/material/Box";
+import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
-import TableCell, { tableCellClasses } from "@mui/material/TableCell";
+import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import { listSchedulerEnqueueEvents, SchedulerEnqueueEvent } from "../api";
+import {
+  listSchedulerEnqueueEvents,
+  SchedulerEnqueueEvent,
+  SchedulerEntry,
+} from "../api";
+import { taskDetailsPath } from "../paths";
 import { queryKeys } from "../queryKeys";
-import { timeAgo } from "../utils";
-
-// Sticky header cells use background.default; the table sits on a paper.
-const headerCellSx = { bgcolor: "background.paper" } as const;
-
-// MUI v4's small cells had 24px of right padding, except in the last column.
-const tableSx = {
-  [`& .${tableCellClasses.sizeSmall}`]: {
-    pr: 3,
-    "&:last-child": { pr: 2 },
-  },
-} as const;
+import { durationBefore, localTime, timeAgo, toErrorString } from "../utils";
+import { Panel } from "./shared/Panel";
+import { SectionLabel, TableMessage } from "./ExpandableRow";
 
 // mergeEvents adds fetched events to those already loaded, one per task ID,
 // newest first whatever order the server sends (v0.7.2's uniqBy + sort).
@@ -37,57 +36,112 @@ function mergeEvents(
   );
 }
 
-interface Props {
-  entryId: string; // Scheduler Entry ID
+// The queue an entry enqueues to, from its options (`Queue("low")`).
+export function entryQueue(entry: SchedulerEntry): string {
+  for (const opt of entry.options) {
+    const m = /^Queue\("(.*)"\)$/.exec(opt);
+    if (m) return m[1];
+  }
+  return "default";
 }
 
-// Fetched each time the history modal opens (staleTime 0), not polled. The
-// server returns only an entry's latest events, so, as in v0.7.2, each fetch
-// is merged into the events already in the cache, and the cache keeps them
-// for the whole page session (gcTime Infinity): reopening the history shows
-// every event seen since the page loaded.
-export default function SchedulerEnqueueEventsTable(props: Props) {
-  const { entryId } = props;
-  const queryKey = queryKeys.schedulerEnqueueEvents(entryId);
-  const { data: events = [] } = useQuery({
+const monoCellSx = { typography: "mono", whiteSpace: "nowrap" } as const;
+const COLUMNS = 3;
+
+interface Props {
+  entry: SchedulerEntry;
+}
+
+// An entry's enqueue history, in its open row. Fetched each time the history
+// opens (staleTime 0), not polled. The server returns only an entry's latest
+// events, so, as in v0.7.2, each fetch is merged into the events already in
+// the cache, and the cache keeps them for the whole page session (gcTime
+// Infinity): reopening the history shows every event seen since the page
+// loaded.
+export default function SchedulerEnqueueEventsTable({ entry }: Props) {
+  const queryKey = queryKeys.schedulerEnqueueEvents(entry.id);
+  const { data: events, error } = useQuery({
     queryKey,
     queryFn: async ({ client }) =>
       mergeEvents(
         client.getQueryData<SchedulerEnqueueEvent[]>(queryKey) ?? [],
-        (await listSchedulerEnqueueEvents(entryId)).events
+        (await listSchedulerEnqueueEvents(entry.id)).events
       ),
     gcTime: Infinity,
   });
+  const queue = entryQueue(entry);
 
-  // TODO: loading state UI
-
-  // TODO: "Load More" button OR infinite scroll
+  let body;
+  if (events === undefined && error) {
+    body = (
+      <TableMessage colSpan={COLUMNS} error>
+        Could not load the enqueue history: {toErrorString(error)}
+      </TableMessage>
+    );
+  } else if (events === undefined) {
+    body = (
+      <TableRow>
+        <TableCell colSpan={COLUMNS}>
+          <Skeleton />
+        </TableCell>
+      </TableRow>
+    );
+  } else if (events.length === 0) {
+    body = (
+      <TableMessage colSpan={COLUMNS} title="Not enqueued yet">
+        No enqueue of this entry has been recorded yet. The next one is due{" "}
+        {durationBefore(entry.next_enqueue_at)}.
+      </TableMessage>
+    );
+  } else {
+    body = events.map((e) => (
+      <TableRow key={e.task_id}>
+        <TableCell sx={monoCellSx}>{localTime(e.enqueued_at)}</TableCell>
+        <TableCell sx={{ ...monoCellSx, color: "text.secondary" }}>
+          {timeAgo(e.enqueued_at)}
+        </TableCell>
+        <TableCell sx={monoCellSx}>
+          <Box
+            component={Link}
+            to={taskDetailsPath(queue, e.task_id)}
+            sx={{
+              color: "inherit",
+              textDecoration: "none",
+              "&:hover": { color: "primary.main", textDecoration: "underline" },
+            }}
+          >
+            {e.task_id}
+          </Box>
+        </TableCell>
+      </TableRow>
+    ));
+  }
 
   return (
-    <TableContainer sx={{ height: "80vh" }}>
-      <Table
-        stickyHeader
-        sx={tableSx}
-        aria-label="scheduler enqueue events table"
-        size="small"
-      >
-        <TableHead>
-          <TableRow>
-            <TableCell sx={headerCellSx}>Enqueued</TableCell>
-            <TableCell sx={headerCellSx}>Task ID</TableCell>
-          </TableRow>
-        </TableHead>
-        <TableBody>
-          {events.map((e) => (
-            <TableRow key={e.task_id}>
-              <TableCell component="th" scope="row">
-                {timeAgo(e.enqueued_at)}
-              </TableCell>
-              <TableCell>{e.task_id}</TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </TableContainer>
+    <>
+      <SectionLabel>
+        Enqueue history{events ? ` · ${events.length}` : ""}
+      </SectionLabel>
+      <Panel>
+        <TableContainer sx={{ maxHeight: 320 }}>
+          <Table
+            size="small"
+            stickyHeader
+            aria-label={`Enqueue history of ${entry.task_type}`}
+          >
+            <TableHead>
+              <TableRow>
+                <TableCell sx={{ whiteSpace: "nowrap" }}>
+                  Enqueued at (local)
+                </TableCell>
+                <TableCell>When</TableCell>
+                <TableCell sx={{ width: "100%" }}>Task ID</TableCell>
+              </TableRow>
+            </TableHead>
+            <TableBody>{body}</TableBody>
+          </Table>
+        </TableContainer>
+      </Panel>
+    </>
   );
 }

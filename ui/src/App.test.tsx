@@ -106,7 +106,7 @@ describe("App", () => {
     const nav = screen.getByRole("navigation", { name: "Main" });
     fireEvent.click(within(nav).getByRole("link", { name: "Servers" }));
     expect(
-      await screen.findByText("No servers found at this time.")
+      await screen.findByText("No servers running")
     ).toBeInTheDocument();
     expect(mocked.listServers).toHaveBeenCalled();
   });
