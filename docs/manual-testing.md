@@ -72,6 +72,10 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
   - [ ] The window presets (1h, 6h, 1d, 8d, 30d) change the range: live, the URL has `?duration=` only and the range ends at "now"
   - [ ] The ‹ (Earlier) button moves the window back and adds `end=` to the URL; › (Later) moves it forward and is disabled while live; **Live** returns to now
   - [ ] Reloading with `?end=&duration=` keeps the same window
+  - [ ] **Custom** opens the custom window controls. The shift buttons (Back 2h … 5m, Forward 5m … 2h) move the window by that much; a move that reaches now goes Live
+  - [ ] A typed end time (`2026-12-09 10:00:00`, Enter) fixes the window there; text that isn't a time says "End time invalid". **Freeze at now** fixes the end at the current time
+  - [ ] A typed duration (`90m`, Enter) sets `?duration=5400`: no preset is pressed and the Custom button reads `90m`; `1h30m` or `abc` says "Duration invalid"
+  - [ ] The y-axis labels never repeat (a near-zero rate reads `0, 0.0025, 0.005 …`, not `0, 0, 0.01, 0.01`), and the last time label on the x-axis is not cut off
   - [ ] The **Queues** chips filter the charts to the queues pressed; **all** clears the filter
 
 ## Global
@@ -89,13 +93,13 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
 - [ ] The totals strip: Total tasks with pending and active, Retry and Archived in their state colours, Processed today with succeeded, Failed today with the error rate
 - [ ] The Queues panel lists 5 queues (`5 · 1 paused`); `reports` has a PAUSED badge and a desaturated, dashed distribution bar; a total row closes the table
 - [ ] Hovering or tabbing to a distribution bar shows every state's count; each segment opens that state's tab (`/queues/<name>?status=<state>`)
-- [ ] Sorting by each column header works in both directions; the sorted header shows its arrow
+- [ ] Sorting by each column header works in both directions; the sorted header shows its arrow. Clicking another column keeps the direction
 - [ ] A queue name opens `/queues/<name>`
 - [ ] **Pause** on `low`: a PAUSED badge appears. **Resume**: it goes
 - [ ] **Delete** on `webhooks` (not empty) opens a one-button notice; nothing is deleted
 - [ ] Empty `webhooks` (Pending → Delete All, Archived → Delete All), then **Delete** → the dialog focuses Cancel; Cancel keeps the queue; **Delete queue** removes it from the table (Reset)
 - [ ] **Queue size by state** chart: one horizontal stacked bar per queue in the state colours; clicking a bar opens the queue
-- [ ] **Processed / failed per day** chart: today's bar shows the seed run's counts; 7d/30d/90d switch the range, and the choice survives a reload
+- [ ] The processed / failed chart: **Today** shows one stacked bar per queue (succeeded and failed today); 7d/30d/90d show one bar per day, today's with the seed run's counts. The choice survives a reload
 
 ### `/queues/:qname` Queue details
 
@@ -106,7 +110,7 @@ Use `default` unless stated.
 - [ ] Each tab updates the URL (`?status=active` …) and shows its count; reloading keeps the tab
 - [ ] **Go to task ID**: typing `retry02` on the Retry tab and pressing Enter opens that task's page (`/queues/default/tasks/retry02`); the list is not filtered
 - [ ] Pagination on Pending: 45 tasks, pages of 20; next, previous, first and last work; **Rows per page** changes the page size and survives a reload
-- [ ] Hovering a row shows the copy icon next to its ID, which copies the full ID
+- [ ] Hovering a row shows the copy icon next to its ID, which copies the full ID; Tab reaches it too, with the focus ring
 - [ ] Clicking a row, or its ID, opens its task page
 - [ ] Hovering a payload, result or last error shows all of it in a tooltip
 - [ ] `/queues/reports` shows the PAUSED badge and banner. **Resume queue** resumes it (badge and banner go), **Pause queue** pauses it again
@@ -134,6 +138,7 @@ Each action has three forms: **single** (the row's action icon), **batch** (sele
 - [ ] Archived: Run, Delete, the batch forms, Run All, Delete All
 - [ ] Completed: Delete, batch Delete, Delete All
 - [ ] The header checkbox selects all rows on the page, and the bar shows how many are selected; selected rows are tinted with an accent edge, unlike a hovered row
+- [ ] A batch Delete's dialog body agrees with its count ("The 2 selected tasks are …", "The selected task is …")
 - [ ] Each action shows a success snackbar, and an error snackbar when it fails (stop Redis briefly to force one)
 
 ### `/queues/:qname/tasks/:taskId` Task details
@@ -142,13 +147,13 @@ Each action has three forms: **single** (the row's action icon), **batch** (sele
 - [ ] Facts on the left in Identity, Timing and Retries; Payload (and Result for a completed task) on the right, each with its size, its format (json or text) and a copy button
 - [ ] `pending01`: the payload is the server's first 200 characters, ending with "…" (the API cuts long payloads; v0.7.2 did the same), shown as text
 - [ ] `pending02`: the binary payload says "Binary data: not printable as text."
-- [ ] `active01`: State Active, Timeout 24h0s, only **Cancel**. Cancel asks first ("Keep running" is focused); **Cancel task** sends the signal ("Cancelation signal sent to task active01") and the task moves to Retry with "context canceled" as its last error
+- [ ] `active01`: State Active, Timeout 24h0s, only **Cancel**. Cancel doesn't ask: it sends the signal at once ("Cancelation signal sent to task active01") and the task moves to Retry with "context canceled" as its last error
 - [ ] `scheduled05`: Next process at and Deadline
-- [ ] `retry01`: the **Last error** block across the top with the full multi-line error, Retried 1 / 3 with its bar, Last failed at
+- [ ] `retry01`: the **Last error** block across the top with the full multi-line error and when it failed (local date and time, then how long ago), Retried 1 / 3 with its bar, Last failed at
 - [ ] `archived02`: Last error and the payload
 - [ ] `completed03`: Completed at, Result, TTL, Timeout 10m0s
 - [ ] **Run** and **Archive** change the state chip and show a snackbar; **Delete** asks first (Cancel focused), then returns to the queue tab the task was in, with "Pending task deleted"
-- [ ] An aggregating task, opened from the Aggregating tab, shows its group, and Run, Archive and Delete act on it
+- [ ] An aggregating task, opened from the Aggregating tab, shows no actions and no Group fact (the task API doesn't say which group it is in); act on it from the Aggregating tab
 - [ ] The back link returns to the queue on the tab of the task's current state; the Queue fact opens the queue
 - [ ] `/queues/default/tasks/no-such-id` shows "Task not found" with **Back to default** and **All queues**
 
@@ -156,12 +161,14 @@ Each action has three forms: **single** (the row's action icon), **batch** (sele
 
 - [ ] The subtitle says "1 worker server · 4 of 4 workers busy"; one row with Host:PID, Started, Status running, Queues (priority) `default:3 critical:1` and Workers busy 4/4
 - [ ] The row's chevron hides and shows its active workers (open by default): the 4 active tasks with task ID (opens the task), type, queue (opens the queue's Active tab), payload and start time, next to the queue priorities
+- [ ] Sorting by each column header (Host:PID, Started, Status, Queues, Workers busy) works in both directions; the sorted header shows its arrow (start two servers, e.g. a second seed on another DB, to see the order change)
 
 ### `/schedulers`
 
 - [ ] 3 entries: `@every 30m` → `low`, `0 3 * * *` → `reports`, `0 9 * * 1` → `default`, each with Entry ID, Spec with its description in words ("every day at 03:00", marked cron time), Type, Payload, Options, Next and Previous
 - [ ] The subtitle names the next entry to fire
-- [ ] The row's chevron opens the entry's definition and enqueue history in the row and adds `?entry=<id>` to the URL; a reload keeps it open, and the chevron closes it. The history says "Not enqueued yet" until the entry fires: `@every 30m` fires 30 minutes after the seed starts
+- [ ] The row's chevron opens the entry's definition and enqueue history in the row and adds `?entry=<id>` to the URL; a reload keeps it open, and the chevron closes it. The history says "Not enqueued yet" until the entry fires: `@every 30m` fires 30 minutes after the seed starts. Its task IDs are plain text, not links
+- [ ] Sorting by each column header works in both directions; entries start sorted by Next, and the sorted header shows its arrow
 
 ### `/redis`
 
