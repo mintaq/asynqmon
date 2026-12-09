@@ -56,6 +56,45 @@ func TestParseFlags(t *testing.T) {
 
 }
 
+// The Credentials come from --auth-username/--auth-password or from
+// AUTH_USERNAME/AUTH_PASSWORD, never from the bare USERNAME many shells set.
+func TestParseFlagsCredentials(t *testing.T) {
+	t.Run("flags", func(t *testing.T) {
+		t.Setenv("USERNAME", "shell-user")
+		cfg, _, err := parseFlags("asynqmon", []string{"--auth-username", "operator", "--auth-password", "s3cret"})
+		if err != nil {
+			t.Fatalf("parseFlags returned error: %v", err)
+		}
+		if cfg.AuthUsername != "operator" || cfg.AuthPassword != "s3cret" {
+			t.Errorf("Credentials = %q/%q, want operator/s3cret", cfg.AuthUsername, cfg.AuthPassword)
+		}
+	})
+
+	t.Run("env", func(t *testing.T) {
+		t.Setenv("AUTH_USERNAME", "operator")
+		t.Setenv("AUTH_PASSWORD", "s3cret")
+		cfg, _, err := parseFlags("asynqmon", nil)
+		if err != nil {
+			t.Fatalf("parseFlags returned error: %v", err)
+		}
+		if cfg.AuthUsername != "operator" || cfg.AuthPassword != "s3cret" {
+			t.Errorf("Credentials = %q/%q, want operator/s3cret", cfg.AuthUsername, cfg.AuthPassword)
+		}
+	})
+
+	t.Run("bare USERNAME is ignored", func(t *testing.T) {
+		t.Setenv("USERNAME", "shell-user")
+		t.Setenv("PASSWORD", "shell-password")
+		cfg, _, err := parseFlags("asynqmon", nil)
+		if err != nil {
+			t.Fatalf("parseFlags returned error: %v", err)
+		}
+		if cfg.AuthUsername != "" || cfg.AuthPassword != "" {
+			t.Errorf("Credentials = %q/%q, want none", cfg.AuthUsername, cfg.AuthPassword)
+		}
+	})
+}
+
 func TestMakeRedisConnOpt(t *testing.T) {
 	var tests = []struct {
 		desc string

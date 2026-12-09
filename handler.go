@@ -6,6 +6,7 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+	"time"
 
 	"github.com/gorilla/mux"
 	"github.com/hibiken/asynq"
@@ -43,6 +44,16 @@ type Options struct {
 
 	// Set ReadOnly to true to restrict user to view-only mode.
 	ReadOnly bool
+
+	// Username and Password are the Credentials the Operator logs in with.
+	// Setting both turns on the login screen: every /api route except login
+	// then needs a Session, a signed cookie that lasts 24 hours. The UI bundle
+	// stays public. Sessions are signed with a key generated in New, so
+	// restarting the process ends every Session.
+	//
+	// These fields are optional. Setting only one of them makes New panic.
+	Username string
+	Password string
 }
 
 // HTTPHandler is a http.Handler for asynqmon application.
@@ -58,19 +69,26 @@ func (h *HTTPHandler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 
 // New creates a HTTPHandler with the given options.
 func New(opts Options) *HTTPHandler {
-	return newHTTPHandler(opts, uiBuild)
+	return newHTTPHandler(opts, handlerEnv{
+		ui:                uiBuild,
+		now:               time.Now,
+		loginFailureDelay: defaultLoginFailureDelay,
+	})
 }
 
-// newHTTPHandler is New with the UI bundle injected, so tests can serve a fake one.
-func newHTTPHandler(opts Options, ui fs.FS) *HTTPHandler {
+// handlerEnv is what New takes from its surroundings rather than from
+// Options, so tests can replace it.
+type handlerEnv struct {
+	ui                fs.FS            // the built UI bundle
+	now               func() time.Time // the clock Sessions are signed and checked by
+	loginFailureDelay time.Duration    // the wait before answering a failed login
+}
+
+// newHTTPHandler is New with its environment injected.
+func newHTTPHandler(opts Options, env handlerEnv) *HTTPHandler {
 	if opts.RedisConnOpt == nil {
 		panic("asynqmon.New: RedisConnOpt field is required")
 	}
-	rc, ok := opts.RedisConnOpt.MakeRedisClient().(redis.UniversalClient)
-	if !ok {
-		panic(fmt.Sprintf("asnyqmon.New: unsupported RedisConnOpt type %T", opts.RedisConnOpt))
-	}
-	i := asynq.NewInspector(opts.RedisConnOpt)
 
 	// Make sure that RootPath starts with a slash if provided.
 	if opts.RootPath != "" && !strings.HasPrefix(opts.RootPath, "/") {
@@ -79,8 +97,17 @@ func newHTTPHandler(opts Options, ui fs.FS) *HTTPHandler {
 	// Remove tailing slash from RootPath.
 	opts.RootPath = strings.TrimSuffix(opts.RootPath, "/")
 
+	// Before any Redis client exists, so its panic leaves nothing open.
+	auth := newSessionAuth(opts, env)
+
+	rc, ok := opts.RedisConnOpt.MakeRedisClient().(redis.UniversalClient)
+	if !ok {
+		panic(fmt.Sprintf("asnyqmon.New: unsupported RedisConnOpt type %T", opts.RedisConnOpt))
+	}
+	i := asynq.NewInspector(opts.RedisConnOpt)
+
 	return &HTTPHandler{
-		router:   muxRouter(opts, rc, i, ui),
+		router:   muxRouter(opts, rc, i, env.ui, auth),
 		closers:  []func() error{rc.Close, i.Close},
 		rootPath: opts.RootPath,
 	}
@@ -114,7 +141,8 @@ var uiBuild = func() fs.FS {
 	return sub
 }()
 
-func muxRouter(opts Options, rc redis.UniversalClient, inspector *asynq.Inspector, ui fs.FS) *mux.Router {
+// muxRouter builds the routes. auth is nil when no Credentials are set.
+func muxRouter(opts Options, rc redis.UniversalClient, inspector *asynq.Inspector, ui fs.FS, auth *sessionAuth) *mux.Router {
 	router := mux.NewRouter().PathPrefix(opts.RootPath).Subrouter()
 
 	var payloadFmt PayloadFormatter = DefaultPayloadFormatter
@@ -125,6 +153,13 @@ func muxRouter(opts Options, rc redis.UniversalClient, inspector *asynq.Inspecto
 	var resultFmt ResultFormatter = DefaultResultFormatter
 	if opts.ResultFormatter != nil {
 		resultFmt = opts.ResultFormatter
+	}
+
+	// Login and logout sit outside the api subrouter, so neither the Session
+	// check nor read-only mode applies to them.
+	if auth != nil {
+		router.HandleFunc("/api/login", auth.handleLogin).Methods("POST")
+		router.HandleFunc("/api/logout", auth.handleLogout).Methods("POST")
 	}
 
 	api := router.PathPrefix("/api").Subrouter()
@@ -222,6 +257,12 @@ func muxRouter(opts Options, rc redis.UniversalClient, inspector *asynq.Inspecto
 	// Time series metrics endpoints.
 	api.HandleFunc("/metrics", newGetMetricsHandlerFunc(http.DefaultClient, opts.PrometheusAddress)).Methods("GET")
 
+	// Every other API route needs a Session. Middlewares run in the order
+	// they are added, so this runs before the read-only check.
+	if auth != nil {
+		api.Use(auth.requireSession)
+	}
+
 	// Restrict APIs when running in read-only mode.
 	if opts.ReadOnly {
 		api.Use(restrictToReadOnly)
@@ -234,6 +275,7 @@ func muxRouter(opts Options, rc redis.UniversalClient, inspector *asynq.Inspecto
 		indexFileName:  "index.html",
 		prometheusAddr: opts.PrometheusAddress,
 		readOnly:       opts.ReadOnly,
+		authEnabled:    auth != nil,
 	}
 
 	return router

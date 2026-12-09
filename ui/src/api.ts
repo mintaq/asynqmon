@@ -361,6 +361,34 @@ export interface PaginationOptions extends Record<string, number | undefined> {
   page?: number; // page number (1 being the first page)
 }
 
+// login sends the Credentials. On success the server sets the Session
+// cookie (HttpOnly: the UI never sees it); wrong Credentials get a 401.
+export async function login(username: string, password: string): Promise<void> {
+  await axios({
+    method: "post",
+    url: `${getBaseUrl()}/login`,
+    data: { username, password },
+  });
+}
+
+// logout asks the server to clear the Session cookie.
+export async function logout(): Promise<void> {
+  await axios({
+    method: "post",
+    url: `${getBaseUrl()}/logout`,
+  });
+}
+
+// isLoginURL is true for the routes that never need a Session.
+export function isLoginURL(url: string | undefined): boolean {
+  return url === `${getBaseUrl()}/login` || url === `${getBaseUrl()}/logout`;
+}
+
+// isAPIURL is true for a URL under this console's API.
+export function isAPIURL(url: string | undefined): boolean {
+  return url !== undefined && url.startsWith(`${getBaseUrl()}/`);
+}
+
 export async function listQueues(): Promise<ListQueuesResponse> {
   const resp = await axios({
     method: "get",

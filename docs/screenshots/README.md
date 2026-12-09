@@ -4,6 +4,7 @@ Two sets, both taken on data from `tools/seed`. Files are named `<route>.<light|
 
 - `v0.8.4/` is the redesigned UI of step 2 of #5 (#43–#49, with the review fixes), the current reference: compare UI changes against it.
 - `baseline/` is fork commit `f546cb6`, which is still upstream v0.7.2's UI, from before the rewrite tracked in #5. Keep it unchanged, for comparison with the original.
+- `auth/` is the login screen (#35), from a server started with `--auth-username` and `--auth-password`: `/` captured without a session. How to recapture is in `docs/manual-testing.md` (With Credentials).
 
 In each set:
 

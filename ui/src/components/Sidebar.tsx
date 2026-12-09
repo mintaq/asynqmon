@@ -1,6 +1,6 @@
 // Sidebar is the app's fixed left column (there is no top bar): the logo,
 // the screens, every queue as a jump list, and the poll interval at the
-// bottom. The current screen, or on a queue's pages the queue, has
+// bottom, with Log out beside it when the server has Credentials. The current screen, or on a queue's pages the queue, has
 // aria-current="page".
 import { ReactNode } from "react";
 import { Link as RouterLink, useLocation } from "react-router";
@@ -14,6 +14,12 @@ import ScheduleOutlinedIcon from "@mui/icons-material/ScheduleOutlined";
 import StorageOutlinedIcon from "@mui/icons-material/StorageOutlined";
 import SettingsOutlinedIcon from "@mui/icons-material/SettingsOutlined";
 import PauseIcon from "@mui/icons-material/Pause";
+import LogoutIcon from "@mui/icons-material/Logout";
+import Button from "@mui/material/Button";
+import { useMutation } from "@tanstack/react-query";
+import { useAuth } from "../auth";
+import { useNotify } from "../notifications";
+import { logRequestError, toErrorString } from "../utils";
 import { Queue } from "../api";
 import { usePollIntervalMs } from "../hooks";
 import { useQueues } from "../hooks/queueQueries";
@@ -219,6 +225,38 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
   );
 }
 
+// LogOutButton clears the Session cookie and shows the login screen.
+function LogOutButton() {
+  const { logOut } = useAuth();
+  const notify = useNotify();
+  const { mutate, isPending } = useMutation({
+    mutationFn: logOut,
+    onError: (err) => {
+      logRequestError("logout", err);
+      notify(`Could not log out: ${toErrorString(err)}`, { error: true });
+    },
+  });
+  return (
+    <Button
+      size="small"
+      color="inherit"
+      onClick={() => mutate()}
+      disabled={isPending}
+      startIcon={<LogoutIcon />}
+      sx={{
+        minWidth: 0,
+        px: 0.75,
+        py: 0,
+        fontSize: microFontSize,
+        color: "text.secondary",
+        "& .MuiButton-startIcon > *:nth-of-type(1)": { fontSize: iconSize("xs") },
+      }}
+    >
+      Log out
+    </Button>
+  );
+}
+
 export default function Sidebar() {
   const theme = useTheme();
   const { pathname } = useLocation();
@@ -229,6 +267,7 @@ export default function Sidebar() {
     ? decodeURIComponent(pathname.split("/")[2] ?? "")
     : null;
   const queueIsCurrent = queues.some((q) => q.queue === currentQueue);
+  const auth = useAuth();
   return (
     <Box
       sx={{
@@ -296,12 +335,20 @@ export default function Sidebar() {
           borderColor: "divider",
           px: 2.25,
           py: 1.25,
-          typography: "mono",
-          fontSize: microFontSize,
-          color: "text.secondary",
+          display: "flex",
+          alignItems: "center",
+          justifyContent: "space-between",
+          gap: 1,
+          minHeight: 40,
         }}
       >
-        polling every {pollMs / 1000}s
+        <Box
+          component="span"
+          sx={{ typography: "mono", fontSize: microFontSize, color: "text.secondary" }}
+        >
+          polling every {pollMs / 1000}s
+        </Box>
+        {auth.enabled && <LogOutButton />}
       </Box>
     </Box>
   );

@@ -57,6 +57,19 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
   - [ ] No Run, Archive, Cancel or Delete buttons on a task page
   - [ ] Pages and task details still load; Settings shows **Read-only mode** on
   - [ ] The server rejects writes too: `curl -i -X POST localhost:8080/api/queues/default:pause` returns 405 and the queue stays running
+- [ ] **With Credentials.** `go run ./cmd/asynqmon --redis-db 2 --auth-username operator --auth-password long-random-test-password`. The screen should match `docs/screenshots/auth/login.light.png` and `login.dark.png`
+  - [ ] Any page opened without a session (try `/queues/default?status=retry`) shows the login screen at that URL: no sidebar, the Username box focused
+  - [ ] A wrong password answers after about a second with "Invalid username or password." and no cookie; the screen stays
+  - [ ] The right Credentials open the page that was asked for, at the same URL, and data starts polling again
+  - [ ] The sidebar footer has **Log out** next to "polling every 8s"; it returns to the login screen, and in the network panel no request is sent while the login screen shows
+  - [ ] The cookie (devtools → Application → Cookies) is `asynqmon_session`, `HttpOnly`, `SameSite=Strict`, path `/`, expires in 24 hours, not `Secure` on plain HTTP
+  - [ ] `curl -i localhost:8080/api/queues` returns 401, `curl -i localhost:8080/` returns 200 (the UI stays public)
+  - [ ] Restarting `cmd/asynqmon` logs the open browser out at its next poll
+  - [ ] With `--read-only` added: the login works, and after it the read-only checks above still pass
+  - [ ] With `--enable-metrics-exporter` added: `curl -s localhost:8080/metrics` still answers without a cookie
+  - [ ] Only one of the two flags: the binary exits with "must be set together" instead of starting
+  - [ ] Without the flags (the normal mode) there is no Log out button and no login screen
+  - [ ] To recapture the screenshots: `ONLY='^dashboard$' tools/screenshots/capture.sh http://localhost:8080 "$TMPDIR/shots"`, then copy `dashboard.*.png` to `docs/screenshots/auth/login.*.png`
 - [ ] **Without Prometheus** (the normal mode)
   - [ ] No **Metrics** item in the sidebar; Settings shows **Prometheus** not configured
   - [ ] `/q/metrics` opened directly shows "Prometheus is not configured" with the `--enable-metrics-exporter` and `--prometheus-addr` flags to start with

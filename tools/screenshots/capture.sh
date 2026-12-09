@@ -10,8 +10,9 @@
 #   CHROME    optional env var: path to the Chrome binary
 #
 # Each shot starts from a fresh Chrome profile, so the UI's saved settings are
-# empty and its theme follows the system: plain Chrome gives light, and
-# --force-dark-mode gives dark. Files are named <route>.<light|dark>.png.
+# empty and its theme follows the system. The light shot forces a light
+# preferred colour scheme (headless Chrome otherwise follows the OS, which may
+# be dark), and --force-dark-mode gives dark. Files are named <route>.<light|dark>.png.
 set -euo pipefail
 
 BASE=${1:-http://localhost:8080}
@@ -72,7 +73,7 @@ for entry in "${ROUTES[@]}"; do
   name=${entry%%|*}
   path=${entry#*|}
   [[ $name =~ $ONLY ]] || continue
-  shot "$OUT/$name.light.png" "$BASE$path"
+  shot "$OUT/$name.light.png" "$BASE$path" --blink-settings=preferredColorScheme=1
   shot "$OUT/$name.dark.png" "$BASE$path" --force-dark-mode
   echo "$name"
   n=$((n + 1))
