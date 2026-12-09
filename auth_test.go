@@ -184,6 +184,41 @@ func TestLoginRejectsWrongCredentials(t *testing.T) {
 	}
 }
 
+// A body that is not a JSON pair of Credentials, or that is far too long to
+// be one, is a failed login like any other: same delay, same answer.
+func TestLoginRejectsMalformedBody(t *testing.T) {
+	const delay = 50 * time.Millisecond
+	h := newHTTPHandler(Options{
+		RedisConnOpt: asynq.RedisClientOpt{Addr: "127.0.0.1:0"},
+		Username:     testUsername,
+		Password:     testPassword,
+	}, handlerEnv{ui: fstest.MapFS{}, now: time.Now, loginFailureDelay: delay})
+	t.Cleanup(func() { h.Close() })
+
+	huge := `{"username":"` + testUsername + `","password":"` + testPassword + `","pad":"` + strings.Repeat("x", 1<<20) + `"}`
+	for name, body := range map[string]string{
+		"not JSON":   "username=operator",
+		"empty":      "",
+		"over 64KiB": huge,
+	} {
+		start := time.Now()
+		r := httptest.NewRequest(http.MethodPost, "/api/login", strings.NewReader(body))
+		rec := serve(h, r)
+		if rec.Code != http.StatusUnauthorized {
+			t.Errorf("%s: status %d, want 401", name, rec.Code)
+		}
+		if got := strings.TrimSpace(rec.Body.String()); got != "invalid username or password" {
+			t.Errorf("%s: body %q, want the generic message", name, got)
+		}
+		if elapsed := time.Since(start); elapsed < delay {
+			t.Errorf("%s: answered after %v, want at least %v", name, elapsed, delay)
+		}
+		if c := sessionCookie(rec); c != nil {
+			t.Errorf("%s: set cookie %v, want none", name, c)
+		}
+	}
+}
+
 func TestLoginSetsSessionCookie(t *testing.T) {
 	clock := &testClock{t: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)}
 

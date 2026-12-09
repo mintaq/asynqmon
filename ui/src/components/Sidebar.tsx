@@ -1,7 +1,7 @@
 // Sidebar is the app's fixed left column (there is no top bar): the logo,
 // the screens, every queue as a jump list, and the poll interval at the
-// bottom, with Log out beside it when the server has Credentials. The current screen, or on a queue's pages the queue, has
-// aria-current="page".
+// bottom, with Log out beside it when the server has Credentials. The
+// current screen, or on a queue's pages the queue, has aria-current="page".
 import { ReactNode } from "react";
 import { Link as RouterLink, useLocation } from "react-router";
 import Box from "@mui/material/Box";
@@ -339,7 +339,7 @@ export default function Sidebar() {
           alignItems: "center",
           justifyContent: "space-between",
           gap: 1,
-          minHeight: 40,
+          minHeight: theme.shell.density.panelHead,
         }}
       >
         <Box

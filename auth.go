@@ -23,6 +23,9 @@ const (
 	sessionLifetime = 24 * time.Hour
 	// defaultLoginFailureDelay is the wait before answering a failed login.
 	defaultLoginFailureDelay = time.Second
+	// maxLoginBodyBytes bounds the login request body, far above any real
+	// pair of Credentials.
+	maxLoginBodyBytes = 64 << 10
 )
 
 // sessionAuth checks the Credentials and signs and verifies Sessions.
@@ -134,14 +137,12 @@ type loginRequestBody struct {
 	Password string `json:"password"`
 }
 
-// handleLogin is POST /api/login.
+// handleLogin is POST /api/login. Anyone can reach it, so it reads at most
+// maxLoginBodyBytes, and a body it cannot read fails like wrong Credentials.
 func (a *sessionAuth) handleLogin(w http.ResponseWriter, r *http.Request) {
 	var body loginRequestBody
-	if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
-		http.Error(w, "invalid request body", http.StatusBadRequest)
-		return
-	}
-	if !a.credentialsMatch(body.Username, body.Password) {
+	err := json.NewDecoder(http.MaxBytesReader(w, r.Body, maxLoginBodyBytes)).Decode(&body)
+	if err != nil || !a.credentialsMatch(body.Username, body.Password) {
 		// No lockout: locking the single Operator out would hand the
 		// lock to an attacker. The delay slows guessing instead.
 		time.Sleep(a.failureDelay)

@@ -12,7 +12,7 @@ import {
 } from "react";
 import axios, { AxiosError } from "axios";
 import { useQueryClient } from "@tanstack/react-query";
-import { isAPIURL, isLoginURL, logout } from "./api";
+import { isAPIURL, isSessionRouteURL, logout } from "./api";
 
 interface Auth {
   // Whether the server has Credentials set (the AUTH_ENABLED flag).
@@ -47,7 +47,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         error instanceof AxiosError &&
         error.response?.status === 401 &&
         isAPIURL(error.config?.url) &&
-        !isLoginURL(error.config?.url)
+        !isSessionRouteURL(error.config?.url)
       ) {
         setLoginRequired(true);
       }

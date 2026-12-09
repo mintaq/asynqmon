@@ -12,7 +12,7 @@ import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import { login } from "../api";
 import { useAuth } from "../auth";
 import { iconSize, isDarkTheme, radius } from "../theme";
-import { logRequestError } from "../utils";
+import { logRequestError, toErrorString } from "../utils";
 import logoUrl from "../images/logo-color.svg";
 import logoDarkThemeUrl from "../images/logo-white.svg";
 
@@ -51,7 +51,7 @@ function Field({
         required
         sx={{
           width: "100%",
-          height: 32,
+          height: (theme) => theme.shell.density.head,
           px: 1,
           border: 1,
           borderColor: "divider",
@@ -82,6 +82,8 @@ export default function LoginView() {
   const [password, setPassword] = useState("");
   const headingId = useId();
 
+  // The one mutation whose failure is not a snackbar: the form shows it
+  // under the fields (LoginError), next to what the Operator retypes.
   const { mutate, isPending, error } = useMutation({
     mutationFn: () => login(username, password),
     onSuccess: loggedIn,
@@ -98,7 +100,7 @@ export default function LoginView() {
     error?.response?.status === 401
       ? "Invalid username or password."
       : error
-        ? `Could not log in: ${error.response?.data || error.message}`
+        ? `Could not log in: ${toErrorString(error)}`
         : null;
 
   return (

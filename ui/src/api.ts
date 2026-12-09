@@ -379,8 +379,9 @@ export async function logout(): Promise<void> {
   });
 }
 
-// isLoginURL is true for the routes that never need a Session.
-export function isLoginURL(url: string | undefined): boolean {
+// isSessionRouteURL is true for login and logout, the API routes that never
+// need a Session.
+export function isSessionRouteURL(url: string | undefined): boolean {
   return url === `${getBaseUrl()}/login` || url === `${getBaseUrl()}/logout`;
 }
 
