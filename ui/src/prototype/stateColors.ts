@@ -20,11 +20,23 @@ const hues = {
 
 export type Hue = keyof typeof hues;
 
-// TODO(you): pick the hue of each task state. This is the one colour
-// decision #5 fixes for good: the redesign, every chip and every chart will
-// use it. Until it's filled in, every state renders grey.
+// The hue of each task state: the one colour decision #5 fixes for good;
+// every chip and every chart uses it.
 //
-// Things to weigh:
+// - active: sky, "running now", in the blue family but lighter and greener
+//   than the accent, which stays for links, selection and primary buttons.
+// - pending: zinc. It is the bulk of most queues and means "normal, waiting";
+//   grey keeps the distribution bars calm, so the states that need attention
+//   stand out against it.
+// - aggregating (teal) and scheduled (violet): waiting too, but on a
+//   condition (a group, a time); distinct cool hues, so each still reads in
+//   a bar.
+// - retry: amber, failing but will try again. archived: rose, gave up. Told
+//   apart at a glance, and rose rather than red so it never reads as the
+//   error colour of failed counts and delete buttons.
+// - completed: emerald, the happy path.
+//
+// What was weighed:
 // - Which states need attention? retry (failing, will try again) and archived
 //   (gave up) are the two an operator scans for; should they share a family
 //   (amber/red) or be told apart at a glance (amber vs rose)?
@@ -35,13 +47,13 @@ export type Hue = keyof typeof hues;
 // - completed is the happy path: emerald, or zinc so it fades into the
 //   background?
 const stateHue: Record<TaskState, Hue> = {
-  active: "zinc",
+  active: "sky",
   pending: "zinc",
-  aggregating: "zinc",
-  scheduled: "zinc",
-  retry: "zinc",
-  archived: "zinc",
-  completed: "zinc",
+  aggregating: "teal",
+  scheduled: "violet",
+  retry: "amber",
+  archived: "rose",
+  completed: "emerald",
 };
 
 export interface StateTone {
