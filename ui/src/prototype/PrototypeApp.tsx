@@ -1,7 +1,7 @@
 // PROTOTYPE (#29), throwaway.
 //
-// Plan: three structurally different redesigns of the Dashboard, the queue's
-// task list and Task details, on the real routes, switchable with ?variant=
+// Plan: three structurally different redesigns of the whole UI (shell,
+// snackbar, confirm dialog and every route), on the real routes, switchable with ?variant=
 // (A, B, C; 0 or none is the current UI) and ?mode=light|dark, using the real
 // (read-only) data from the seeded Redis. Run: `yarn prototype` in ui/.
 //
@@ -10,22 +10,11 @@ import { useMemo } from "react";
 import { Routes, Route, useSearchParams } from "react-router";
 import { ThemeProvider } from "@mui/material/styles";
 import CssBaseline from "@mui/material/CssBaseline";
-import Box from "@mui/material/Box";
-import { NotificationsProvider } from "../notifications";
 import { paths } from "../paths";
 import { createProtoTheme } from "./theme";
-import { ProtoContext, ProtoLink } from "./shared";
+import { ProtoContext, ProtoFeedbackProvider } from "./shared";
 import { currentMode, currentVariant } from "./PrototypeSwitcher";
 import { variants } from "./variants";
-
-function OutOfScope() {
-  return (
-    <Box sx={{ p: 4, color: "text.secondary" }}>
-      Not part of the prototype (#29 covers the Dashboard, a queue's tasks and
-      Task details). <ProtoLink to={paths.HOME}>Back to the Dashboard</ProtoLink>
-    </Box>
-  );
-}
 
 export default function PrototypeApp() {
   const [params] = useSearchParams();
@@ -36,18 +25,23 @@ export default function PrototypeApp() {
   return (
     <ThemeProvider theme={theme}>
       <CssBaseline />
-      <NotificationsProvider>
-        <ProtoContext.Provider value={{ variant, mode }}>
+      <ProtoContext.Provider value={{ variant, mode }}>
+        <ProtoFeedbackProvider Toast={v.Toast} ConfirmDialog={v.ConfirmDialog}>
           <v.Shell>
             <Routes>
               <Route path={paths.TASK_DETAILS} element={<v.TaskDetails />} />
               <Route path={paths.QUEUE_DETAILS} element={<v.Tasks />} />
+              <Route path={paths.SCHEDULERS} element={<v.Schedulers />} />
+              <Route path={paths.SERVERS} element={<v.Servers />} />
+              <Route path={paths.REDIS} element={<v.Redis />} />
+              <Route path={paths.SETTINGS} element={<v.Settings />} />
               <Route path={paths.HOME} element={<v.Dashboard />} />
-              <Route path="*" element={<OutOfScope />} />
+              <Route path={paths.QUEUE_METRICS} element={<v.Metrics />} />
+              <Route path="*" element={<v.NotFound />} />
             </Routes>
           </v.Shell>
-        </ProtoContext.Provider>
-      </NotificationsProvider>
+        </ProtoFeedbackProvider>
+      </ProtoContext.Provider>
     </ThemeProvider>
   );
 }
