@@ -9,6 +9,13 @@ export function toErrorStringWithHttpStatus(error: AxiosError<string>): string {
   return `${response.status} (${response.statusText}): ${response.data}`;
 }
 
+// logRequestError logs a failed request to the console as
+// "<what>: <status> (<status text>): <server message>". Failed queries
+// (queryClient.ts) and failed mutations log through it.
+export function logRequestError(what: string, error: AxiosError<string>) {
+  console.error(`${what}: ${toErrorStringWithHttpStatus(error)}`);
+}
+
 // toErrorString returns a string representaion of axios error.
 export function toErrorString(error: AxiosError<string>): string {
   const { response } = error;

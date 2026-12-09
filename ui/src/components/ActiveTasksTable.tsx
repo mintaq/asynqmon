@@ -8,42 +8,13 @@ import CancelIcon from "@mui/icons-material/Cancel";
 import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
-import {
-  batchCancelActiveTasksAsync,
-  cancelActiveTaskAsync,
-  cancelAllActiveTasksAsync,
-  listActiveTasksAsync,
-} from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { durationBefore, prettifyPayload, timeAgo, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-import TasksTable, { RowProps } from "./TasksTable";
+import TasksTable, { RowActionProgress, RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
-
-function mapStateToProps(state: AppState) {
-  return {
-    loading: state.tasks.activeTasks.loading,
-    error: state.tasks.activeTasks.error,
-    tasks: state.tasks.activeTasks.data,
-    batchActionPending: state.tasks.activeTasks.batchActionPending,
-    allActionPending: state.tasks.activeTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
-    pageSize: state.settings.taskRowsPerPage,
-  };
-}
-
-const mapDispatchToProps = {
-  listTasks: listActiveTasksAsync,
-  cancelTask: cancelActiveTaskAsync,
-  batchCancelTasks: batchCancelActiveTasksAsync,
-  cancelAllTasks: cancelAllActiveTasksAsync,
-  taskRowsPerPageChange,
-};
 
 const columns: TableColumn[] = [
   { key: "id", label: "ID", align: "left" },
@@ -54,10 +25,6 @@ const columns: TableColumn[] = [
   { key: "deadline", label: "Deadline", align: "left" },
   { key: "actions", label: "Actions", align: "center" },
 ];
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string; // name of the queue
@@ -114,7 +81,8 @@ function Row(props: RowProps) {
         </SyntaxHighlighter>
       </TableCell>
       <TableCell>
-        {task.canceling
+        {/* Cancel is the only action on an active task. */}
+        {props.actionPending
           ? "Canceling"
           : task.is_orphaned
           ? "Orphaned"
@@ -137,14 +105,14 @@ function Row(props: RowProps) {
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
         >
-          {props.showActions ? (
+          {props.actionPending ? (
+            <RowActionProgress />
+          ) : props.showActions ? (
             <React.Fragment>
               <Tooltip title="Cancel">
                 <IconButton
                   onClick={props.onCancelClick}
-                  disabled={
-                    task.requestPending || task.canceling || task.is_orphaned
-                  }
+                  disabled={task.is_orphaned}
                   size="small"
                 >
                   <CancelIcon fontSize="small" />
@@ -165,7 +133,7 @@ function Row(props: RowProps) {
   );
 }
 
-function ActiveTasksTable(props: Props & ReduxProps) {
+export default function ActiveTasksTable(props: Props) {
   return (
     <TasksTable
       taskState="active"
@@ -175,5 +143,3 @@ function ActiveTasksTable(props: Props & ReduxProps) {
     />
   );
 }
-
-export default connector(ActiveTasksTable);

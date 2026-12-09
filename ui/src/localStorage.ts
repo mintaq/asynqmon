@@ -1,32 +1,27 @@
-import { initialState as settingsInitialState } from "./reducers/settingsReducer"
-import { AppState } from "./store";
-
+// The key and format are the ones v0.7.2 used, so a browser keeps its saved
+// settings across the upgrade: {"settings": {...}}.
 const LOCAL_STORAGE_KEY = "asynqmon:state";
 
-export function loadState(): Partial<AppState> {
+// loadSettings returns the saved settings object, or undefined when there is
+// none or it can't be read. The caller merges it over its defaults.
+export function loadSettings(): Record<string, unknown> | undefined {
   try {
     const serializedState = localStorage.getItem(LOCAL_STORAGE_KEY);
     if (serializedState === null) {
-      return {};
+      return undefined;
     }
     const savedState = JSON.parse(serializedState);
-    return {
-      settings: {
-        ...settingsInitialState,
-        ...(savedState.settings || {}),
-      }
-    }
+    return savedState?.settings ?? undefined;
   } catch (err) {
-    console.log("loadState: could not load state ", err)
-    return {};
+    console.log("loadSettings: could not load settings ", err);
+    return undefined;
   }
 }
 
-export function saveState(state: AppState) {
+export function saveSettings(settings: object) {
   try {
-    const serializedState = JSON.stringify({ settings: state.settings });
-    localStorage.setItem(LOCAL_STORAGE_KEY, serializedState);
+    localStorage.setItem(LOCAL_STORAGE_KEY, JSON.stringify({ settings }));
   } catch (err) {
-    console.error("saveState: could not save state: ", err);
+    console.error("saveSettings: could not save settings: ", err);
   }
 }

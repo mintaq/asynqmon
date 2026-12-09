@@ -9,52 +9,13 @@ import DeleteIcon from "@mui/icons-material/Delete";
 import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
-import {
-  archiveAllPendingTasksAsync,
-  archivePendingTaskAsync,
-  batchArchivePendingTasksAsync,
-  batchDeletePendingTasksAsync,
-  deleteAllPendingTasksAsync,
-  deletePendingTaskAsync,
-  listPendingTasksAsync,
-} from "../actions/tasksActions";
 import { taskDetailsPath } from "../paths";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { prettifyPayload, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-import TasksTable, { RowProps } from "./TasksTable";
+import TasksTable, { RowActionProgress, RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
-
-function mapStateToProps(state: AppState) {
-  return {
-    loading: state.tasks.pendingTasks.loading,
-    error: state.tasks.pendingTasks.error,
-    tasks: state.tasks.pendingTasks.data,
-    batchActionPending: state.tasks.pendingTasks.batchActionPending,
-    allActionPending: state.tasks.pendingTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
-    pageSize: state.settings.taskRowsPerPage,
-  };
-}
-
-const mapDispatchToProps = {
-  listTasks: listPendingTasksAsync,
-  deleteTask: deletePendingTaskAsync,
-  batchDeleteTasks: batchDeletePendingTasksAsync,
-  deleteAllTasks: deleteAllPendingTasksAsync,
-  archiveTask: archivePendingTaskAsync,
-  batchArchiveTasks: batchArchivePendingTasksAsync,
-  archiveAllTasks: archiveAllPendingTasksAsync,
-  taskRowsPerPageChange,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string;
@@ -129,12 +90,13 @@ function Row(props: RowProps) {
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
         >
-          {props.showActions ? (
+          {props.actionPending ? (
+            <RowActionProgress />
+          ) : props.showActions ? (
             <React.Fragment>
               <Tooltip title="Delete">
                 <IconButton
                   onClick={props.onDeleteClick}
-                  disabled={task.requestPending || props.allActionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -144,7 +106,6 @@ function Row(props: RowProps) {
               <Tooltip title="Archive">
                 <IconButton
                   onClick={props.onArchiveClick}
-                  disabled={task.requestPending || props.allActionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -166,7 +127,7 @@ function Row(props: RowProps) {
   );
 }
 
-function PendingTasksTable(props: Props & ReduxProps) {
+export default function PendingTasksTable(props: Props) {
   return (
     <TasksTable
       taskState="pending"
@@ -176,5 +137,3 @@ function PendingTasksTable(props: Props & ReduxProps) {
     />
   );
 }
-
-export default connector(PendingTasksTable);

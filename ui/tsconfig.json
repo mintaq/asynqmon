@@ -11,10 +11,6 @@
     "esModuleInterop": true,
     "allowSyntheticDefaultImports": true,
     "strict": true,
-    // Keeps the Redux thunks' `catch (error) { ... error as AxiosError }`
-    // blocks compiling (strict would type `error` as unknown). Remove it
-    // when step 1b replaces the thunks with TanStack Query.
-    "useUnknownInCatchVariables": false,
     "forceConsistentCasingInFileNames": true,
     "module": "esnext",
     "moduleResolution": "bundler",

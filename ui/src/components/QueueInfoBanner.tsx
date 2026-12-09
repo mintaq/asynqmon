@@ -1,8 +1,7 @@
-import { connect, ConnectedProps } from "react-redux";
 import Box from "@mui/material/Box";
 import Typography from "@mui/material/Typography";
 import prettyBytes from "pretty-bytes";
-import { AppState } from "../store";
+import { useQueueInfo } from "../hooks/queueQueries";
 import { percentage } from "../utils";
 
 const bannerItemSx = {
@@ -16,19 +15,9 @@ interface Props {
   qname: string;
 }
 
-function mapStateToProps(state: AppState, ownProps: Props) {
-  const queueInfo = state.queues.data.find((q) => q.name === ownProps.qname);
-  return {
-    queue: queueInfo?.currentStats,
-  };
-}
-
-const connector = connect(mapStateToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
-
-function QueueInfoBanner(props: Props & ReduxProps) {
-  const { queue, qname } = props;
+export default function QueueInfoBanner(props: Props) {
+  const { qname } = props;
+  const { data: queue } = useQueueInfo(qname);
   return (
     <Box sx={{ py: 2, display: "flex" }}>
       <Box sx={bannerItemSx}>
@@ -112,5 +101,3 @@ function QueueInfoBanner(props: Props & ReduxProps) {
     </Box>
   );
 }
-
-export default connector(QueueInfoBanner);

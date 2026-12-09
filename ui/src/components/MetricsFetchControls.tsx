@@ -1,5 +1,4 @@
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { Theme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
 import Button, { ButtonProps } from "@mui/material/Button";
@@ -19,18 +18,12 @@ import ArrowLeftIcon from "@mui/icons-material/ArrowLeft";
 import ArrowRightIcon from "@mui/icons-material/ArrowRight";
 import FilterListIcon from "@mui/icons-material/FilterList";
 import dayjs from "dayjs";
+import { focusManager } from "@tanstack/react-query";
 import { currentUnixtime, parseDuration } from "../utils";
-import { AppState } from "../store";
+import { useSettings } from "../settings";
 import { isDarkTheme } from "../theme";
 
-function mapStateToProps(state: AppState) {
-  return { pollInterval: state.settings.pollInterval };
-}
-
-const connector = connect(mapStateToProps);
-type ReduxProps = ConnectedProps<typeof connector>;
-
-interface Props extends ReduxProps {
+interface Props {
   // Specifies the endtime in Unix time seconds.
   endTimeSec: number;
   onEndTimeChange: (t: number, isEndTimeFixed: boolean) => void;
@@ -128,6 +121,7 @@ function getInitialState(endTimeSec: number, durationSec: number): State {
 }
 
 function MetricsFetchControls(props: Props) {
+  const { pollInterval } = useSettings();
   const [state, setState] = React.useState<State>(
     getInitialState(props.endTimeSec, props.durationSec)
   );
@@ -281,14 +275,42 @@ function MetricsFetchControls(props: Props) {
   const isTimePopoverOpen = Boolean(timePopoverAnchorElem);
   const isQueuePopoverOpen = Boolean(queuePopoverAnchorElem);
 
+  // In real time, the window moves to now every poll interval, and the new
+  // window is a new query key, which Query fetches even in a hidden tab. So
+  // the window stands still while the tab is hidden (#5: polling stops when
+  // the tab is hidden) and moves once when it comes back. focusManager is
+  // what Query's own polling uses to tell.
+  const onEndTimeChangeRef = React.useRef(props.onEndTimeChange);
   React.useEffect(() => {
-    if (state.endTimeOption === "real_time") {
-      const id = setInterval(() => {
-        props.onEndTimeChange(currentUnixtime(), /*isEndTimeFixed=*/ false);
-      }, props.pollInterval * 1000);
-      return () => clearInterval(id);
-    }
+    onEndTimeChangeRef.current = props.onEndTimeChange;
   });
+  React.useEffect(() => {
+    if (state.endTimeOption !== "real_time") {
+      return;
+    }
+    const moveToNow = () =>
+      onEndTimeChangeRef.current(currentUnixtime(), /*isEndTimeFixed=*/ false);
+    const startTicking = () =>
+      setInterval(() => {
+        if (focusManager.isFocused()) {
+          moveToNow();
+        }
+      }, pollInterval * 1000);
+    let id = startTicking();
+    // On return, the window moves at once and the next move is a whole poll
+    // interval later, not wherever the old interval's phase falls.
+    const unsubscribe = focusManager.subscribe((focused) => {
+      if (focused) {
+        clearInterval(id);
+        moveToNow();
+        id = startTicking();
+      }
+    });
+    return () => {
+      clearInterval(id);
+      unsubscribe();
+    };
+  }, [state.endTimeOption, pollInterval]);
 
   const shiftBy = (deltaSec: number) => {
     return () => {
@@ -660,4 +682,4 @@ function ShiftButton({
   );
 }
 
-export default connect(mapStateToProps)(MetricsFetchControls);
+export default MetricsFetchControls;

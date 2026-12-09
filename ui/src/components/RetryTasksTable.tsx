@@ -10,58 +10,13 @@ import FileCopyOutlinedIcon from "@mui/icons-material/FileCopyOutlined";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
-import {
-  archiveAllRetryTasksAsync,
-  archiveRetryTaskAsync,
-  batchArchiveRetryTasksAsync,
-  batchDeleteRetryTasksAsync,
-  batchRunRetryTasksAsync,
-  deleteAllRetryTasksAsync,
-  deleteRetryTaskAsync,
-  listRetryTasksAsync,
-  runAllRetryTasksAsync,
-  runRetryTaskAsync,
-} from "../actions/tasksActions";
-import TasksTable, { RowProps } from "./TasksTable";
+import TasksTable, { RowActionProgress, RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
 import { taskDetailsPath } from "../paths";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { durationBefore, prettifyPayload, uuidPrefix } from "../utils";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-
-function mapStateToProps(state: AppState) {
-  return {
-    loading: state.tasks.retryTasks.loading,
-    error: state.tasks.retryTasks.error,
-    tasks: state.tasks.retryTasks.data,
-    batchActionPending: state.tasks.retryTasks.batchActionPending,
-    allActionPending: state.tasks.retryTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
-    pageSize: state.settings.taskRowsPerPage,
-  };
-}
-
-const mapDispatchToProps = {
-  batchDeleteTasks: batchDeleteRetryTasksAsync,
-  batchRunTasks: batchRunRetryTasksAsync,
-  batchArchiveTasks: batchArchiveRetryTasksAsync,
-  deleteAllTasks: deleteAllRetryTasksAsync,
-  runAllTasks: runAllRetryTasksAsync,
-  archiveAllTasks: archiveAllRetryTasksAsync,
-  listTasks: listRetryTasksAsync,
-  deleteTask: deleteRetryTaskAsync,
-  runTask: runRetryTaskAsync,
-  archiveTask: archiveRetryTaskAsync,
-  taskRowsPerPageChange,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string; // name of the queue.
@@ -141,12 +96,13 @@ function Row(props: RowProps) {
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
         >
-          {props.showActions ? (
+          {props.actionPending ? (
+            <RowActionProgress />
+          ) : props.showActions ? (
             <React.Fragment>
               <Tooltip title="Delete">
                 <IconButton
                   onClick={props.onDeleteClick}
-                  disabled={task.requestPending || props.allActionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -156,7 +112,6 @@ function Row(props: RowProps) {
               <Tooltip title="Archive">
                 <IconButton
                   onClick={props.onArchiveClick}
-                  disabled={task.requestPending || props.allActionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -166,7 +121,6 @@ function Row(props: RowProps) {
               <Tooltip title="Run">
                 <IconButton
                   onClick={props.onRunClick}
-                  disabled={task.requestPending || props.allActionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -188,7 +142,7 @@ function Row(props: RowProps) {
   );
 }
 
-function RetryTasksTable(props: Props & ReduxProps) {
+export default function RetryTasksTable(props: Props) {
   return (
     <TasksTable
       taskState="retry"
@@ -198,5 +152,3 @@ function RetryTasksTable(props: Props & ReduxProps) {
     />
   );
 }
-
-export default connector(RetryTasksTable);

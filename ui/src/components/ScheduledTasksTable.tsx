@@ -1,6 +1,5 @@
 import Box from "@mui/material/Box";
 import React from "react";
-import { connect, ConnectedProps } from "react-redux";
 import { useNavigate } from "react-router";
 import TableRow from "@mui/material/TableRow";
 import TableCell from "@mui/material/TableCell";
@@ -13,55 +12,11 @@ import ArchiveIcon from "@mui/icons-material/Archive";
 import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
 import PlayArrowIcon from "@mui/icons-material/PlayArrow";
 import SyntaxHighlighter from "./SyntaxHighlighter";
-import TasksTable, { RowProps } from "./TasksTable";
+import TasksTable, { RowActionProgress, RowProps } from "./TasksTable";
 import { copyButtonClass, taskRowSx } from "./tableStyles";
-import {
-  batchDeleteScheduledTasksAsync,
-  batchRunScheduledTasksAsync,
-  batchArchiveScheduledTasksAsync,
-  deleteAllScheduledTasksAsync,
-  runAllScheduledTasksAsync,
-  archiveAllScheduledTasksAsync,
-  listScheduledTasksAsync,
-  deleteScheduledTaskAsync,
-  runScheduledTaskAsync,
-  archiveScheduledTaskAsync,
-} from "../actions/tasksActions";
-import { taskRowsPerPageChange } from "../actions/settingsActions";
-import { AppState } from "../store";
 import { TableColumn } from "../types/table";
 import { durationBefore, prettifyPayload, uuidPrefix } from "../utils";
 import { taskDetailsPath } from "../paths";
-
-function mapStateToProps(state: AppState) {
-  return {
-    loading: state.tasks.scheduledTasks.loading,
-    error: state.tasks.scheduledTasks.error,
-    tasks: state.tasks.scheduledTasks.data,
-    batchActionPending: state.tasks.scheduledTasks.batchActionPending,
-    allActionPending: state.tasks.scheduledTasks.allActionPending,
-    pollInterval: state.settings.pollInterval,
-    pageSize: state.settings.taskRowsPerPage,
-  };
-}
-
-const mapDispatchToProps = {
-  listTasks: listScheduledTasksAsync,
-  batchDeleteTasks: batchDeleteScheduledTasksAsync,
-  batchRunTasks: batchRunScheduledTasksAsync,
-  batchArchiveTasks: batchArchiveScheduledTasksAsync,
-  deleteAllTasks: deleteAllScheduledTasksAsync,
-  runAllTasks: runAllScheduledTasksAsync,
-  archiveAllTasks: archiveAllScheduledTasksAsync,
-  deleteTask: deleteScheduledTaskAsync,
-  runTask: runScheduledTaskAsync,
-  archiveTask: archiveScheduledTaskAsync,
-  taskRowsPerPageChange,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   queue: string; // name of the queue.
@@ -134,12 +89,13 @@ function Row(props: RowProps) {
           onMouseLeave={props.onActionCellLeave}
           onClick={(e) => e.stopPropagation()}
         >
-          {props.showActions ? (
+          {props.actionPending ? (
+            <RowActionProgress />
+          ) : props.showActions ? (
             <React.Fragment>
               <Tooltip title="Delete">
                 <IconButton
                   onClick={props.onDeleteClick}
-                  disabled={task.requestPending || props.allActionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -149,7 +105,6 @@ function Row(props: RowProps) {
               <Tooltip title="Archive">
                 <IconButton
                   onClick={props.onArchiveClick}
-                  disabled={task.requestPending || props.allActionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -159,7 +114,6 @@ function Row(props: RowProps) {
               <Tooltip title="Run">
                 <IconButton
                   onClick={props.onRunClick}
-                  disabled={task.requestPending || props.allActionPending}
                   size="small"
                   sx={taskRowSx.actionButton}
                 >
@@ -181,7 +135,7 @@ function Row(props: RowProps) {
   );
 }
 
-function ScheduledTasksTable(props: Props & ReduxProps) {
+export default function ScheduledTasksTable(props: Props) {
   return (
     <TasksTable
       taskState="scheduled"
@@ -191,5 +145,3 @@ function ScheduledTasksTable(props: Props & ReduxProps) {
     />
   );
 }
-
-export default connector(ScheduledTasksTable);

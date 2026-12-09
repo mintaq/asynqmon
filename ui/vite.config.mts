@@ -1,3 +1,4 @@
+/// <reference types="vitest/config" />
 import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react";
 
@@ -27,6 +28,13 @@ export default defineConfig(({ command }) => ({
     renderBuiltUrl(_filename, { hostType }) {
       return hostType === "html" ? undefined : { relative: true };
     },
+  },
+  test: {
+    // Unit tests for hooks, providers and views (#5, step 1b). They run in
+    // jsdom and never touch the Go server: mock api.ts instead.
+    environment: "jsdom",
+    setupFiles: ["./src/setupTests.ts"],
+    include: ["src/**/*.test.{ts,tsx}"],
   },
   server: {
     port: 3000,

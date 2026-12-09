@@ -46,6 +46,9 @@ jobs:
 
       - run: yarn install --frozen-lockfile
 
+      # The UI unit tests (Vitest, jsdom). `yarn test` would start watch mode.
+      - run: yarn vitest run
+
       # Type check (tsc), then the Vite build into ui/build.
       - run: yarn build
 

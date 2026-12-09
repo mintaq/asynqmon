@@ -1,14 +1,12 @@
-import { useEffect } from "react";
-import { connect, ConnectedProps } from "react-redux";
+import { useQuery } from "@tanstack/react-query";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell, { tableCellClasses } from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import { AppState } from "../store";
-import { getEnqueueEventsEntry } from "../reducers/schedulerEntriesReducer";
-import { listSchedulerEnqueueEventsAsync } from "../actions/schedulerEntriesActions";
+import { listSchedulerEnqueueEvents, SchedulerEnqueueEvent } from "../api";
+import { queryKeys } from "../queryKeys";
 import { timeAgo } from "../utils";
 
 // Sticky header cells use background.default; the table sits on a paper.
@@ -22,26 +20,44 @@ const tableSx = {
   },
 } as const;
 
-function mapStateToProps(state: AppState, ownProps: Props) {
-  return {
-    events: getEnqueueEventsEntry(state.schedulerEntries, ownProps.entryId),
-  };
+// mergeEvents adds fetched events to those already loaded, one per task ID,
+// newest first whatever order the server sends (v0.7.2's uniqBy + sort).
+function mergeEvents(
+  loaded: SchedulerEnqueueEvent[],
+  fetched: SchedulerEnqueueEvent[]
+): SchedulerEnqueueEvent[] {
+  const byTaskId = new Map<string, SchedulerEnqueueEvent>();
+  for (const e of [...loaded, ...fetched]) {
+    if (!byTaskId.has(e.task_id)) {
+      byTaskId.set(e.task_id, e);
+    }
+  }
+  return Array.from(byTaskId.values()).sort(
+    (e1, e2) => Date.parse(e2.enqueued_at) - Date.parse(e1.enqueued_at)
+  );
 }
-
-const connector = connect(mapStateToProps, { listSchedulerEnqueueEventsAsync });
-
-type ReduxProps = ConnectedProps<typeof connector>;
 
 interface Props {
   entryId: string; // Scheduler Entry ID
 }
 
-function SchedulerEnqueueEventsTable(props: Props & ReduxProps) {
-  const { listSchedulerEnqueueEventsAsync, entryId, events } = props;
-
-  useEffect(() => {
-    listSchedulerEnqueueEventsAsync(entryId);
-  }, [entryId, listSchedulerEnqueueEventsAsync]);
+// Fetched each time the history modal opens (staleTime 0), not polled. The
+// server returns only an entry's latest events, so, as in v0.7.2, each fetch
+// is merged into the events already in the cache, and the cache keeps them
+// for the whole page session (gcTime Infinity): reopening the history shows
+// every event seen since the page loaded.
+export default function SchedulerEnqueueEventsTable(props: Props) {
+  const { entryId } = props;
+  const queryKey = queryKeys.schedulerEnqueueEvents(entryId);
+  const { data: events = [] } = useQuery({
+    queryKey,
+    queryFn: async ({ client }) =>
+      mergeEvents(
+        client.getQueryData<SchedulerEnqueueEvent[]>(queryKey) ?? [],
+        (await listSchedulerEnqueueEvents(entryId)).events
+      ),
+    gcTime: Infinity,
+  });
 
   // TODO: loading state UI
 
@@ -62,7 +78,7 @@ function SchedulerEnqueueEventsTable(props: Props & ReduxProps) {
           </TableRow>
         </TableHead>
         <TableBody>
-          {events.data.map((e) => (
+          {events.map((e) => (
             <TableRow key={e.task_id}>
               <TableCell component="th" scope="row">
                 {timeAgo(e.enqueued_at)}
@@ -75,5 +91,3 @@ function SchedulerEnqueueEventsTable(props: Props & ReduxProps) {
     </TableContainer>
   );
 }
-
-export default connector(SchedulerEnqueueEventsTable);

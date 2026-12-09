@@ -1,55 +1,33 @@
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import Box from "@mui/material/Box";
-import { useCallback, useState } from "react";
-import { connect, ConnectedProps } from "react-redux";
-import { listGroupsAsync } from "../actions/groupsActions";
+import { useState } from "react";
 import { GroupInfo } from "../api";
-import { usePolling } from "../hooks";
-import { AppState } from "../store";
+import { useGroups } from "../hooks/queueQueries";
+import { toErrorString } from "../utils";
 import AggregatingTasksTable from "./AggregatingTasksTable";
 import GroupSelect from "./GroupSelect";
 import { flushAlertSx } from "./tableStyles";
-
-function mapStateToProps(state: AppState) {
-  return {
-    groups: state.groups.data,
-    groupsError: state.groups.error,
-    pollInterval: state.settings.pollInterval,
-  };
-}
-
-const mapDispatchToProps = {
-  listGroupsAsync,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
 
 interface Props {
   queue: string;
 }
 
-function AggregatingTasksTableContainer(
-  props: Props & ConnectedProps<typeof connector>
-) {
+export default function AggregatingTasksTableContainer(props: Props) {
   const [selectedGroup, setSelectedGroup] = useState<GroupInfo | null>(null);
-  const { pollInterval, listGroupsAsync, queue } = props;
+  const { data, error } = useGroups(props.queue);
+  const groups = data?.groups ?? [];
+  const groupsError = error ? toErrorString(error) : "";
 
-  const fetchGroups = useCallback(() => {
-    listGroupsAsync(queue);
-  }, [listGroupsAsync, queue]);
-
-  usePolling(fetchGroups, pollInterval);
-
-  if (props.groupsError.length > 0) {
+  if (groupsError.length > 0) {
     return (
       <Alert severity="error" sx={flushAlertSx}>
         <AlertTitle>Error</AlertTitle>
-        {props.groupsError}
+        {groupsError}
       </Alert>
     );
   }
-  if (props.groups.length === 0) {
+  if (groups.length === 0) {
     return (
       <Alert severity="info" sx={flushAlertSx}>
         <AlertTitle>Info</AlertTitle>
@@ -58,21 +36,29 @@ function AggregatingTasksTableContainer(
     );
   }
 
+  // The selection keeps the group it was made with; its size comes from the
+  // latest poll while the group still exists.
+  const currentGroup =
+    groups.find((g) => g.group === selectedGroup?.group) ?? selectedGroup;
+
   return (
     <div>
       <Box sx={{ py: 1, px: 2 }}>
         <GroupSelect
           selected={selectedGroup}
           onSelect={setSelectedGroup}
-          groups={props.groups}
-          error={props.groupsError}
+          groups={groups}
+          error={groupsError}
         />
       </Box>
-      {selectedGroup !== null ? (
+      {currentGroup !== null ? (
+        // Keyed by group: a new group starts on its first page with nothing
+        // selected, so no batch action reaches it with the old group's IDs.
         <AggregatingTasksTable
+          key={currentGroup.group}
           queue={props.queue}
-          totalTaskCount={selectedGroup.size}
-          selectedGroup={selectedGroup.group}
+          totalTaskCount={currentGroup.size}
+          selectedGroup={currentGroup.group}
         />
       ) : (
         <Alert severity="info" sx={flushAlertSx}>
@@ -83,5 +69,3 @@ function AggregatingTasksTableContainer(
     </div>
   );
 }
-
-export default connector(AggregatingTasksTableContainer);

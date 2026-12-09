@@ -1,5 +1,5 @@
-import { useEffect } from "react";
-import { connect, ConnectedProps } from "react-redux";
+import { useEffect, useRef, useState } from "react";
+import { useMutation, useQuery } from "@tanstack/react-query";
 import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";
 import Grid from "@mui/material/Grid";
@@ -9,20 +9,24 @@ import InfoIcon from "@mui/icons-material/Info";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import {
-  listQueuesAsync,
-  pauseQueueAsync,
-  resumeQueueAsync,
-  deleteQueueAsync,
-} from "../actions/queuesActions";
-import { listQueueStatsAsync } from "../actions/queueStatsActions";
-import { dailyStatsKeyChange } from "../actions/settingsActions";
-import { AppState } from "../store";
+  DailyStat,
+  deleteQueue,
+  listQueueStats,
+  Queue,
+  pauseQueue,
+  resumeQueue,
+} from "../api";
+import { queryKeys } from "../queryKeys";
+import { invalidateQueue } from "../queryClient";
+import { useNotify } from "../notifications";
+import { logRequestError, toErrorString } from "../utils";
+import { DailyStatsKey, useSettings, useUpdateSettings } from "../settings";
 import QueueSizeChart from "../components/QueueSizeChart";
 import ProcessedTasksChart from "../components/ProcessedTasksChart";
 import QueuesOverviewTable from "../components/QueuesOverviewTable";
 import Tooltip from "../components/Tooltip";
 import SplitButton from "../components/SplitButton";
-import { usePolling } from "../hooks";
+import { useQueues } from "../hooks/queueQueries";
 import DailyStatsChart from "../components/DailyStatsChart";
 
 const paperSx = {
@@ -47,67 +51,127 @@ const infoIconSx = { ml: 1, color: "grey.500", cursor: "pointer" } as const;
 
 const tooltipSectionSx = { mb: "4px" } as const;
 
-function mapStateToProps(state: AppState) {
+// useRefetchOnChange calls refetch whenever value changes, except when it is
+// first defined (the query has just fetched on mount).
+function useRefetchOnChange(value: string | undefined, refetch: () => void) {
+  const previous = useRef(value);
+  useEffect(() => {
+    if (previous.current === value) return;
+    const isFirst = previous.current === undefined;
+    previous.current = value;
+    if (!isFirst) refetch();
+  }, [value, refetch]);
+}
+
+// withTodayFrom returns the daily stats with today's processed and failed
+// counts taken from the queue list, which is fresher: it polls, the daily
+// stats don't. v0.7.2 did the same on each poll.
+function withTodayFrom(
+  queues: Queue[],
+  stats: { [qname: string]: DailyStat[] }
+): { [qname: string]: DailyStat[] } {
+  const merged = { ...stats };
+  for (const q of queues) {
+    const days = merged[q.queue];
+    if (!days) continue;
+    merged[q.queue] = days.map((stat) =>
+      isSameUTCDate(stat.date, q.timestamp)
+        ? { ...stat, processed: q.processed, failed: q.failed }
+        : stat
+    );
+  }
+  return merged;
+}
+
+function isSameUTCDate(ts1: string, ts2: string): boolean {
+  const d1 = new Date(ts1);
+  const d2 = new Date(ts2);
+  return (
+    d1.getUTCDate() === d2.getUTCDate() &&
+    d1.getUTCMonth() === d2.getUTCMonth() &&
+    d1.getUTCFullYear() === d2.getUTCFullYear()
+  );
+}
+
+type QueueAction = "pause" | "resume" | "delete";
+
+const queueActions: Record<
+  QueueAction,
+  { run: (qname: string) => Promise<void>; done: string }
+> = {
+  pause: { run: pauseQueue, done: "paused" },
+  resume: { run: resumeQueue, done: "resumed" },
+  delete: { run: deleteQueue, done: "deleted" },
+};
+
+// useQueueActions runs pause, resume and delete on a queue. pendingQueues
+// lists the queues with a request in flight, from the click until the queue
+// list has been refetched, so their buttons can't fire twice.
+function useQueueActions() {
+  const notify = useNotify();
+  const [pendingQueues, setPendingQueues] = useState<string[]>([]);
+  const mutation = useMutation({
+    mutationFn: ({ action, qname }: { action: QueueAction; qname: string }) =>
+      queueActions[action].run(qname),
+    onMutate: ({ qname }) => {
+      setPendingQueues((qs) => [...qs, qname]);
+    },
+    onSuccess: (_data, { action, qname }) => {
+      notify(`Queue "${qname}" ${queueActions[action].done}`);
+      // Returned, so the queue stays pending until the list shows the change.
+      return invalidateQueue(qname);
+    },
+    onError: (error, { action, qname }) => {
+      logRequestError(`${action} queue ${qname}`, error);
+      notify(`Could not ${action} queue "${qname}": ${toErrorString(error)}`);
+    },
+    onSettled: (_data, _error, { qname }) => {
+      setPendingQueues((qs) => qs.filter((q) => q !== qname));
+    },
+  });
+  const run = (action: QueueAction) => (qname: string) => {
+    if (pendingQueues.includes(qname)) return;
+    mutation.mutate({ action, qname });
+  };
   return {
-    loading: state.queues.loading,
-    queues: state.queues.data.map((q) => ({
-      ...q.currentStats,
-      requestPending: q.requestPending,
-    })),
-    error: state.queues.error,
-    pollInterval: state.settings.pollInterval,
-    queueStats: state.queueStats.data,
-    dailyStatsKey: state.settings.dailyStatsChartType,
+    pendingQueues,
+    pause: run("pause"),
+    resume: run("resume"),
+    remove: run("delete"),
   };
 }
 
-const mapDispatchToProps = {
-  listQueuesAsync,
-  pauseQueueAsync,
-  resumeQueueAsync,
-  deleteQueueAsync,
-  listQueueStatsAsync,
-  dailyStatsKeyChange,
-};
-
-const connector = connect(mapStateToProps, mapDispatchToProps);
-
-type Props = ConnectedProps<typeof connector>;
-
-export type DailyStatsKey = "today" | "last-7d" | "last-30d" | "last-90d";
-export const defaultDailyStatsKey = "last-7d";
-
-function DashboardView(props: Props) {
-  const {
-    pollInterval,
-    listQueuesAsync,
-    queues,
-    listQueueStatsAsync,
-    dailyStatsKey,
-  } = props;
-
-  usePolling(listQueuesAsync, pollInterval);
-
-  // Refetch queue stats if a queue is added or deleted.
-  const qnames = queues
-    .map((q) => q.queue)
-    .sort()
-    .join(",");
-
-  useEffect(() => {
-    listQueueStatsAsync();
-  }, [listQueueStatsAsync, qnames]);
+export default function DashboardView() {
+  const { dailyStatsChartType: dailyStatsKey } = useSettings();
+  const updateSettings = useUpdateSettings();
+  const queuesQuery = useQueues();
+  const queues = queuesQuery.data?.queues ?? [];
+  // The daily stats don't poll: the queue list keeps today's counts current
+  // (withTodayFrom), and they are reloaded when a queue appears or goes.
+  const statsQuery = useQuery({
+    queryKey: queryKeys.queueStats(),
+    queryFn: listQueueStats,
+  });
+  useRefetchOnChange(
+    queuesQuery.data?.queues
+      .map((q) => q.queue)
+      .sort()
+      .join(","),
+    statsQuery.refetch
+  );
 
   const processedStats = queues.map((q) => ({
     queue: q.queue,
     succeeded: q.processed - q.failed,
     failed: q.failed,
   }));
+  const queueStats = withTodayFrom(queues, statsQuery.data?.stats ?? {});
+  const actions = useQueueActions();
 
   return (
     <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
       <Grid container spacing={3}>
-        {props.error.length > 0 && (
+        {queuesQuery.isError && (
           <Grid size={12}>
             <Alert severity="error">
               <AlertTitle>Error</AlertTitle>
@@ -195,7 +259,9 @@ function DashboardView(props: Props) {
                   ]}
                   initialSelectedKey={dailyStatsKey}
                   onSelect={(key) =>
-                    props.dailyStatsKeyChange(key as DailyStatsKey)
+                    updateSettings({
+                      dailyStatsChartType: key as DailyStatsKey,
+                    })
                   }
                 />
               </div>
@@ -205,13 +271,13 @@ function DashboardView(props: Props) {
                 <ProcessedTasksChart data={processedStats} />
               )}
               {dailyStatsKey === "last-7d" && (
-                <DailyStatsChart data={props.queueStats} numDays={7} />
+                <DailyStatsChart data={queueStats} numDays={7} />
               )}
               {dailyStatsKey === "last-30d" && (
-                <DailyStatsChart data={props.queueStats} numDays={30} />
+                <DailyStatsChart data={queueStats} numDays={30} />
               )}
               {dailyStatsKey === "last-90d" && (
-                <DailyStatsChart data={props.queueStats} numDays={90} />
+                <DailyStatsChart data={queueStats} numDays={90} />
               )}
             </Box>
           </Paper>
@@ -222,9 +288,10 @@ function DashboardView(props: Props) {
             {/* TODO: Add loading indicator  */}
             <QueuesOverviewTable
               queues={queues}
-              onPauseClick={props.pauseQueueAsync}
-              onResumeClick={props.resumeQueueAsync}
-              onDeleteClick={props.deleteQueueAsync}
+              pendingQueues={actions.pendingQueues}
+              onPauseClick={actions.pause}
+              onResumeClick={actions.resume}
+              onDeleteClick={actions.remove}
             />
           </Paper>
         </Grid>
@@ -232,5 +299,3 @@ function DashboardView(props: Props) {
     </Container>
   );
 }
-
-export default connector(DashboardView);

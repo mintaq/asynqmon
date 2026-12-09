@@ -1,4 +1,4 @@
-import React, { useState, useCallback } from "react";
+import React, { useState } from "react";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell, { tableCellClasses } from "@mui/material/TableCell";
@@ -12,6 +12,7 @@ import TablePagination, {
 import Paper from "@mui/material/Paper";
 import Checkbox from "@mui/material/Checkbox";
 import IconButton from "@mui/material/IconButton";
+import CircularProgress from "@mui/material/CircularProgress";
 import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import { SxProps, Theme } from "@mui/material/styles";
@@ -23,11 +24,20 @@ import TablePaginationActions, {
   rowsPerPageOptions,
 } from "./TablePaginationActions";
 import TableActions from "./TableActions";
-import { usePolling } from "../hooks";
-import { TaskInfoExtended } from "../reducers/tasksReducer";
+import { useTasksPage } from "../hooks/queueQueries";
+import {
+  TaskActionKind,
+  TaskActionScope,
+  taskActionKinds,
+  useAllTasksAction,
+  useBatchTaskAction,
+  useTaskAction,
+} from "../hooks/taskActions";
+import { useSettings, useUpdateSettings } from "../settings";
+import { TaskInfo } from "../api";
 import { TableColumn } from "../types/table";
-import { PaginationOptions } from "../api";
 import { TaskState } from "../types/taskState";
+import { toErrorString } from "../utils";
 import { flushAlertSx } from "./tableStyles";
 
 // MUI v4's small table cells had 24px of right padding (16px on the last
@@ -58,39 +68,52 @@ interface Props {
   queue: string; // name of the queue.
   totalTaskCount: number; // totoal number of tasks in the given state.
   taskState: TaskState;
-  loading: boolean;
-  error: string;
-  tasks: TaskInfoExtended[];
-  batchActionPending: boolean;
-  allActionPending: boolean;
-  pollInterval: number;
-  pageSize: number;
+  group?: string; // the selected group, for taskState "aggregating" only.
   columns: TableColumn[];
-
-  // actions
-  listTasks: (qname: string, pgn: PaginationOptions) => void;
-  batchDeleteTasks?: (qname: string, taskIds: string[]) => Promise<void>;
-  batchRunTasks?: (qname: string, taskIds: string[]) => Promise<void>;
-  batchArchiveTasks?: (qname: string, taskIds: string[]) => Promise<void>;
-  batchCancelTasks?: (qname: string, taskIds: string[]) => Promise<void>;
-  deleteAllTasks?: (qname: string) => Promise<void>;
-  runAllTasks?: (qname: string) => Promise<void>;
-  archiveAllTasks?: (qname: string) => Promise<void>;
-  cancelAllTasks?: (qname: string) => Promise<void>;
-  deleteTask?: (qname: string, taskId: string) => Promise<void>;
-  runTask?: (qname: string, taskId: string) => Promise<void>;
-  archiveTask?: (qname: string, taskId: string) => Promise<void>;
-  cancelTask?: (qname: string, taskId: string) => Promise<void>;
-  taskRowsPerPageChange: (n: number) => void;
-
   renderRow: (rowProps: RowProps) => React.JSX.Element;
 }
 
+// How each action appears in the ⋯ menu (all form) and in the toolbar that
+// shows while rows are selected (batch form).
+const actionLabels: Record<
+  TaskActionKind,
+  { menu: string; tooltip: string; icon: React.JSX.Element }
+> = {
+  delete: { menu: "Delete All", tooltip: "Delete", icon: <DeleteIcon /> },
+  archive: { menu: "Archive All", tooltip: "Archive", icon: <ArchiveIcon /> },
+  run: { menu: "Run All", tooltip: "Run", icon: <PlayArrowIcon /> },
+  cancel: { menu: "Cancel All", tooltip: "Cancel", icon: <CancelIcon /> },
+};
+
 export default function TasksTable(props: Props) {
-  const { pollInterval, listTasks, queue, pageSize } = props;
+  const { queue } = props;
+  const { taskRowsPerPage: pageSize } = useSettings();
+  const updateSettings = useUpdateSettings();
   const [page, setPage] = useState(0);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [activeTaskId, setActiveTaskId] = useState<string>("");
+  const scope: TaskActionScope = {
+    qname: queue,
+    state: props.taskState,
+    group: props.group ?? "",
+  };
+  const kinds = taskActionKinds(props.taskState);
+  const batchAction = useBatchTaskAction(scope);
+  const allAction = useAllTasksAction(scope);
+
+  const query = useTasksPage(
+    queue,
+    props.taskState,
+    { page: page + 1, size: pageSize },
+    props.group
+  );
+  const tasks = query.data?.tasks ?? [];
+
+  // inBulkAction tells whether a running batch or all action covers taskId,
+  // which disables the row's own actions.
+  const inBulkAction = (taskId: string) =>
+    allAction.isPending ||
+    (batchAction.isPending && batchAction.variables.taskIds.includes(taskId));
 
   const handlePageChange = (
     event: React.MouseEvent<HTMLButtonElement> | null,
@@ -102,116 +125,52 @@ export default function TasksTable(props: Props) {
   const handleRowsPerPageChange = (
     event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>
   ) => {
-    props.taskRowsPerPageChange(parseInt(event.target.value, 10));
+    updateSettings({ taskRowsPerPage: parseInt(event.target.value, 10) });
     setPage(0);
   };
 
   const handleSelectAllClick = (event: React.ChangeEvent<HTMLInputElement>) => {
     if (event.target.checked) {
-      const newSelected = props.tasks.map((t) => t.id);
+      const newSelected = tasks.map((t) => t.id);
       setSelectedIds(newSelected);
     } else {
       setSelectedIds([]);
     }
   };
 
-  function createAllActionHandler(action: (qname: string) => Promise<void>) {
-    return () => action(queue);
-  }
+  const allActions = kinds.map((kind) => ({
+    label: actionLabels[kind].menu,
+    onClick: () => allAction.mutate({ kind }),
+    disabled: allAction.isPending,
+  }));
 
-  function createBatchActionHandler(
-    action: (qname: string, taskIds: string[]) => Promise<void>
-  ) {
-    return () => action(queue, selectedIds).then(() => setSelectedIds([]));
-  }
+  // A successful batch action clears the selection; a failed one keeps it,
+  // so the user can try again.
+  const batchActions = kinds.map((kind) => ({
+    tooltip: actionLabels[kind].tooltip,
+    icon: actionLabels[kind].icon,
+    disabled: batchAction.isPending,
+    pending: batchAction.isPending && batchAction.variables.kind === kind,
+    onClick: () =>
+      batchAction.mutate(
+        { kind, taskIds: selectedIds },
+        { onSuccess: () => setSelectedIds([]) }
+      ),
+  }));
 
-  function createSingleActionHandler(
-    action: (qname: string, taskId: string) => Promise<void>,
-    taskId: string
-  ) {
-    return () => action(queue, taskId);
-  }
-
-  let allActions = [];
-  if (props.deleteAllTasks) {
-    allActions.push({
-      label: "Delete All",
-      onClick: createAllActionHandler(props.deleteAllTasks),
-      disabled: props.allActionPending,
-    });
-  }
-  if (props.archiveAllTasks) {
-    allActions.push({
-      label: "Archive All",
-      onClick: createAllActionHandler(props.archiveAllTasks),
-      disabled: props.allActionPending,
-    });
-  }
-  if (props.runAllTasks) {
-    allActions.push({
-      label: "Run All",
-      onClick: createAllActionHandler(props.runAllTasks),
-      disabled: props.allActionPending,
-    });
-  }
-  if (props.cancelAllTasks) {
-    allActions.push({
-      label: "Cancel All",
-      onClick: createAllActionHandler(props.cancelAllTasks),
-      disabled: props.allActionPending,
-    });
-  }
-
-  let batchActions = [];
-  if (props.batchDeleteTasks) {
-    batchActions.push({
-      tooltip: "Delete",
-      icon: <DeleteIcon />,
-      disabled: props.batchActionPending,
-      onClick: createBatchActionHandler(props.batchDeleteTasks),
-    });
-  }
-  if (props.batchArchiveTasks) {
-    batchActions.push({
-      tooltip: "Archive",
-      icon: <ArchiveIcon />,
-      disabled: props.batchActionPending,
-      onClick: createBatchActionHandler(props.batchArchiveTasks),
-    });
-  }
-  if (props.batchRunTasks) {
-    batchActions.push({
-      tooltip: "Run",
-      icon: <PlayArrowIcon />,
-      disabled: props.batchActionPending,
-      onClick: createBatchActionHandler(props.batchRunTasks),
-    });
-  }
-  if (props.batchCancelTasks) {
-    batchActions.push({
-      tooltip: "Cancel",
-      icon: <CancelIcon />,
-      disabled: props.batchActionPending,
-      onClick: createBatchActionHandler(props.batchCancelTasks),
-    });
-  }
-
-  const fetchData = useCallback(() => {
-    const pageOpts = { page: page + 1, size: pageSize };
-    listTasks(queue, pageOpts);
-  }, [page, pageSize, queue, listTasks]);
-
-  usePolling(fetchData, pollInterval);
-
-  if (props.error.length > 0) {
+  if (query.isError) {
     return (
       <Alert severity="error" sx={flushAlertSx}>
         <AlertTitle>Error</AlertTitle>
-        {props.error}
+        {toErrorString(query.error)}
       </Alert>
     );
   }
-  if (props.tasks.length === 0) {
+  // The list's first page is loading: it isn't known to be empty yet.
+  if (query.isPending) {
+    return null;
+  }
+  if (tasks.length === 0) {
     return (
       <Alert severity="info" sx={flushAlertSx}>
         <AlertTitle>Info</AlertTitle>
@@ -224,13 +183,14 @@ export default function TasksTable(props: Props) {
     );
   }
 
-  const rowCount = props.tasks.length;
+  const rowCount = tasks.length;
   const numSelected = selectedIds.length;
   return (
     <div>
       {!window.READ_ONLY && (
         <TableActions
           showIconButtons={numSelected > 0}
+          menuPending={allAction.isPending}
           iconButtonActions={batchActions}
           menuItemActions={allActions}
         />
@@ -278,40 +238,25 @@ export default function TasksTable(props: Props) {
             </TableRow>
           </TableHead>
           <TableBody>
-            {props.tasks.map((task) => (
-              // The key can't travel inside rowProps: React 19 warns when a
-              // props object holding "key" is spread into JSX.
-              <React.Fragment key={task.id}>
-                {props.renderRow({
-                  task: task,
-                  allActionPending: props.allActionPending,
-                  isSelected: selectedIds.includes(task.id),
-                  onSelectChange: (checked: boolean) => {
-                    if (checked) {
-                      setSelectedIds(selectedIds.concat(task.id));
-                    } else {
-                      setSelectedIds(
-                        selectedIds.filter((id) => id !== task.id)
-                      );
-                    }
-                  },
-                  onRunClick: props.runTask
-                    ? createSingleActionHandler(props.runTask, task.id)
-                    : undefined,
-                  onDeleteClick: props.deleteTask
-                    ? createSingleActionHandler(props.deleteTask, task.id)
-                    : undefined,
-                  onArchiveClick: props.archiveTask
-                    ? createSingleActionHandler(props.archiveTask, task.id)
-                    : undefined,
-                  onCancelClick: props.cancelTask
-                    ? createSingleActionHandler(props.cancelTask, task.id)
-                    : undefined,
-                  onActionCellEnter: () => setActiveTaskId(task.id),
-                  onActionCellLeave: () => setActiveTaskId(""),
-                  showActions: activeTaskId === task.id,
-                })}
-              </React.Fragment>
+            {tasks.map((task) => (
+              <TaskRow
+                key={task.id}
+                task={task}
+                scope={scope}
+                inBulkAction={inBulkAction(task.id)}
+                isSelected={selectedIds.includes(task.id)}
+                onSelectChange={(checked: boolean) => {
+                  if (checked) {
+                    setSelectedIds(selectedIds.concat(task.id));
+                  } else {
+                    setSelectedIds(selectedIds.filter((id) => id !== task.id));
+                  }
+                }}
+                onActionCellEnter={() => setActiveTaskId(task.id)}
+                onActionCellLeave={() => setActiveTaskId("")}
+                showActions={activeTaskId === task.id}
+                renderRow={props.renderRow}
+              />
             ))}
           </TableBody>
           <TableFooter>
@@ -342,15 +287,64 @@ export default function TasksTable(props: Props) {
   );
 }
 
+interface TaskRowProps
+  extends Omit<
+    RowProps,
+    | "actionPending"
+    | "onRunClick"
+    | "onDeleteClick"
+    | "onArchiveClick"
+    | "onCancelClick"
+  > {
+  scope: TaskActionScope;
+  inBulkAction: boolean; // a running batch or all action covers this task.
+  renderRow: (rowProps: RowProps) => React.JSX.Element;
+}
+
+// TaskRow owns the row's single-task action, so each row tracks its own
+// pending state.
+function TaskRow({ scope, inBulkAction, renderRow, ...rest }: TaskRowProps) {
+  const action = useTaskAction(scope, rest.task.id);
+  const kinds = taskActionKinds(scope.state);
+  const onClick = (kind: TaskActionKind) =>
+    kinds.includes(kind) ? () => action.mutate({ kind }) : undefined;
+  return renderRow({
+    ...rest,
+    actionPending: action.isPending || inBulkAction,
+    onRunClick: onClick("run"),
+    onDeleteClick: onClick("delete"),
+    onArchiveClick: onClick("archive"),
+    onCancelClick: onClick("cancel"),
+  });
+}
+
+// RowActionProgress is what a row's action cell shows while an action on the
+// task runs (#24), in place of its buttons and of the ⋯ button. 20px plus 3px
+// of margin on each side is the size of a small IconButton, so the row keeps
+// its height.
+export function RowActionProgress() {
+  return (
+    <CircularProgress
+      size={20}
+      aria-label="Action in progress"
+      sx={{ m: "3px", verticalAlign: "middle" }}
+    />
+  );
+}
+
 export interface RowProps {
-  task: TaskInfoExtended;
+  task: TaskInfo;
   isSelected: boolean;
   onSelectChange: (checked: boolean) => void;
   onRunClick?: () => void;
   onDeleteClick?: () => void;
   onArchiveClick?: () => void;
   onCancelClick?: () => void;
-  allActionPending: boolean;
+  // An action on this task is running, from the request until the list has
+  // refetched: the row shows RowActionProgress in place of its action
+  // buttons. For an active task, whose only action is cancel, the status
+  // reads "Canceling".
+  actionPending: boolean;
   showActions: boolean;
   onActionCellEnter: () => void;
   onActionCellLeave: () => void;

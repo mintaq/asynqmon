@@ -1,6 +1,6 @@
-import { useMemo, useEffect } from "react";
-import { connect, ConnectedProps } from "react-redux";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate, useParams } from "react-router";
+import { AxiosError } from "axios";
 import Container from "@mui/material/Container";
 import Grid from "@mui/material/Grid";
 import Paper from "@mui/material/Paper";
@@ -11,11 +11,11 @@ import Alert from "@mui/material/Alert";
 import AlertTitle from "@mui/material/AlertTitle";
 import ArrowBackIcon from "@mui/icons-material/ArrowBack";
 import QueueBreadCrumb from "../components/QueueBreadcrumb";
-import { AppState } from "../store";
-import { getTaskInfoAsync } from "../actions/tasksActions";
+import { getTaskInfo } from "../api";
+import { useQueueNames } from "../hooks/queueQueries";
+import { queryKeys } from "../queryKeys";
 import { TaskDetailsRouteParams } from "../paths";
-import { usePolling } from "../hooks";
-import { listQueuesAsync } from "../actions/queuesActions";
+import { usePollIntervalMs } from "../hooks";
 import SyntaxHighlighter from "../components/SyntaxHighlighter";
 import { flushAlertSx } from "../components/tableStyles";
 import {
@@ -23,63 +23,59 @@ import {
   stringifyDuration,
   timeAgo,
   prettifyPayload,
+  toErrorString,
 } from "../utils";
-
-function mapStateToProps(state: AppState) {
-  return {
-    loading: state.tasks.taskInfo.loading,
-    error: state.tasks.taskInfo.error,
-    taskInfo: state.tasks.taskInfo.data,
-    pollInterval: state.settings.pollInterval,
-    queues: state.queues.data.map((q) => q.name), // FIXME: This data may not be available
-  };
-}
-
-const connector = connect(mapStateToProps, {
-  getTaskInfoAsync,
-  listQueuesAsync,
-});
 
 const infoRowSx = { display: "flex", alignItems: "center", pt: 1 } as const;
 const infoKeyCellSx = { width: "140px" } as const;
 const infoValueCellSx = { width: "auto" } as const;
 
-type Props = ConnectedProps<typeof connector>;
+// The API answers 404 when the task, or its queue, no longer exists: a task
+// that was processed (and not retained), whose retention expired, or that was
+// deleted while this page was open.
+function isNotFound(error: AxiosError | null): boolean {
+  return error?.response?.status === 404;
+}
 
-function TaskDetailsView(props: Props) {
+export default function TaskDetailsView() {
   // Rendered only by the TASK_DETAILS route, so both params are present.
   const { qname, taskId } = useParams() as TaskDetailsRouteParams;
-  const { getTaskInfoAsync, pollInterval, listQueuesAsync, taskInfo } = props;
   const navigate = useNavigate();
+  const pollIntervalMs = usePollIntervalMs();
 
-  const fetchTaskInfo = useMemo(() => {
-    return () => {
-      getTaskInfoAsync(qname, taskId);
-    };
-  }, [qname, taskId, getTaskInfoAsync]);
+  const { data: taskInfo, error } = useQuery({
+    queryKey: queryKeys.task(qname, taskId),
+    queryFn: () => getTaskInfo(qname, taskId),
+    // A task that is gone stays gone: stop polling rather than log a 404 at
+    // every interval. Returning to the tab still checks once more.
+    refetchInterval: (query) =>
+      isNotFound(query.state.error) ? false : pollIntervalMs,
+  });
 
-  usePolling(fetchTaskInfo, pollInterval);
-
-  // Fetch queues data to populate props.queues
-  useEffect(() => {
-    listQueuesAsync();
-  }, [listQueuesAsync]);
+  // Queue names for the breadcrumb's menu. Not polled: v0.7.2 fetched them
+  // once on mount.
+  const { data: queues } = useQueueNames({ poll: false });
 
   return (
     <Container maxWidth="lg" sx={{ pt: 2 }}>
       <Grid container spacing={0}>
         <Grid size={12} sx={{ mb: 2 }}>
           <QueueBreadCrumb
-            queues={props.queues}
+            queues={queues ?? []}
             queueName={qname}
             taskId={taskId}
           />
         </Grid>
         <Grid size={{ xs: 12, md: 6 }}>
-          {props.error ? (
+          {isNotFound(error) ? (
+            <Alert severity="warning" sx={flushAlertSx}>
+              <AlertTitle>Task not found</AlertTitle>
+              {`Task ${taskId} no longer exists in queue "${qname}". It may have been processed, expired or deleted.`}
+            </Alert>
+          ) : error ? (
             <Alert severity="error" sx={flushAlertSx}>
               <AlertTitle>Error</AlertTitle>
-              {props.error}
+              {toErrorString(error)}
             </Alert>
           ) : (
             <Paper sx={{ p: 2, mt: 2 }} variant="outlined">
@@ -246,5 +242,3 @@ function TaskDetailsView(props: Props) {
     </Container>
   );
 }
-
-export default connector(TaskDetailsView);
