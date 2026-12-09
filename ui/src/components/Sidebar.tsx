@@ -21,6 +21,7 @@ import { paths, queueDetailsPath } from "../paths";
 import { iconSize, isDarkTheme, microFontSize, radius } from "../theme";
 import logoUrl from "../images/logo-color.svg";
 import logoDarkThemeUrl from "../images/logo-white.svg";
+import { formatCount } from "./queueFormat";
 
 interface NavEntry {
   to: string;
@@ -197,7 +198,7 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
                   color: (theme) => theme.palette.taskStates[state].fg,
                 }}
               >
-                {queue[state].toLocaleString()}
+                {formatCount(queue[state])}
               </Box>
             </Tooltip>
           )
@@ -212,7 +213,7 @@ function QueueItem({ queue, current }: { queue: Queue; current: boolean }) {
           textAlign: "right",
         }}
       >
-        {queue.size.toLocaleString()}
+        {formatCount(queue.size)}
       </Box>
     </Box>
   );

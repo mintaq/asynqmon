@@ -10,6 +10,7 @@ import { queueDetailsPath } from "../../paths";
 import { taskStateLabel, taskStates } from "../../types/taskState";
 import { StateDot } from "./StateChip";
 import { radius } from "../../theme";
+import { formatCount } from "../queueFormat";
 
 function Breakdown({ queue, total }: { queue: Queue; total: number }) {
   return (
@@ -37,7 +38,7 @@ function Breakdown({ queue, total }: { queue: Queue; total: number }) {
             {taskStateLabel[state]}
           </Box>
           <Box sx={{ typography: "mono", textAlign: "right" }}>
-            {queue[state].toLocaleString()}
+            {formatCount(queue[state])}
           </Box>
           <Box sx={{ typography: "mono", textAlign: "right" }}>
             {total ? `${Math.round((queue[state] / total) * 100)}%` : "—"}

@@ -18,13 +18,14 @@ import { getMetrics, MetricsResponse } from "../api";
 import { useQueueNames } from "../hooks/queueQueries";
 import { queryKeys } from "../queryKeys";
 import { iconSize } from "../theme";
+import { formatCount } from "../components/queueFormat";
 
 const ENDTIME_URL_PARAM_KEY = "end";
 const DURATION_URL_PARAM_KEY = "duration";
 
 // A count or a rate: whole numbers from 100 up, else at most two decimals.
 const formatNumber = (v: number) =>
-  Math.abs(v) >= 100 ? Math.round(v).toLocaleString() : String(+v.toFixed(2));
+  Math.abs(v) >= 100 ? formatCount(Math.round(v)) : String(+v.toFixed(2));
 
 const formatBytes = (v: number) => {
   try {

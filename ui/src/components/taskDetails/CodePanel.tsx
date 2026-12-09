@@ -4,6 +4,7 @@ import { isJsonPayload, prettifyPayload } from "../../utils";
 import { Panel } from "../shared/Panel";
 import SyntaxHighlighter from "../SyntaxHighlighter";
 import CopyButton from "./CopyButton";
+import { formatCount } from "../queueFormat";
 
 // What the default payload and result formatters (conversion_helpers.go)
 // send instead of bytes that are not printable as text.
@@ -35,7 +36,7 @@ export default function CodePanel({
               component="span"
               sx={{ typography: "mono", color: "text.secondary" }}
             >
-              {`${size.toLocaleString()} B · ${isJson ? "json" : "text"}`}
+              {`${formatCount(size)} B · ${isJson ? "json" : "text"}`}
             </Box>
             <CopyButton text={shown} what={title.toLowerCase()} />
           </>

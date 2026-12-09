@@ -45,8 +45,14 @@ import { TaskInfo } from "../api";
 import { taskDetailsPath } from "../paths";
 import { TaskState, taskStateLabel } from "../types/taskState";
 import { toErrorString } from "../utils";
-import { copyButtonClass, rowActionClass, taskRowSx } from "./tableStyles";
+import {
+  copyButtonClass,
+  rowActionClass,
+  taskRowSx,
+  visuallyHiddenSx,
+} from "./tableStyles";
 import { iconSize } from "../theme";
+import { formatCount } from "./queueFormat";
 
 interface Props {
   queue: string;
@@ -66,7 +72,7 @@ interface ConfirmRequest {
 }
 
 const plural = (n: number, one: string, many: string) =>
-  `${n.toLocaleString()} ${n === 1 ? one : many}`;
+  `${formatCount(n)} ${n === 1 ? one : many}`;
 
 export default function TasksTable(props: Props) {
   const { queue, taskState, columns } = props;
@@ -137,7 +143,7 @@ export default function TasksTable(props: Props) {
         body: `${
           taskIds.length === 1
             ? "The selected task is"
-            : `The ${taskIds.length.toLocaleString()} selected tasks are`
+            : `The ${formatCount(taskIds.length)} selected tasks are`
         } removed from the queue. This can't be undone.`,
         confirmLabel: "Delete",
       },
@@ -331,7 +337,7 @@ export default function TasksTable(props: Props) {
               ))}
               {!readOnly && (
                 <TableCell sx={{ width: kinds.length * 30 + 24 }}>
-                  <Box component="span" sx={visuallyHidden}>
+                  <Box component="span" sx={visuallyHiddenSx}>
                     Actions
                   </Box>
                 </TableCell>
@@ -372,16 +378,6 @@ export default function TasksTable(props: Props) {
 
 const checkboxSx = { p: 0.25, "& svg": { fontSize: iconSize("md") } };
 
-// Text for screen readers only (the actions column's header).
-const visuallyHidden = {
-  position: "absolute",
-  width: "1px",
-  height: "1px",
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
-
 // The action buttons and checkboxes sit inside a clickable row: a click on
 // them must not open the task.
 const stopPropagation = (e: React.MouseEvent) => e.stopPropagation();
@@ -420,7 +416,7 @@ function SelectionBar({
       })}
     >
       <Box sx={{ typography: "mono", color: "primary.main", fontWeight: 600 }}>
-        {count.toLocaleString()}
+        {formatCount(count)}
       </Box>
       <Box sx={{ color: "text.secondary", mr: 0.5 }}>selected</Box>
       {kinds.map((kind) => (
@@ -513,7 +509,7 @@ function AllActionsMenu({
                 component="span"
                 sx={{ typography: "mono", color: "text.secondary", ml: "auto" }}
               >
-                {count.toLocaleString()}
+                {formatCount(count)}
               </Box>
             </MenuItem>
           );

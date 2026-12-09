@@ -27,7 +27,7 @@ import DeleteQueueConfirmationDialog from "./DeleteQueueConfirmationDialog";
 import PausedBadge from "./shared/PausedBadge";
 import StateDistribution from "./shared/StateDistribution";
 import { errorRate, formatCount } from "./queueFormat";
-import { numCellSx } from "./tableStyles";
+import { numCellSx, visuallyHiddenSx } from "./tableStyles";
 import { iconSize } from "../theme";
 
 interface Props {
@@ -82,15 +82,6 @@ const numberColumns: { key: SortKey; label: string; width: number }[] = [
 ];
 
 const totalNumSx = { ...numCellSx, color: "text.secondary" } as const;
-
-const visuallyHiddenSx = {
-  position: "absolute",
-  width: 1,
-  height: 1,
-  overflow: "hidden",
-  clip: "rect(0 0 0 0)",
-  whiteSpace: "nowrap",
-} as const;
 
 const tableSx: SxProps<Theme> = {
   minWidth: 960,

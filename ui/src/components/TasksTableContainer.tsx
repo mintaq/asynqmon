@@ -12,6 +12,7 @@ import { queueDetailsPath } from "../paths";
 import { useQueueInfo } from "../hooks/queueQueries";
 import { TaskState, taskStateLabel, taskStates } from "../types/taskState";
 import { microFontSize } from "../theme";
+import { formatCount } from "./queueFormat";
 
 function StateTabs({
   qname,
@@ -82,7 +83,7 @@ function StateTabs({
                 color: count ? "text.primary" : "text.secondary",
               })}
             >
-              {count === undefined ? "·" : count.toLocaleString()}
+              {count === undefined ? "·" : formatCount(count)}
             </Box>
           </Box>
         );

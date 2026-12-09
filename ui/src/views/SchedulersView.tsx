@@ -11,6 +11,7 @@ import { listSchedulerEntries } from "../api";
 import { queryKeys } from "../queryKeys";
 import { usePollIntervalMs } from "../hooks";
 import { durationBefore, toErrorString } from "../utils";
+import { formatCount } from "../components/queueFormat";
 
 export default function SchedulersView() {
   const pollIntervalMs = usePollIntervalMs();
@@ -40,7 +41,7 @@ export default function SchedulersView() {
     const next = sortByNextEnqueue(entries)[0];
     subtitle = (
       <>
-        <Mono>{entries.length.toLocaleString()}</Mono> periodic task
+        <Mono>{formatCount(entries.length)}</Mono> periodic task
         {entries.length === 1 ? "" : "s"}
         {next && (
           <>

@@ -11,6 +11,7 @@ import ChevronRightIcon from "@mui/icons-material/ChevronRight";
 import { useId } from "react";
 import { rowsPerPageOptions } from "../settings";
 import { iconSize } from "../theme";
+import { formatCount } from "./queueFormat";
 
 interface Props {
   count: number; // tasks in the list
@@ -20,7 +21,6 @@ interface Props {
   onRowsPerPageChange: (rowsPerPage: number) => void;
 }
 
-const num = (n: number) => n.toLocaleString();
 
 export default function TasksPagination({
   count,
@@ -83,7 +83,7 @@ export default function TasksPagination({
       </Select>
       <Box sx={{ flex: 1 }} />
       <Box component="span" sx={{ typography: "mono" }}>
-        {num(from)}–{num(to)} of {num(count)}
+        {formatCount(from)}–{formatCount(to)} of {formatCount(count)}
       </Box>
       <Box sx={{ display: "flex", gap: 0.25 }}>
         {pageButton("First page", 0, page === 0, <FirstPageIcon sx={{ fontSize: iconSize("lg") }} />)}

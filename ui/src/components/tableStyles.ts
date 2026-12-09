@@ -19,6 +19,16 @@ export const numCellSx = {
   fontVariantNumeric: "tabular-nums",
 } as const;
 
+// Text for screen readers only, such as the name of an actions column.
+export const visuallyHiddenSx = {
+  position: "absolute",
+  width: "1px",
+  height: "1px",
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
+
 // Class name of the "copy full ID" button in a task row's ID cell. The row's
 // styles show it only while the row is hovered or the button focused.
 export const copyButtonClass = "TaskRow-copyButton";
