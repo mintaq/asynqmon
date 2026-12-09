@@ -1,13 +1,8 @@
-import { useEffect, useRef, useState } from "react";
+import { ReactNode, useEffect, useRef, useState } from "react";
 import { useMutation, useQuery } from "@tanstack/react-query";
-import Container from "@mui/material/Container";
 import Box from "@mui/material/Box";
-import Grid from "@mui/material/Grid";
-import Paper from "@mui/material/Paper";
-import Typography from "@mui/material/Typography";
-import InfoIcon from "@mui/icons-material/Info";
-import Alert from "@mui/material/Alert";
-import AlertTitle from "@mui/material/AlertTitle";
+import Skeleton from "@mui/material/Skeleton";
+import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
 import {
   DailyStat,
   deleteQueue,
@@ -24,32 +19,16 @@ import { DailyStatsKey, useSettings, useUpdateSettings } from "../settings";
 import QueueSizeChart from "../components/QueueSizeChart";
 import ProcessedTasksChart from "../components/ProcessedTasksChart";
 import QueuesOverviewTable from "../components/QueuesOverviewTable";
-import Tooltip from "../components/Tooltip";
 import SplitButton from "../components/SplitButton";
 import { useQueues } from "../hooks/queueQueries";
 import DailyStatsChart from "../components/DailyStatsChart";
-
-const paperSx = {
-  p: 2,
-  display: "flex",
-  overflow: "auto",
-  flexDirection: "column",
-} as const;
-
-const chartHeaderSx = {
-  display: "flex",
-  alignItems: "center",
-  justifyContent: "space-between",
-  mb: 2,
-} as const;
-
-const chartHeaderTitleSx = { display: "flex", alignItems: "center" } as const;
+import QueueTotals from "../components/QueueTotals";
+import { Page, PageHeader, Panel } from "../components/shared/Panel";
+import StaleDataNotice from "../components/shared/StaleDataNotice";
+import { StateDot } from "../components/shared/StateChip";
+import { taskStateLabel, taskStates } from "../types/taskState";
 
 const chartContainerSx = { width: "100%", height: "300px" } as const;
-
-const infoIconSx = { ml: 1, color: "grey.500", cursor: "pointer" } as const;
-
-const tooltipSectionSx = { mb: "4px" } as const;
 
 // useRefetchOnChange calls refetch whenever value changes, except when it is
 // first defined (the query has just fetched on mount).
@@ -143,6 +122,81 @@ function useQueueActions() {
   };
 }
 
+// PanelMessage fills a panel that has nothing to show: no queue yet, or the
+// load error when the list never arrived (role="alert").
+function PanelMessage({
+  title,
+  error = false,
+  children,
+}: {
+  title?: string;
+  error?: boolean;
+  children: ReactNode;
+}) {
+  return (
+    <Box
+      role={error ? "alert" : undefined}
+      sx={{
+        display: "flex",
+        alignItems: "flex-start",
+        gap: 1,
+        px: 2,
+        py: 3,
+        color: "text.secondary",
+      }}
+    >
+      {error && (
+        <ErrorOutlineIcon sx={{ fontSize: 17, color: "error.main", mt: "1px" }} />
+      )}
+      <div>
+        {title && (
+          <Box sx={{ color: "text.primary", fontWeight: 600, mb: 0.5 }}>
+            {title}
+          </Box>
+        )}
+        {children}
+      </div>
+    </Box>
+  );
+}
+
+// TableSkeleton stands in for the queues table until the list first loads.
+function TableSkeleton() {
+  return (
+    <Box sx={{ px: 1.5, py: 1 }} aria-busy="true">
+      {[0, 1, 2, 3].map((i) => (
+        <Skeleton
+          key={i}
+          sx={(theme) => ({ height: theme.shell.density.row })}
+        />
+      ))}
+    </Box>
+  );
+}
+
+// QueueLegend names the colour of each task state, for the distribution bars.
+function QueueLegend() {
+  return (
+    <Box
+      sx={{
+        display: "flex",
+        flexWrap: "wrap",
+        justifyContent: "flex-end",
+        columnGap: 1.5,
+        typography: "caption",
+        color: "text.secondary",
+      }}
+    >
+      {taskStates.map((state) => (
+        <Box key={state} sx={{ display: "flex", alignItems: "center", gap: 0.75 }}>
+          <StateDot state={state} size={7} />
+          {taskStateLabel[state]}
+        </Box>
+      ))}
+    </Box>
+  );
+}
+
 export default function DashboardView() {
   const { dailyStatsChartType: dailyStatsKey } = useSettings();
   const updateSettings = useUpdateSettings();
@@ -162,142 +216,95 @@ export default function DashboardView() {
     statsQuery.refetch
   );
 
-  const processedStats = queues.map((q) => ({
-    queue: q.queue,
-    succeeded: q.processed - q.failed,
-    failed: q.failed,
-  }));
   const queueStats = withTodayFrom(queues, statsQuery.data?.stats ?? {});
   const actions = useQueueActions();
+  const pausedCount = queues.filter((q) => q.paused).length;
 
   return (
-    <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
-      <Grid container spacing={3}>
-        {queuesQuery.isError && (
-          <Grid size={12}>
-            <Alert severity="error">
-              <AlertTitle>Error</AlertTitle>
-              Could not retrieve queues live data —{" "}
-              <strong>See the logs for details</strong>
-            </Alert>
-          </Grid>
+    <Page>
+      <PageHeader
+        title="Queues"
+        subtitle="Every queue on this Redis, refreshed every few seconds."
+      />
+      {queuesQuery.data && <QueueTotals queues={queues} />}
+      <Panel
+        title="Queues"
+        count={
+          queuesQuery.data &&
+          `${queues.length}${pausedCount ? ` · ${pausedCount} paused` : ""}`
+        }
+        actions={<QueueLegend />}
+        sx={(theme) => ({ mb: theme.shell.sectionGap })}
+      >
+        {queuesQuery.data && (
+          <StaleDataNotice
+            error={queuesQuery.error}
+            updatedAt={queuesQuery.dataUpdatedAt}
+          />
         )}
-        <Grid size={6}>
-          <Paper sx={paperSx} variant="outlined">
-            <Box sx={chartHeaderSx}>
-              <Box sx={chartHeaderTitleSx}>
-                <Typography variant="h6">Queue Size</Typography>
-                <Tooltip
-                  title={
-                    <div>
-                      <Box sx={tooltipSectionSx}>
-                        Total number of tasks in the queue
-                      </Box>
-                      <Box sx={tooltipSectionSx}>
-                        <strong>Active</strong>: number of tasks currently being
-                        processed
-                      </Box>
-                      <Box sx={tooltipSectionSx}>
-                        <strong>Pending</strong>: number of tasks ready to be
-                        processed
-                      </Box>
-                      <Box sx={tooltipSectionSx}>
-                        <strong>Scheduled</strong>: number of tasks scheduled to
-                        be processed in the future
-                      </Box>
-                      <Box sx={tooltipSectionSx}>
-                        <strong>Retry</strong>: number of tasks scheduled to be
-                        retried in the future
-                      </Box>
-                      <div>
-                        <strong>Archived</strong>: number of tasks exhausted
-                        their retries
-                      </div>
-                    </div>
-                  }
-                >
-                  <InfoIcon fontSize="small" sx={infoIconSx} />
-                </Tooltip>
-              </Box>
-            </Box>
-            <Box sx={chartContainerSx}>
-              <QueueSizeChart data={queues} />
-            </Box>
-          </Paper>
-        </Grid>
-
-        <Grid size={6}>
-          <Paper sx={paperSx} variant="outlined">
-            <Box sx={chartHeaderSx}>
-              <Box sx={chartHeaderTitleSx}>
-                <Typography variant="h6">Tasks Processed</Typography>
-                <Tooltip
-                  title={
-                    <div>
-                      <Box sx={tooltipSectionSx}>
-                        Total number of tasks processed in a given day (UTC)
-                      </Box>
-                      <Box sx={tooltipSectionSx}>
-                        <strong>Succeeded</strong>: number of tasks successfully
-                        processed
-                      </Box>
-                      <div>
-                        <strong>Failed</strong>: number of tasks failed to be
-                        processed
-                      </div>
-                    </div>
-                  }
-                >
-                  <InfoIcon fontSize="small" sx={infoIconSx} />
-                </Tooltip>
-              </Box>
-              <div>
-                <SplitButton
-                  options={[
-                    { label: "Today", key: "today" },
-                    { label: "Last 7d", key: "last-7d" },
-                    { label: "Last 30d", key: "last-30d" },
-                    { label: "Last 90d", key: "last-90d" },
-                  ]}
-                  initialSelectedKey={dailyStatsKey}
-                  onSelect={(key) =>
-                    updateSettings({
-                      dailyStatsChartType: key as DailyStatsKey,
-                    })
-                  }
-                />
-              </div>
-            </Box>
-            <Box sx={chartContainerSx}>
-              {dailyStatsKey === "today" && (
-                <ProcessedTasksChart data={processedStats} />
-              )}
-              {dailyStatsKey === "last-7d" && (
-                <DailyStatsChart data={queueStats} numDays={7} />
-              )}
-              {dailyStatsKey === "last-30d" && (
-                <DailyStatsChart data={queueStats} numDays={30} />
-              )}
-              {dailyStatsKey === "last-90d" && (
-                <DailyStatsChart data={queueStats} numDays={90} />
-              )}
-            </Box>
-          </Paper>
-        </Grid>
-
-        <Grid size={12} sx={{ mb: 2 }}>
-          <Paper sx={paperSx} variant="outlined">
-            {/* TODO: Add loading indicator  */}
-            <QueuesOverviewTable
-              queues={queues}
-              pendingQueues={actions.pendingQueues}
-              onPauseClick={actions.pause}
-              onResumeClick={actions.resume}
-              onDeleteClick={actions.remove}
-            />
-          </Paper>
-        </Grid>
-      </Grid>
-    </Container>
+        {queuesQuery.isPending && <TableSkeleton />}
+        {queuesQuery.isError && !queuesQuery.data && (
+          <PanelMessage error>
+            Could not retrieve queues live data:{" "}
+            {toErrorString(queuesQuery.error)}
+          </PanelMessage>
+        )}
+        {queues.length === 0 && queuesQuery.data && (
+          <PanelMessage title="No queues yet">
+            A queue appears here once a task is enqueued to it.
+          </PanelMessage>
+        )}
+        {queues.length > 0 && (
+          <QueuesOverviewTable
+            queues={queues}
+            pendingQueues={actions.pendingQueues}
+            onPauseClick={actions.pause}
+            onResumeClick={actions.resume}
+            onDeleteClick={actions.remove}
+          />
+        )}
+      </Panel>
+      <Box sx={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 2 }}>
+        <Panel title="Queue size by state">
+          <Box sx={chartContainerSx}>
+            <QueueSizeChart data={queues} />
+          </Box>
+        </Panel>
+        <Panel title="Processed / failed per day">
+          <SplitButton
+            options={[
+              { label: "Today", key: "today" },
+              { label: "Last 7d", key: "last-7d" },
+              { label: "Last 30d", key: "last-30d" },
+              { label: "Last 90d", key: "last-90d" },
+            ]}
+            initialSelectedKey={dailyStatsKey}
+            onSelect={(key) =>
+              updateSettings({ dailyStatsChartType: key as DailyStatsKey })
+            }
+          />
+          <Box sx={chartContainerSx}>
+            {dailyStatsKey === "today" && (
+              <ProcessedTasksChart
+                data={queues.map((q) => ({
+                  queue: q.queue,
+                  succeeded: q.processed - q.failed,
+                  failed: q.failed,
+                }))}
+              />
+            )}
+            {dailyStatsKey === "last-7d" && (
+              <DailyStatsChart data={queueStats} numDays={7} />
+            )}
+            {dailyStatsKey === "last-30d" && (
+              <DailyStatsChart data={queueStats} numDays={30} />
+            )}
+            {dailyStatsKey === "last-90d" && (
+              <DailyStatsChart data={queueStats} numDays={90} />
+            )}
+          </Box>
+        </Panel>
+      </Box>
+    </Page>
   );
 }
