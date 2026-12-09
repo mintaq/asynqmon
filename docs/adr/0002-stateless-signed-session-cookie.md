@@ -11,7 +11,8 @@ asynqmon has no authentication: whoever can reach the handler can delete queues 
 - The library gains optional Credentials: `Options.Username` and `Options.Password`, both plaintext. Setting both turns protection on. Setting only one makes `New()` panic, so a missing env var cannot leave the console open without anyone noticing. The binary maps `--auth-username`/`--auth-password` (env `AUTH_USERNAME`/`AUTH_PASSWORD`) onto them. A bare `USERNAME` env var is already set by some operating systems and shells.
 - `POST /api/login` checks the Credentials with a constant-time comparison and waits about one second after a failed attempt. There is no lockout, because locking the single account would let an attacker lock out the Operator. On success it sets a cookie that carries an expiry and an HMAC-SHA256 signature over it. The cookie is `HttpOnly`, `SameSite=Strict` and scoped to `RootPath`, and it is `Secure` only when the request arrived over HTTPS (`r.TLS` or `X-Forwarded-Proto: https`).
 - Every `/api` route except login requires a valid cookie. The static UI bundle stays public. Auth runs before, and independently of, `ReadOnly`.
-- The HMAC secret is 32 random bytes generated in `New()`, and no option configures it. Sessions last a fixed 24 hours and do not slide. `POST /api/logout` only clears the cookie.
+- By default the HMAC key is 32 random bytes generated in `New()`. Sessions last a fixed 24 hours and do not slide. `POST /api/logout` only clears the cookie.
+- Amended 2026-12-09: the optional `Options.SessionSecret` (binary: `--auth-session-secret`, env `AUTH_SESSION_SECRET`) replaces the random key. The key is then HMAC-SHA256 of the Credentials' hashes under the secret, so replicas given the same secret and Credentials accept each other's Sessions, and changing the password ends the Sessions signed before. The secret must be at least 32 bytes and needs the Credentials; otherwise `New` panics, as for half the Credentials. The trigger was a deployment with five replicas behind one load balancer: a login landed on one replica, the next API call on another, which answered 401, and the login screen came back in a loop.
 
 ## Considered options
 
@@ -21,7 +22,8 @@ asynqmon has no authentication: whoever can reach the handler can delete queues 
 
 ## Consequences
 
-- Every restart or deploy logs the Operator out, and the cookie from one replica is rejected by another. If that hurts, an optional `SessionSecret` can be added without breaking anything.
+- Without a `SessionSecret`, every restart or deploy logs the Operator out, and the cookie from one replica is rejected by another. A deployment with more than one replica must set one.
+- With a `SessionSecret`, a leaked cookie also survives restarts. Changing the secret (or the password) is then how to end every Session at once.
 - There is no per-session revocation. A leaked cookie works until it expires, and restarting the process revokes every Session at once.
 - The binary's Prometheus exporter `/metrics` stays unauthenticated. It sits outside the library handler and is scraped by a machine.
 - The UI learns that auth is on from a template flag (`FLAG_AUTH_ENABLED`). The flag only shapes the UI; the server enforces access.

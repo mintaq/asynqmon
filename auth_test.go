@@ -150,6 +150,62 @@ func TestAPIRejectsInvalidSessionCookie(t *testing.T) {
 	})
 }
 
+const testSessionSecret = "0123456789abcdef0123456789abcdef" // 32 bytes
+
+// Replicas given the same SessionSecret and Credentials accept each other's
+// Sessions; a different secret or password, or no secret, does not.
+func TestSessionSecretSharesSessionsAcrossHandlers(t *testing.T) {
+	clock := &testClock{t: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)}
+	withSecret := Options{SessionSecret: testSessionSecret}
+	c := login(t, newAuthHandler(t, withSecret, clock), "")
+
+	for _, tc := range []struct {
+		name   string
+		opts   Options
+		accept bool
+	}{
+		{"same secret and Credentials", withSecret, true},
+		{"another secret", Options{SessionSecret: strings.Repeat("x", 32)}, false},
+		{"no secret", Options{}, false},
+		{"another password", Options{SessionSecret: testSessionSecret, Username: testUsername, Password: "a new password"}, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			h := newAuthHandler(t, tc.opts, clock)
+			rec := serve(h, apiRequest(http.MethodGet, "/api/queues", c))
+			if got := rec.Code != http.StatusUnauthorized; got != tc.accept {
+				t.Errorf("cookie from the first handler: status %d, accepted = %v, want %v", rec.Code, got, tc.accept)
+			}
+		})
+	}
+}
+
+// A SessionSecret that is too short, or set without Credentials, is a
+// mistake New refuses rather than a console left open or weakly signed.
+func TestNewPanicsOnBadSessionSecret(t *testing.T) {
+	for _, tc := range []struct {
+		opts Options
+		want string
+	}{
+		{Options{Username: testUsername, Password: testPassword, SessionSecret: testSessionSecret[:31]}, "at least 32 bytes"},
+		{Options{SessionSecret: testSessionSecret}, "Username and Password are not"},
+	} {
+		func() {
+			defer func() {
+				r := recover()
+				if r == nil {
+					t.Errorf("New with SessionSecret of %d bytes did not panic", len(tc.opts.SessionSecret))
+					return
+				}
+				if msg, _ := r.(string); !strings.Contains(msg, tc.want) {
+					t.Errorf("New panicked with %v, want it to say %q", r, tc.want)
+				}
+			}()
+			tc.opts.RedisConnOpt = asynq.RedisClientOpt{Addr: "127.0.0.1:0"}
+			New(tc.opts).Close()
+		}()
+	}
+}
+
 // A wrong username or password gets a 401 with one message for both, after
 // the failure delay, and no cookie.
 func TestLoginRejectsWrongCredentials(t *testing.T) {
