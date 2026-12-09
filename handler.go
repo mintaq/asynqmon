@@ -66,6 +66,17 @@ type Options struct {
 	// (for example `openssl rand -base64 32`), and Username and Password must
 	// be set too; otherwise New panics.
 	SessionSecret string
+
+	// SecureCookie marks the Session cookie Secure on every response, so the
+	// browser never sends it over plain HTTP. Set it when the console is only
+	// reached over HTTPS but a proxy in front of it does not pass
+	// X-Forwarded-Proto: https through (a TLS-terminating CDN in front of an
+	// ingress, say). Without it the cookie is Secure only when the request
+	// arrived over TLS or carries X-Forwarded-Proto: https.
+	//
+	// This field is optional. Username and Password must be set with it;
+	// otherwise New panics.
+	SecureCookie bool
 }
 
 // HTTPHandler is a http.Handler for asynqmon application.

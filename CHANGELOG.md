@@ -11,6 +11,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - (pkg): Added `Options.SessionSecret`. Replicas given the same secret and credentials accept each other's sessions, so a console behind a load balancer no longer sends the Operator back to the login screen on every request that reaches another replica, and sessions survive restarts. Changing the password or the secret ends every session. It must be at least 32 bytes and needs `Username` and `Password`; otherwise `New` panics. Without it, sessions are signed with a random key per process, as before
 - (cmd): Added the `--auth-session-secret` flag (env `AUTH_SESSION_SECRET`)
+- (pkg): Added `Options.SecureCookie`. When set, the session cookie is `Secure` on every response, so a console served over HTTPS through proxies that do not pass `X-Forwarded-Proto: https` through (a TLS-terminating CDN in front of an Envoy ingress, say) no longer sends it without `Secure`. It needs `Username` and `Password`; otherwise `New` panics. Without it, `Secure` still follows `r.TLS` and `X-Forwarded-Proto`, as before (#61)
+- (cmd): Added the `--auth-secure-cookie` flag (env `AUTH_SECURE_COOKIE`) (#61)
 
 ## [0.9.1] - 2026-12-09
 

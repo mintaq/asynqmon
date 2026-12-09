@@ -3,6 +3,7 @@ package asynqmon
 import (
 	"crypto/tls"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -206,36 +207,55 @@ func TestNewPanicsOnBadSessionSecret(t *testing.T) {
 	}
 }
 
+// SecureCookie without Credentials would do nothing, so New treats it as a
+// misconfiguration, as it does SessionSecret.
+func TestNewPanicsOnSecureCookieWithoutCredentials(t *testing.T) {
+	defer func() {
+		r := recover()
+		if r == nil {
+			t.Fatal("New with SecureCookie and no Credentials did not panic")
+		}
+		if msg, _ := r.(string); !strings.Contains(msg, "SecureCookie is set but Username and Password are not") {
+			t.Errorf("New panicked with %v, want it to name SecureCookie", r)
+		}
+	}()
+	New(Options{RedisConnOpt: asynq.RedisClientOpt{Addr: "127.0.0.1:0"}, SecureCookie: true}).Close()
+}
+
 // A wrong username or password gets a 401 with one message for both, after
 // the failure delay, and no cookie.
 func TestLoginRejectsWrongCredentials(t *testing.T) {
 	const delay = 50 * time.Millisecond
-	h := newHTTPHandler(Options{
-		RedisConnOpt: asynq.RedisClientOpt{Addr: "127.0.0.1:0"},
-		Username:     testUsername,
-		Password:     testPassword,
-	}, handlerEnv{ui: fstest.MapFS{}, now: time.Now, loginFailureDelay: delay})
-	t.Cleanup(func() { h.Close() })
+	for _, secureCookie := range []bool{false, true} {
+		h := newHTTPHandler(Options{
+			RedisConnOpt: asynq.RedisClientOpt{Addr: "127.0.0.1:0"},
+			Username:     testUsername,
+			Password:     testPassword,
+			SecureCookie: secureCookie,
+		}, handlerEnv{ui: fstest.MapFS{}, now: time.Now, loginFailureDelay: delay})
+		t.Cleanup(func() { h.Close() })
 
-	for _, tc := range []struct{ username, password string }{
-		{testUsername, "wrong"},
-		{"wrong", testPassword},
-		{testUsername, ""},
-		{"", ""},
-	} {
-		start := time.Now()
-		rec := serve(h, loginRequest("/api/login", tc.username, tc.password))
-		if rec.Code != http.StatusUnauthorized {
-			t.Errorf("login %q/%q: status %d, want 401", tc.username, tc.password, rec.Code)
-		}
-		if got := strings.TrimSpace(rec.Body.String()); got != "invalid username or password" {
-			t.Errorf("login %q/%q: body %q, want the generic message", tc.username, tc.password, got)
-		}
-		if elapsed := time.Since(start); elapsed < delay {
-			t.Errorf("login %q/%q: answered after %v, want at least %v", tc.username, tc.password, elapsed, delay)
-		}
-		if c := sessionCookie(rec); c != nil {
-			t.Errorf("login %q/%q: set cookie %v, want none", tc.username, tc.password, c)
+		for _, tc := range []struct{ username, password string }{
+			{testUsername, "wrong"},
+			{"wrong", testPassword},
+			{testUsername, ""},
+			{"", ""},
+		} {
+			name := fmt.Sprintf("SecureCookie=%v, login %q/%q", secureCookie, tc.username, tc.password)
+			start := time.Now()
+			rec := serve(h, loginRequest("/api/login", tc.username, tc.password))
+			if rec.Code != http.StatusUnauthorized {
+				t.Errorf("%s: status %d, want 401", name, rec.Code)
+			}
+			if got := strings.TrimSpace(rec.Body.String()); got != "invalid username or password" {
+				t.Errorf("%s: body %q, want the generic message", name, got)
+			}
+			if elapsed := time.Since(start); elapsed < delay {
+				t.Errorf("%s: answered after %v, want at least %v", name, elapsed, delay)
+			}
+			if c := sessionCookie(rec); c != nil {
+				t.Errorf("%s: set cookie %v, want none", name, c)
+			}
 		}
 	}
 }
@@ -279,21 +299,26 @@ func TestLoginSetsSessionCookie(t *testing.T) {
 	clock := &testClock{t: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)}
 
 	for _, tc := range []struct {
-		desc       string
-		rootPath   string
-		tls        bool
-		proto      string
-		wantPath   string
-		wantSecure bool
+		desc         string
+		rootPath     string
+		secureCookie bool
+		tls          bool
+		proto        string
+		wantPath     string
+		wantSecure   bool
 	}{
 		{desc: "plain HTTP at the root", wantPath: "/"},
 		{desc: "under a root path", rootPath: "/monitoring", wantPath: "/monitoring"},
 		{desc: "TLS", tls: true, wantPath: "/", wantSecure: true},
 		{desc: "behind an HTTPS proxy", proto: "https", wantPath: "/", wantSecure: true},
 		{desc: "behind an HTTP proxy", proto: "http", wantPath: "/"},
+		{desc: "SecureCookie over plain HTTP", secureCookie: true, wantPath: "/", wantSecure: true},
+		{desc: "SecureCookie behind an HTTP proxy", rootPath: "/monitoring", secureCookie: true, proto: "http", wantPath: "/monitoring", wantSecure: true},
+		{desc: "SecureCookie behind an HTTPS proxy", secureCookie: true, proto: "https", wantPath: "/", wantSecure: true},
+		{desc: "SecureCookie with TLS", secureCookie: true, tls: true, wantPath: "/", wantSecure: true},
 	} {
 		t.Run(tc.desc, func(t *testing.T) {
-			h := newAuthHandler(t, Options{RootPath: tc.rootPath}, clock)
+			h := newAuthHandler(t, Options{RootPath: tc.rootPath, SecureCookie: tc.secureCookie}, clock)
 			r := loginRequest(tc.rootPath+"/api/login", testUsername, testPassword)
 			if tc.tls {
 				r.TLS = &tls.ConnectionState{}
@@ -423,5 +448,50 @@ func TestLogoutClearsCookie(t *testing.T) {
 	}
 	if c.Value != "" || c.MaxAge >= 0 || c.Path != "/monitoring" {
 		t.Errorf("logout cookie = %+v, want an empty value, Max-Age<0 and Path /monitoring", c)
+	}
+}
+
+// The cookie logout clears is Secure under the same rules as the one login
+// sets: always with SecureCookie, otherwise only when the request says HTTPS.
+func TestLogoutCookieSecure(t *testing.T) {
+	clock := &testClock{t: time.Date(2026, 12, 9, 10, 0, 0, 0, time.UTC)}
+
+	for _, tc := range []struct {
+		desc         string
+		secureCookie bool
+		tls          bool
+		proto        string
+		wantSecure   bool
+	}{
+		{desc: "plain HTTP"},
+		{desc: "TLS", tls: true, wantSecure: true},
+		{desc: "behind an HTTPS proxy", proto: "https", wantSecure: true},
+		{desc: "behind an HTTP proxy", proto: "http"},
+		{desc: "SecureCookie over plain HTTP", secureCookie: true, wantSecure: true},
+		{desc: "SecureCookie behind an HTTP proxy", secureCookie: true, proto: "http", wantSecure: true},
+		{desc: "SecureCookie behind an HTTPS proxy", secureCookie: true, proto: "https", wantSecure: true},
+		{desc: "SecureCookie with TLS", secureCookie: true, tls: true, wantSecure: true},
+	} {
+		t.Run(tc.desc, func(t *testing.T) {
+			h := newAuthHandler(t, Options{RootPath: "/monitoring", SecureCookie: tc.secureCookie}, clock)
+			r := apiRequest(http.MethodPost, "/monitoring/api/logout", nil)
+			if tc.tls {
+				r.TLS = &tls.ConnectionState{}
+			}
+			if tc.proto != "" {
+				r.Header.Set("X-Forwarded-Proto", tc.proto)
+			}
+			rec := serve(h, r)
+			if rec.Code != http.StatusOK {
+				t.Fatalf("logout: status %d, want 200", rec.Code)
+			}
+			c := sessionCookie(rec)
+			if c == nil {
+				t.Fatal("logout did not touch the session cookie")
+			}
+			if c.Secure != tc.wantSecure {
+				t.Errorf("Secure = %v, want %v", c.Secure, tc.wantSecure)
+			}
+		})
 	}
 }

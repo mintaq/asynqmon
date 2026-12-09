@@ -107,6 +107,39 @@ func TestParseFlagsSessionSecret(t *testing.T) {
 	}
 }
 
+func TestParseFlagsSecureCookie(t *testing.T) {
+	t.Run("off by default", func(t *testing.T) {
+		cfg, _, err := parseFlags("asynqmon", nil)
+		if err != nil {
+			t.Fatalf("parseFlags returned error: %v", err)
+		}
+		if cfg.AuthSecureCookie {
+			t.Error("AuthSecureCookie = true, want false")
+		}
+	})
+
+	t.Run("flag", func(t *testing.T) {
+		cfg, _, err := parseFlags("asynqmon", []string{"--auth-secure-cookie"})
+		if err != nil {
+			t.Fatalf("parseFlags returned error: %v", err)
+		}
+		if !cfg.AuthSecureCookie {
+			t.Error("AuthSecureCookie = false, want true")
+		}
+	})
+
+	t.Run("env", func(t *testing.T) {
+		t.Setenv("AUTH_SECURE_COOKIE", "true")
+		cfg, _, err := parseFlags("asynqmon", nil)
+		if err != nil {
+			t.Fatalf("parseFlags returned error: %v", err)
+		}
+		if !cfg.AuthSecureCookie {
+			t.Error("AuthSecureCookie = false, want true")
+		}
+	})
+}
+
 // checkAuthConfig refuses what asynqmon.New would panic on, so main can say
 // it without a stack trace.
 func TestCheckAuthConfig(t *testing.T) {
@@ -122,6 +155,8 @@ func TestCheckAuthConfig(t *testing.T) {
 		{"username only", Config{AuthUsername: "operator"}, false},
 		{"secret without Credentials", Config{AuthSessionSecret: secret}, false},
 		{"short secret", Config{AuthUsername: "operator", AuthPassword: "s3cret", AuthSessionSecret: secret[:31]}, false},
+		{"Credentials and secure cookie", Config{AuthUsername: "operator", AuthPassword: "s3cret", AuthSecureCookie: true}, true},
+		{"secure cookie without Credentials", Config{AuthSecureCookie: true}, false},
 	} {
 		if err := checkAuthConfig(&tc.cfg); (err == nil) != tc.ok {
 			t.Errorf("%s: checkAuthConfig = %v, want ok = %v", tc.desc, err, tc.ok)

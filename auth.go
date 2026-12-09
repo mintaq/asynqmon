@@ -38,6 +38,7 @@ type sessionAuth struct {
 	username, password [sha256.Size]byte
 	secret             []byte // HMAC-SHA256 key, see sessionKey
 	cookiePath         string
+	secureCookie       bool // every cookie is Secure, whatever the request says
 	now                func() time.Time
 	failureDelay       time.Duration
 }
@@ -45,11 +46,15 @@ type sessionAuth struct {
 // newSessionAuth returns the auth for opts, or nil when opts has no
 // Credentials. It panics when only one of Username and Password is set, so a
 // missing env var cannot leave the console open without anyone noticing, and
-// for the same reason when SessionSecret is set without them or is too short.
+// for the same reason when SessionSecret is set without them or is too short,
+// or SecureCookie without them.
 func newSessionAuth(opts Options, env handlerEnv) *sessionAuth {
 	if opts.Username == "" && opts.Password == "" {
 		if opts.SessionSecret != "" {
 			panic("asynqmon.New: SessionSecret is set but Username and Password are not")
+		}
+		if opts.SecureCookie {
+			panic("asynqmon.New: SecureCookie is set but Username and Password are not")
 		}
 		return nil
 	}
@@ -68,6 +73,7 @@ func newSessionAuth(opts Options, env handlerEnv) *sessionAuth {
 		password:     sha256.Sum256([]byte(opts.Password)),
 		secret:       sessionKey(opts),
 		cookiePath:   cookiePath,
+		secureCookie: opts.SecureCookie,
 		now:          env.now,
 		failureDelay: env.loginFailureDelay,
 	}
@@ -157,7 +163,7 @@ func (a *sessionAuth) setCookie(w http.ResponseWriter, r *http.Request, value st
 		MaxAge:   maxAge,
 		HttpOnly: true,
 		SameSite: http.SameSiteStrictMode,
-		Secure:   secure(r),
+		Secure:   a.secureCookie || secure(r),
 	})
 }
 
