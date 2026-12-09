@@ -220,21 +220,31 @@ describe("MetricsView", () => {
       "false"
     );
 
-    // A step that reaches now goes live again.
+    // A step that reaches now goes live again, even a few seconds later
+    // (less than the 8s poll interval), when it lands just short of now.
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(Date.now() + 5000);
     fireEvent.click(screen.getByRole("button", { name: "Later" }));
     await vi.waitFor(() => expect(search()).toBe(`?duration=${hour}`));
     expect(screen.getByRole("button", { name: "Live" })).toHaveAttribute(
       "aria-pressed",
       "true"
     );
+    vi.useRealTimers();
 
+    // Two back and one forward is still an hour back: no longer live.
     fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
     fireEvent.click(screen.getByRole("button", { name: "Earlier" }));
+    fireEvent.click(screen.getByRole("button", { name: "Later" }));
+    // (The same window as the first step back, still loading: Query fetches
+    // it once, so the URL is what to check.)
     await vi.waitFor(() => expect(search()).toMatch(/end=/));
+    const fixedEnd = Number(new URLSearchParams(search()!).get("end"));
+    expect(Math.abs(nowSec() - hour - fixedEnd)).toBeLessThanOrEqual(6);
     fireEvent.click(screen.getByRole("button", { name: "Live" }));
     await vi.waitFor(() => expect(search()).toBe(`?duration=${hour}`));
-    const [end] = vi.mocked(api.getMetrics).mock.lastCall!;
-    expect(nowSec() - end).toBeLessThanOrEqual(1);
+    const [liveEnd] = vi.mocked(api.getMetrics).mock.lastCall!;
+    expect(nowSec() - liveEnd).toBeLessThanOrEqual(1);
   });
 
   it("fetches only the queues picked in the filter", async () => {

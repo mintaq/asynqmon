@@ -91,11 +91,13 @@ export default function MetricsFetchControls(props: Props) {
     };
   }, [live, pollInterval]);
 
-  // A step that reaches now goes live.
+  // A step that reaches now goes live. Within one poll interval of now
+  // counts: a step back and then forward lands where Live was a few seconds
+  // ago, and Live would have moved no further yet.
   const step = (direction: -1 | 1) => {
     const now = currentUnixtime();
     const end = endTimeSec + direction * durationSec;
-    if (end >= now) {
+    if (end >= now - pollInterval) {
       props.onEndTimeChange(now, /*isEndTimeFixed=*/ false);
     } else {
       props.onEndTimeChange(end, /*isEndTimeFixed=*/ true);
