@@ -34,12 +34,12 @@ const COLUMNS = 6;
 const MAX_WORKER_BLOCKS = 32;
 
 // A cell whose text is cut with an ellipsis instead of wrapping.
-const ellipsisCellSx = {
-  maxWidth: 0,
+const ellipsisSx = {
   whiteSpace: "nowrap",
   overflow: "hidden",
   textOverflow: "ellipsis",
 } as const;
+const ellipsisCellSx = { ...ellipsisSx, maxWidth: 0 } as const;
 
 // Mono text that doesn't wrap: IDs, task types, host:PID.
 const monoCellSx = { typography: "mono", whiteSpace: "nowrap" } as const;
@@ -182,7 +182,7 @@ function WorkersTable({ server }: { server: ServerInfo }) {
   return (
     <Panel>
       <TableContainer>
-        <Table aria-label={`Active workers on ${hostPID(server)}`}>
+        <Table size="small" aria-label={`Active workers on ${hostPID(server)}`}>
           <TableHead>
             <TableRow>
               <TableCell>Task ID</TableCell>
@@ -222,7 +222,11 @@ function WorkerRow({ worker }: { worker: WorkerInfo }) {
       </TableCell>
       <TableCell sx={monoCellSx}>{worker.task_type}</TableCell>
       <TableCell sx={mutedMonoCellSx}>
-        <Box component={Link} to={queueDetailsPath(worker.queue, "active")} sx={plainLinkSx}>
+        <Box
+          component={Link}
+          to={queueDetailsPath(worker.queue, "active")}
+          sx={plainLinkSx}
+        >
           {worker.queue}
         </Box>
       </TableCell>
@@ -242,10 +246,12 @@ function QueuePriorities({ server }: { server: ServerInfo }) {
   const queues = queuesByPriority(server);
   const sum = queues.reduce((n, [, p]) => n + p, 0);
   return (
-    <Panel
-      sx={{ p: 1.5, display: "flex", flexDirection: "column", gap: 1 }}
-    >
-      <Box component="ul" aria-label={`Queue priorities on ${hostPID(server)}`} sx={{ m: 0, p: 0, listStyle: "none", display: "flex", flexDirection: "column", gap: 1 }}>
+    <Panel sx={{ p: 1.5 }}>
+      <Box
+        component="ul"
+        aria-label={`Queue priorities on ${hostPID(server)}`}
+        sx={{ m: 0, mb: 1, p: 0, listStyle: "none" }}
+      >
         {queues.map(([qname, priority]) => (
           <Box
             component="li"
@@ -255,17 +261,26 @@ function QueuePriorities({ server }: { server: ServerInfo }) {
               gridTemplateColumns: "minmax(0, 96px) 1fr 24px",
               alignItems: "center",
               gap: 1,
+              mb: 1,
               typography: "mono",
             }}
           >
             <Box
               component={Link}
               to={queueDetailsPath(qname)}
-              sx={{ ...plainLinkSx, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}
+              sx={{ ...plainLinkSx, ...ellipsisSx }}
             >
               {qname}
             </Box>
-            <Box aria-hidden="true" sx={{ height: 4, borderRadius: "2px", bgcolor: "divider", overflow: "hidden" }}>
+            <Box
+              aria-hidden="true"
+              sx={{
+                height: 4,
+                borderRadius: "2px",
+                bgcolor: "divider",
+                overflow: "hidden",
+              }}
+            >
               <Box
                 sx={{
                   width: `${sum ? (priority / sum) * 100 : 0}%`,
@@ -274,7 +289,9 @@ function QueuePriorities({ server }: { server: ServerInfo }) {
                 }}
               />
             </Box>
-            <Box sx={{ textAlign: "right", color: "text.secondary" }}>{priority}</Box>
+            <Box sx={{ textAlign: "right", color: "text.secondary" }}>
+              {priority}
+            </Box>
           </Box>
         ))}
       </Box>
@@ -287,7 +304,8 @@ function QueuePriorities({ server }: { server: ServerInfo }) {
           pt: 1,
         }}
       >
-        Strict priority <Mono>{server.strict_priority_enabled ? "on" : "off"}</Mono>
+        Strict priority{" "}
+        <Mono>{server.strict_priority_enabled ? "on" : "off"}</Mono>
       </Box>
     </Panel>
   );
@@ -320,7 +338,7 @@ function ServerRow({ server }: { server: ServerInfo }) {
         <TableCell sx={mutedMonoCellSx}>
           <StartedAt time={server.start_time} />
         </TableCell>
-        <TableCell sx={{ whiteSpace: "nowrap" }}>
+        <TableCell sx={{ typography: "caption", whiteSpace: "nowrap" }}>
           <ServerStatus status={server.status} />
         </TableCell>
         <TableCell sx={{ maxWidth: 0, width: "35%" }}>
@@ -335,12 +353,17 @@ function ServerRow({ server }: { server: ServerInfo }) {
           <Box
             sx={{
               display: "grid",
-              gridTemplateColumns: { xs: "minmax(0, 1fr)", md: "minmax(0, 1fr) 280px" },
+              gridTemplateColumns: {
+                xs: "minmax(0, 1fr)",
+                md: "minmax(0, 1fr) 280px",
+              },
               gap: 2,
             }}
           >
             <Box sx={{ minWidth: 0 }}>
-              <SectionLabel>Active workers · {server.active_workers.length}</SectionLabel>
+              <SectionLabel>
+                Active workers · {server.active_workers.length}
+              </SectionLabel>
               <WorkersTable server={server} />
             </Box>
             <Box>
@@ -389,7 +412,7 @@ export default function ServersTable({ servers, loadError }: Props) {
   }
   return (
     <TableContainer>
-      <Table aria-label="Worker servers">
+      <Table size="small" aria-label="Worker servers">
         <TableHead>
           <TableRow>
             <TableCell sx={toggleCellSx} />
