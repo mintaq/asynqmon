@@ -1,6 +1,6 @@
 # Manual testing checklist
 
-Run this checklist by hand before tagging a UI release, and after any change under `ui/`. It covers every UI route and every task and queue action. The data comes from `tools/seed`. The screenshots in `docs/screenshots/baseline/` show what each page looked like before the UI rewrite (#5): compare against them. Don't treat them as a spec.
+Run this checklist by hand before tagging a UI release, and after any change under `ui/`. It covers every UI route and every task and queue action. The data comes from `tools/seed`. The screenshots in `docs/screenshots/v0.8.4/` show each page of the redesigned UI (#5, step 2) on that data: compare against them, in light and dark. `docs/screenshots/baseline/` keeps upstream v0.7.2's UI for comparison with the original. Don't treat either as a spec.
 
 ## Setup
 
@@ -52,13 +52,14 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
 
 - [ ] **Normal.** `go run ./cmd/asynqmon --redis-db 2`
 - [ ] **Read-only.** `go run ./cmd/asynqmon --redis-db 2 --read-only`
-  - [ ] No row checkboxes, no Actions column, no ⋯ bulk menu on any task tab
-  - [ ] No Pause, Resume or Delete on the Dashboard queue table
-  - [ ] Pages and task details still load
+  - [ ] No row checkboxes, no Actions column, no ⋯ menu on any task tab (the Aggregating tab with a group selected too), no Pause queue / Resume queue on a queue page
+  - [ ] No Pause, Resume or Delete icons on the Dashboard queue table
+  - [ ] No Run, Archive, Cancel or Delete buttons on a task page
+  - [ ] Pages and task details still load; Settings shows **Read-only mode** on
   - [ ] The server rejects writes too: `curl -i -X POST localhost:8080/api/queues/default:pause` returns 405 and the queue stays running
 - [ ] **Without Prometheus** (the normal mode)
-  - [ ] No **Metrics** item in the sidebar
-  - [ ] `/q/metrics` opened directly shows the time controls and no charts, and no error crashes the page
+  - [ ] No **Metrics** item in the sidebar; Settings shows **Prometheus** not configured
+  - [ ] `/q/metrics` opened directly shows "Prometheus is not configured" with the `--enable-metrics-exporter` and `--prometheus-addr` flags to start with
 - [ ] **With Prometheus.** Prometheus scrapes asynqmon's exporter, and asynqmon queries Prometheus:
 
   ```bash
@@ -67,57 +68,63 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
   ```
 
   - [ ] `curl -s localhost:8080/metrics | grep asynq_queue_size` lists every seeded queue
-  - [ ] **Metrics** appears in the sidebar, and `/q/metrics` draws the charts after one or two scrape intervals
-  - [ ] **Realtime: 1h**, the ◀ 1h / 1h ▶ buttons and the filter menu each change the charts and the `endtime` / `duration` query parameters
-  - [ ] Reloading with those query parameters keeps the same window
+  - [ ] **Metrics** appears in the sidebar, and `/q/metrics` draws 9 charts after one or two scrape intervals, one line per queue in the same colour on every chart
+  - [ ] The window presets (1h, 6h, 1d, 8d, 30d) change the range: live, the URL has `?duration=` only and the range ends at "now"
+  - [ ] The ‹ (Earlier) button moves the window back and adds `end=` to the URL; › (Later) moves it forward and is disabled while live; **Live** returns to now
+  - [ ] Reloading with `?end=&duration=` keeps the same window
+  - [ ] **Custom** opens the custom window controls. The shift buttons (Back 2h … 5m, Forward 5m … 2h) move the window by that much; a move that reaches now goes Live
+  - [ ] A typed end time (`2026-12-09 10:00:00`, Enter) fixes the window there; text that isn't a time says "End time invalid". **Freeze at now** fixes the end at the current time
+  - [ ] A typed duration (`90m`, Enter) sets `?duration=5400`: no preset is pressed and the Custom button reads `90m`; `1h30m` or `abc` says "Duration invalid"
+  - [ ] The y-axis labels never repeat (a near-zero rate reads `0, 0.0025, 0.005 …`, not `0, 0, 0.01, 0.01`), and the last time label on the x-axis is not cut off
+  - [ ] The **Queues** chips filter the charts to the queues pressed; **all** clears the filter
 
 ## Global
 
-- [ ] The sidebar ☰ toggle collapses and expands the drawer, and the state survives a reload
-- [ ] Every sidebar link opens its page: Queues, Servers, Schedulers, Redis, Metrics (with Prometheus), Settings
-- [ ] **Send Feedback** opens upstream's issue tracker (`hibiken/asynqmon`) in a new tab
-- [ ] Data refreshes by itself at the polling interval (watch Latency on a queue page)
-- [ ] Light and dark both look right. Set **Dark Theme** to Always and to Never in Settings, and check System default with the OS setting both ways
+- [ ] The sidebar is always open (no toggle, no top bar, no Send Feedback link). Every link opens its page and is marked current there: Queues, Metrics (with Prometheus), Servers, Schedulers, Redis, Settings
+- [ ] The sidebar's queue list shows each queue's size, its retry and archived counts in their state colours when not zero, and a pause mark on `reports`; a queue opens its page and is marked current
+- [ ] Data refreshes by itself at the polling interval (watch Latency on a queue page); the sidebar footer says "polling every 8s"
+- [ ] Light and dark both look right. Set **Theme** to Dark and to Light in Settings, and check System with the OS setting both ways
 - [ ] Reloading any deep link (a queue tab, a task page) opens the same page, not the Dashboard
-- [ ] `/no-such-page` shows the not-found page
 
 ## Routes
 
 ### `/` Dashboard
 
-- [ ] **Queue Size** chart: one stacked bar per queue, coloured by state
-- [ ] **Tasks Processed** chart: today shows processed and failed counts from the seed run
-- [ ] The **Last 7d** dropdown switches between Today, Last 7d, Last 30d and Last 90d, and the choice survives a reload
-- [ ] The queue table lists 5 queues; `reports` shows State `paused`
-- [ ] Sorting by each column header works in both directions
+- [ ] The totals strip: Total tasks with pending and active, Retry and Archived in their state colours, Processed today with succeeded, Failed today with the error rate
+- [ ] The Queues panel lists 5 queues (`5 · 1 paused`); `reports` has a PAUSED badge and a desaturated, dashed distribution bar; a total row closes the table
+- [ ] Hovering or tabbing to a distribution bar shows every state's count; each segment opens that state's tab (`/queues/<name>?status=<state>`)
+- [ ] Sorting by each column header works in both directions; the sorted header shows its arrow. Clicking another column keeps the direction
 - [ ] A queue name opens `/queues/<name>`
-- [ ] Row ⋯ → **Pause** on `low`: State becomes paused. ⋯ → **Resume**: back to run
-- [ ] Row ⋯ → **Delete** on `webhooks` opens a confirmation dialog. Cancel keeps the queue. Confirming fails with an error, because the queue is not empty
-- [ ] Empty `webhooks` (Pending → Delete All, Archived → Delete All), then row ⋯ → **Delete** → confirm: the queue disappears from the table (Reset)
+- [ ] **Pause** on `low`: a PAUSED badge appears. **Resume**: it goes
+- [ ] **Delete** on `webhooks` (not empty) opens a one-button notice; nothing is deleted
+- [ ] Empty `webhooks` (Pending → Delete All, Archived → Delete All), then **Delete** → the dialog focuses Cancel; Cancel keeps the queue; **Delete queue** removes it from the table (Reset)
+- [ ] **Queue size by state** chart: one horizontal stacked bar per queue in the state colours; clicking a bar opens the queue
+- [ ] The processed / failed chart: **Today** shows one stacked bar per queue (succeeded and failed today); 7d/30d/90d show one bar per day, today's with the seed run's counts. The choice survives a reload
 
 ### `/queues/:qname` Queue details
 
 Use `default` unless stated.
 
-- [ ] The header shows Queue name, Queue state, Queue size, Task groups, Memory usage, Latency, Processed, Failed and Error rate
-- [ ] The breadcrumb `default ▾` switches to another queue
+- [ ] The header shows the breadcrumb `Queues / default`, the queue name, and Size, Latency, Memory, Processed today and Failed today with the error rate
+- [ ] **Breadcrumb** `Queues` goes back to the Dashboard; the sidebar's queue list switches to another queue
 - [ ] Each tab updates the URL (`?status=active` …) and shows its count; reloading keeps the tab
-- [ ] **Search by ID**: typing `retry02` on the Retry tab and pressing Enter opens that task's page (`/queues/default/tasks/retry02`); the list is not filtered
+- [ ] **Go to task ID**: typing `retry02` on the Retry tab and pressing Enter opens that task's page (`/queues/default/tasks/retry02`); the list is not filtered
 - [ ] Pagination on Pending: 45 tasks, pages of 20; next, previous, first and last work; **Rows per page** changes the page size and survives a reload
-- [ ] The copy icon next to an ID copies the full ID
-- [ ] Clicking a row opens its task page
-- [ ] `/queues/reports` shows state paused
+- [ ] Hovering a row shows the copy icon next to its ID, which copies the full ID; Tab reaches it too, with the focus ring
+- [ ] Clicking a row, or its ID, opens its task page
+- [ ] Hovering a payload, result or last error shows all of it in a tooltip
+- [ ] `/queues/reports` shows the PAUSED badge and banner. **Resume queue** resumes it (badge and banner go), **Pause queue** pauses it again
 - [ ] `/queues/no-such-queue` shows an error message, not a blank or broken page
 
 #### Task actions
 
-Each action has three forms: **single** (the row's action icon), **batch** (select rows with the checkboxes, then use the toolbar icons that appear) and **all** (the ⋯ menu above the table). Check every cell. Batch and all are destructive, so reset between groups.
+Each action has three forms: **single** (the row's action icon), **batch** (select rows with the checkboxes, then use the bar that appears: "2 selected  Run  Archive  Delete  Clear") and **all** (the ⋯ menu above the table, which shows how many tasks each item reaches: "Delete all 45"). Every delete asks first in a dialog that names the task, the queue or the group, with Cancel focused: Cancel deletes nothing. Check every cell. Batch and all are destructive, so reset between groups.
 
 | Tab | Single | Batch | All (⋯ menu) | Expected result |
 |---|---|---|---|---|
 | Active | Cancel | Cancel | Cancel All | the task goes to Retry; a pending task becomes active |
 | Pending | Delete, Archive | Delete, Archive | Delete All, Archive All | it disappears / moves to Archived |
-| Aggregating | Run, Archive, Delete | Run, Archive, Delete | Run All, Archive All, Delete All | first pick a group (`digest:shop-a.myshopify.com` has 5 tasks). Run moves it to Pending; group counts update |
+| Aggregating | Run, Archive, Delete | Run, Archive, Delete | Run All, Archive All, Delete All | first pick a group in the toolbar's group select (`digest:shop-a.myshopify.com` has 5 tasks). Run moves it to Pending; group counts update |
 | Scheduled | Run, Archive, Delete | Run, Archive, Delete | Run All, Archive All, Delete All | Run moves it to Pending |
 | Retry | Run, Archive, Delete | Run, Archive, Delete | Run All, Archive All, Delete All | Run moves it to Pending |
 | Archived | Run, Delete | Run, Delete | Run All, Delete All | Run moves it to Pending |
@@ -130,42 +137,56 @@ Each action has three forms: **single** (the row's action icon), **batch** (sele
 - [ ] Retry: Run, Archive, Delete, the batch forms, Run All, Archive All, Delete All
 - [ ] Archived: Run, Delete, the batch forms, Run All, Delete All
 - [ ] Completed: Delete, batch Delete, Delete All
-- [ ] The header checkbox selects all rows on the page, and the toolbar shows how many are selected
+- [ ] The header checkbox selects all rows on the page, and the bar shows how many are selected; selected rows are tinted with an accent edge, unlike a hovered row
+- [ ] A batch Delete's dialog body agrees with its count ("The 2 selected tasks are …", "The selected task is …")
 - [ ] Each action shows a success snackbar, and an error snackbar when it fails (stop Redis briefly to force one)
 
 ### `/queues/:qname/tasks/:taskId` Task details
 
-- [ ] `pending01`: the long payload is pretty-printed and scrolls
-- [ ] `pending02`: the binary payload shows as non-printable bytes
-- [ ] `active01`: State active, Started time
-- [ ] `scheduled05`: Next Process Time and Deadline
-- [ ] `retry01`: Retry 1/3, Last Failure with the full multi-line error
-- [ ] `archived02`: Last Failure and the long payload
-- [ ] `completed03`: Completed time, Result, TTL, Timeout 600 seconds
-- [ ] An aggregating task, opened from the Aggregating tab, shows its group
-- [ ] The breadcrumb and **Go back** return to the queue tab you came from
-- [ ] `/queues/default/tasks/no-such-id` shows an error message, not a blank or broken page
+- [ ] The header shows the back link (`default · <State>`), the task ID with a copy button, the state chip, the type, and the actions the state allows: Run, Archive, Cancel, Delete
+- [ ] Facts on the left in Identity, Timing and Retries; Payload (and Result for a completed task) on the right, each with its size, its format (json or text) and a copy button
+- [ ] `pending01`: the payload is the server's first 200 characters, ending with "…" (the API cuts long payloads; v0.7.2 did the same), shown as text
+- [ ] `pending02`: the binary payload says "Binary data: not printable as text."
+- [ ] `active01`: State Active, Timeout 24h0s, only **Cancel**. Cancel doesn't ask: it sends the signal at once ("Cancelation signal sent to task active01") and the task moves to Retry with "context canceled" as its last error
+- [ ] `scheduled05`: Next process at and Deadline
+- [ ] `retry01`: the **Last error** block across the top with the full multi-line error and when it failed (local date and time, then how long ago), Retried 1 / 3 with its bar, Last failed at
+- [ ] `archived02`: Last error and the payload
+- [ ] `completed03`: Completed at, Result, TTL, Timeout 10m0s
+- [ ] **Run** and **Archive** change the state chip and show a snackbar; **Delete** asks first (Cancel focused), then returns to the queue tab the task was in, with "Pending task deleted"
+- [ ] An aggregating task, opened from the Aggregating tab, shows no actions and no Group fact (the task API doesn't say which group it is in); act on it from the Aggregating tab
+- [ ] The back link returns to the queue on the tab of the task's current state; the Queue fact opens the queue
+- [ ] `/queues/default/tasks/no-such-id` shows "Task not found" with **Back to default** and **All queues**
 
 ### `/servers`
 
-- [ ] One server is listed with Host:PID, Queues (`default`, `critical` with priorities), Started, Status active and 4 Active Workers
-- [ ] Expanding the row lists the 4 active tasks with queue, task ID and payload
+- [ ] The subtitle says "1 worker server · 4 of 4 workers busy"; one row with Host:PID, Started, Status running, Queues (priority) `default:3 critical:1` and Workers busy 4/4
+- [ ] The row's chevron hides and shows its active workers (open by default): the 4 active tasks with task ID (opens the task), type, queue (opens the queue's Active tab), payload and start time, next to the queue priorities
+- [ ] Sorting by each column header (Host:PID, Started, Status, Queues, Workers busy) works in both directions; the sorted header shows its arrow (start two servers, e.g. a second seed on another DB, to see the order change)
 
 ### `/schedulers`
 
-- [ ] 3 entries: `@every 30m` → `low`, `0 3 * * *` → `reports`, `0 9 * * 1` → `default`, each with Spec, Type, Payload, Options, Next Enqueue and Prev Enqueue
-- [ ] **See History** opens the enqueue history. It is empty until an entry has fired: `@every 30m` fires 30 minutes after the seed starts
+- [ ] 3 entries: `@every 30m` → `low`, `0 3 * * *` → `reports`, `0 9 * * 1` → `default`, each with Entry ID, Spec with its description in words ("every day at 03:00", marked cron time), Type, Payload, Options, Next and Previous
+- [ ] The subtitle names the next entry to fire
+- [ ] The row's chevron opens the entry's definition and enqueue history in the row and adds `?entry=<id>` to the URL; a reload keeps it open, and the chevron closes it. The history says "Not enqueued yet" until the entry fires: `@every 30m` fires 30 minutes after the seed starts. Its task IDs are plain text, not links
+- [ ] Sorting by each column header works in both directions; entries start sorted by Next, and the sorted header shows its arrow
 
 ### `/redis`
 
-- [ ] Version, uptime, connections, memory and the full INFO table load
-- [ ] Against a Redis cluster, the page shows the cluster section (needs `--redis-cluster-nodes`; skip without a cluster)
+- [ ] The header shows the address, version and uptime; the Server, Memory, Connections and Persistence panels load
+- [ ] The INFO table lists every key (`306/306` or so); the filter box narrows it to keys and values containing the text, and the section buttons (All, Server, Clients, Memory, … Keyspace) to one section
+- [ ] Against a Redis cluster, the page shows the queue locations and CLUSTER NODES panels (needs `--redis-cluster-nodes`; skip without a cluster)
 
 ### `/settings`
 
-- [ ] **Polling Interval** slider: changing it changes the refresh rate, and the value survives a reload
-- [ ] **Dark Theme**: System default, Always and Never each apply at once and survive a reload
-- [ ] Settings live in `localStorage` key `asynqmon:state`. Settings saved by an older build still load after an upgrade
+- [ ] **Polling interval** slider (2–20 s): changing it shows "Polling interval saved", changes the refresh rate and the sidebar footer, and survives a reload
+- [ ] **Theme**: System, Light and Dark each apply at once and survive a reload
+- [ ] **Rows per page** (10, 20, 30, 60, 100) sets the page size of the task tables and survives a reload
+- [ ] The **Server** panel shows Read-only mode, Prometheus (the address or "not configured") and Root path
+- [ ] Settings live in `localStorage` key `asynqmon:state`. Settings saved by an older build (v0.7.2's format: `{"settings":{"pollInterval":5,"themePreference":1,...}}`) still load after an upgrade
+
+### `/no-such-page`
+
+- [ ] "Page not found" names the path, **Go to Queues** opens the Dashboard, and each queue under "Or jump to a queue" opens that queue
 
 ### `/q/metrics`
 

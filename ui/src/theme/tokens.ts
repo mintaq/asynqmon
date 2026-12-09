@@ -1,133 +1,205 @@
 // Design tokens: the one source of colours, fonts, radii, spacing and
-// breakpoints for the UI. The MUI theme in ./index.ts is built from them.
+// densities for the UI. The MUI theme in ./index.ts is built from them; no
+// component writes a colour of its own.
 //
-// Where MUI v4 and the current MUI have different defaults (status colours,
-// greys, dark backgrounds, breakpoints), the v4 value is written out here so
-// the UI still looks like upstream v0.7.2.
+// The values are the redesign approved for step 2 of #5 (variant A
+// "Console" of the #29 prototype): zinc neutrals, one blue accent, borders
+// instead of shadows, a fixed hue per task state, dense tables.
+
+import { TaskState } from "../types/taskState";
 
 export type ThemeMode = "light" | "dark";
 
-interface ColorTokens {
-  light: string;
-  main: string;
-  dark: string;
-  contrastText?: string;
+export interface ModeTokens {
+  canvas: string; // page background
+  surface: string; // panels, tables, sidebar
+  sunken: string; // table header, code blocks, hover
+  border: string;
+  borderStrong: string;
+  text: string;
+  // Every text that carries information, other than the main text.
+  textMuted: string;
+  // Separators and disabled controls only: below 4.5:1, never for text that
+  // must be read.
+  textFaint: string;
+  // Logo, 2px indicators (selected nav item, selected row), focus ring.
+  accent: string;
+  // Links and primary buttons: the accent darkened to reach 4.5:1 on white.
+  accentText: string;
+  // Error counts, delete buttons, the Last error block.
+  error: string;
 }
 
-interface ModeTokens {
-  // subtle: the shaded surface behind count badges, the split button and the
-  // breadcrumb chips (and the search box in dark mode). background.default in
-  // light mode, grey.A400 in dark mode.
-  background: { default: string; paper: string; subtle: string };
-  text: { primary: string; secondary: string; disabled: string };
-  // Border of outlined controls (MUI v4's outlined Chip).
-  outlinedBorder: string;
+// StateTone is one task state's colours in one mode: the chip (background,
+// border, text) and the solid colour of its dots, bars and chart segments.
+export interface StateTone {
+  bg: string;
+  border: string;
+  fg: string;
+  solid: string;
 }
 
-// Only the accent greys differ between MUI versions; 50-900 are the same.
-const grey = {
-  A100: "#d5d5d5",
-  A200: "#aaaaaa",
-  A400: "#303030",
-  A700: "#616161",
+// Tailwind steps of the hues the task states use: 50/200/600/700 in light
+// mode (chip bg, border, solid, text), 950/800/400/300 in dark mode.
+type HueSteps = readonly [bg: string, border: string, solid: string, fg: string];
+const hues = {
+  indigo: {
+    light: ["#eef2ff", "#c7d2fe", "#4f46e5", "#4338ca"],
+    dark: ["#1e1b4b", "#3730a3", "#818cf8", "#a5b4fc"],
+  },
+  sky: {
+    light: ["#f0f9ff", "#bae6fd", "#0284c7", "#0369a1"],
+    dark: ["#082f49", "#075985", "#38bdf8", "#7dd3fc"],
+  },
+  teal: {
+    light: ["#f0fdfa", "#99f6e4", "#0d9488", "#0f766e"],
+    dark: ["#042f2e", "#115e59", "#2dd4bf", "#5eead4"],
+  },
+  fuchsia: {
+    light: ["#fdf4ff", "#f5d0fe", "#c026d3", "#a21caf"],
+    dark: ["#4a044e", "#86198f", "#e879f9", "#f0abfc"],
+  },
+  amber: {
+    light: ["#fffbeb", "#fde68a", "#d97706", "#b45309"],
+    dark: ["#451a03", "#92400e", "#fbbf24", "#fcd34d"],
+  },
+  rose: {
+    light: ["#fff1f2", "#fecdd3", "#e11d48", "#be123c"],
+    dark: ["#4c0519", "#9f1239", "#fb7185", "#fda4af"],
+  },
+  emerald: {
+    light: ["#ecfdf5", "#a7f3d0", "#059669", "#047857"],
+    dark: ["#022c22", "#065f46", "#34d399", "#6ee7b7"],
+  },
+} satisfies Record<string, Record<ThemeMode, HueSteps>>;
+
+// The hue of each task state, the same on every chip, bar and chart. None is
+// the accent blue, which stays for links, selection and primary buttons.
+// retry (amber) and archived (rose) are the two an operator scans for; rose
+// rather than red, so archived never reads as the error colour.
+const stateHue: Record<TaskState, keyof typeof hues> = {
+  active: "indigo",
+  pending: "sky",
+  aggregating: "teal",
+  scheduled: "fuchsia",
+  retry: "amber",
+  archived: "rose",
+  completed: "emerald",
 };
-const backgroundDefault = "#f5f7f9";
+
+function stateTones(mode: ThemeMode): Record<TaskState, StateTone> {
+  const entries = Object.entries(stateHue).map(([state, hue]) => {
+    const [bg, border, solid, fg] = hues[hue][mode];
+    return [state, { bg, border, fg, solid }];
+  });
+  return Object.fromEntries(entries) as Record<TaskState, StateTone>;
+}
 
 export const tokens = {
-  palette: {
-    // From https://htmlcolors.com/palette/31/stripe. The light, dark and
-    // contrast variants are derived by MUI (tonalOffset, contrastThreshold).
-    primary: "#4379FF",
-    secondary: "#97FBD1",
-    error: { light: "#e57373", main: "#f44336", dark: "#d32f2f" } as ColorTokens,
-    warning: {
-      light: "#ffb74d",
-      main: "#ff9800",
-      dark: "#f57c00",
-      contrastText: "rgba(0, 0, 0, 0.87)",
-    } as ColorTokens,
-    info: { light: "#64b5f6", main: "#2196f3", dark: "#1976d2" } as ColorTokens,
-    success: {
-      light: "#81c784",
-      main: "#4caf50",
-      dark: "#388e3c",
-      contrastText: "rgba(0, 0, 0, 0.87)",
-    } as ColorTokens,
-    grey,
-    modes: {
-      light: {
-        background: {
-          default: backgroundDefault,
-          paper: "#fff",
-          subtle: backgroundDefault,
-        },
-        text: {
-          primary: "rgba(0, 0, 0, 0.87)",
-          secondary: "rgba(0, 0, 0, 0.54)",
-          disabled: "rgba(0, 0, 0, 0.38)",
-        },
-        outlinedBorder: "rgba(0, 0, 0, 0.23)",
-      },
-      dark: {
-        // background.default was never set per mode, so the light value
-        // applied in dark mode too. Kept as is; the app paints over it with
-        // background.paper.
-        background: {
-          default: backgroundDefault,
-          paper: "#424242",
-          subtle: grey.A400,
-        },
-        text: {
-          primary: "#fff",
-          secondary: "rgba(255, 255, 255, 0.7)",
-          disabled: "rgba(255, 255, 255, 0.5)",
-        },
-        outlinedBorder: "rgba(255, 255, 255, 0.23)",
-      },
-    } as Record<ThemeMode, ModeTokens>,
+  modes: {
+    light: {
+      canvas: "#fafafa",
+      surface: "#ffffff",
+      sunken: "#f4f4f5",
+      border: "#e4e4e7",
+      borderStrong: "#d4d4d8",
+      text: "#18181b",
+      textMuted: "#71717a",
+      textFaint: "#a1a1aa",
+      accent: "#2f80ed",
+      accentText: "#1f6fd6",
+      error: "#dc2626",
+    },
+    dark: {
+      canvas: "#09090b",
+      surface: "#111113",
+      sunken: "#18181b",
+      border: "#27272a",
+      borderStrong: "#3f3f46",
+      text: "#fafafa",
+      textMuted: "#a1a1aa",
+      textFaint: "#71717a",
+      accent: "#5b9cf5",
+      accentText: "#5b9cf5",
+      error: "#f87171",
+    },
+  } satisfies Record<ThemeMode, ModeTokens>,
+  taskStates: {
+    light: stateTones("light"),
+    dark: stateTones("dark"),
   },
+  // Metrics charts: one line per queue, assigned in sorted queue-name order.
+  // The one exception to "one accent", for chart lines only. Same hue order
+  // in both modes (violet, amber, teal, fuchsia, rose, lime, sky, stone).
+  chartSeries: {
+    light: [
+      "#4f46e5",
+      "#d97706",
+      "#0d9488",
+      "#c026d3",
+      "#e11d48",
+      "#65a30d",
+      "#0284c7",
+      "#78716c",
+    ],
+    dark: [
+      "#a78bfa",
+      "#fbbf24",
+      "#2dd4bf",
+      "#e879f9",
+      "#fb7185",
+      "#a3e635",
+      "#38bdf8",
+      "#d6d3d1",
+    ],
+  } satisfies Record<ThemeMode, string[]>,
   typography: {
-    fontFamily: '"Roboto", "Helvetica", "Arial", sans-serif',
-    fontSize: 14,
+    fontFamily:
+      '"Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif',
+    monoFontFamily:
+      '"JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, monospace',
+    fontSize: 13, // px, the base size of the page text
+    monoFontSize: 12, // px: IDs, task types, queue names, payloads, numbers
+    smallFontSize: 12, // px: table headers, captions
+    microFontSize: 11, // px: section labels, badges, counts, chart ticks
+    h1: { fontSize: 22, fontWeight: 600, letterSpacing: "-0.01em" },
+    h2: { fontSize: 18, fontWeight: 600, letterSpacing: "-0.01em" },
+    h3: { fontSize: 15, fontWeight: 600 },
   },
   spacing: 8,
   shape: {
-    borderRadius: 4,
+    borderRadius: 6, // panels, buttons, inputs
   },
   breakpoints: { xs: 0, sm: 600, md: 960, lg: 1280, xl: 1920 },
   // App-specific values that are not part of MUI's theme and are the same in
-  // light and dark mode. Exposed on the theme as theme.shell. Radii are in px.
+  // light and dark mode. Exposed on the theme as theme.shell. Sizes in px.
   shell: {
-    drawerWidth: 220,
-    // Right-hand corners of the navigation items in the drawer.
-    navItemRadius: 24,
-    // Count badges in the task state chips and the group selector.
-    countBadgeRadius: 10,
-    // Search-by-ID box above the task tables.
-    searchRadius: 18,
-    // Group selector input on the aggregating tab.
-    groupSelectRadius: 20,
-    // Light tooltip for longer help texts (components/Tooltip.tsx).
-    lightTooltip: {
-      background: "#f5f5f9",
-      text: "rgba(0, 0, 0, 0.87)",
-      border: "#dadde9",
+    sidebarWidth: 216,
+    contentMaxWidth: 1480,
+    // Gaps in spacing units: inside a page, and between its sections.
+    gap: 2, // 16px
+    sectionGap: 3, // 24px
+    density: {
+      row: 36, // data table row
+      head: 32, // data table header
+      panelHead: 40, // panel header
+      kvRow: 28, // key/value list row (task details, Redis)
     },
-    // Warning icon next to a failed Prometheus query on the Metrics page.
-    metricsWarning: "#ff6700",
-    chart: {
-      // Queue Size chart on the dashboard: one bar segment per task state.
-      taskStates: {
-        active: "#1967d2",
-        pending: "#669df6",
-        aggregating: "#e69138",
-        scheduled: "#fdd663",
-        retry: "#f666a9",
-        archived: "#ac4776",
-        completed: "#4bb543",
-      },
-      // Metrics page charts: one line per queue, assigned in order.
-      lines: ["#2085ec", "#72b4eb", "#0a417a", "#8464a0", "#cea9bc", "#323232"],
+    // Radii in px; panels, buttons and inputs use shape.borderRadius (6).
+    radius: {
+      indicator: 1, // 2px accent bars and legend lines
+      bar: 2, // meters and the state distribution bar
+      chip: 4, // state chips, badges
+      dialog: 8,
+    },
+    // Icon sizes in px, from the smallest (inline in a caption) to the
+    // empty-page mark.
+    iconSize: {
+      xs: 14, // in captions and mono lines: back arrow, copy, search
+      sm: 16, // in alerts and notices
+      md: 17, // row and menu actions, nav items, dialog marks
+      lg: 18, // toolbar and pagination buttons
+      xl: 28, // the mark of a page-wide message
     },
   },
 };

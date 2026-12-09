@@ -1,52 +1,50 @@
 import { useQuery } from "@tanstack/react-query";
-import Container from "@mui/material/Container";
-import Grid from "@mui/material/Grid";
-import Paper from "@mui/material/Paper";
-import Typography from "@mui/material/Typography";
-import Alert from "@mui/material/Alert";
-import AlertTitle from "@mui/material/AlertTitle";
+import Skeleton from "@mui/material/Skeleton";
 import ServersTable from "../components/ServersTable";
+import { Page, PageHeader, Panel } from "../components/shared/Panel";
+import Mono from "../components/shared/Mono";
+import StaleDataNotice from "../components/shared/StaleDataNotice";
 import { listServers } from "../api";
 import { queryKeys } from "../queryKeys";
 import { usePollIntervalMs } from "../hooks";
-
-const paperSx = {
-  p: 2,
-  display: "flex",
-  overflow: "auto",
-  flexDirection: "column",
-} as const;
+import { toErrorString } from "../utils";
+import { formatCount } from "../components/queueFormat";
 
 export default function ServersView() {
   const pollIntervalMs = usePollIntervalMs();
-  const { data, isError } = useQuery({
+  const { data, error, dataUpdatedAt } = useQuery({
     queryKey: queryKeys.servers(),
     queryFn: listServers,
     refetchInterval: pollIntervalMs,
   });
+  const servers = data?.servers;
+
+  let subtitle;
+  if (servers) {
+    const busy = servers.reduce((n, s) => n + s.active_workers.length, 0);
+    const capacity = servers.reduce((n, s) => n + s.concurrency, 0);
+    subtitle = (
+      <>
+        <Mono>{formatCount(servers.length)}</Mono> worker server
+        {servers.length === 1 ? "" : "s"} ·{" "}
+        <Mono>{formatCount(busy)}</Mono> of{" "}
+        <Mono>{formatCount(capacity)}</Mono> workers busy
+      </>
+    );
+  } else if (!error) {
+    subtitle = <Skeleton width={260} />;
+  }
 
   return (
-    <Container maxWidth="lg" sx={{ pt: 4, pb: 4 }}>
-      <Grid container spacing={3}>
-        {!isError ? (
-          <Grid size={12}>
-            <Paper sx={paperSx} variant="outlined">
-              <Typography variant="h6" sx={{ pl: 2, mb: 1 }}>
-                Servers
-              </Typography>
-              <ServersTable servers={data?.servers ?? []} />
-            </Paper>
-          </Grid>
-        ) : (
-          <Grid size={12}>
-            <Alert severity="error">
-              <AlertTitle>Error</AlertTitle>
-              Could not retrieve servers live data —{" "}
-              <strong>See the logs for details</strong>
-            </Alert>
-          </Grid>
-        )}
-      </Grid>
-    </Container>
+    <Page>
+      <PageHeader title="Servers" subtitle={subtitle} />
+      <Panel title="Worker servers">
+        {data && <StaleDataNotice error={error} updatedAt={dataUpdatedAt} />}
+        <ServersTable
+          servers={servers}
+          loadError={!data && error ? toErrorString(error) : undefined}
+        />
+      </Panel>
+    </Page>
   );
 }

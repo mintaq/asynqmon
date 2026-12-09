@@ -1,4 +1,5 @@
 import { AxiosError } from "axios";
+import dayjs from "dayjs";
 
 // toErrorStringWithHttpStatus returns a string representaion of axios error with HTTP status.
 export function toErrorStringWithHttpStatus(error: AxiosError<string>): string {
@@ -92,14 +93,6 @@ export function timeAgoUnix(unixtime: number): string {
   return stringifyDuration(duration) + " ago";
 }
 
-export function getCurrentUTCDate(): string {
-  const today = new Date();
-  const dd = today.getUTCDate().toString().padStart(2, "0");
-  const mm = (today.getMonth() + 1).toString().padStart(2, "0");
-  const yyyy = today.getFullYear();
-  return `${yyyy}-${mm}-${dd}`;
-}
-
 export function uuidPrefix(uuid: string): string {
   const idx = uuid.indexOf("-");
   if (idx === -1) {
@@ -135,23 +128,30 @@ export function currentUnixtime(): number {
   return Math.floor(Date.now() / 1000);
 }
 
-const durationRegex = /([0-9]*(\.[0-9]*)?)[s|m|h]/;
-// Parses the given string and returns the number of seconds if the input is valid.
-// Otherwise, it throws an error
-// Supported time units are "s", "m", "h"
+const durationRegex = /^(\d+(?:\.\d+)?)([smh])$/;
+const durationUnits: Record<string, number> = { s: 1, m: 60, h: 60 * 60 };
+// parseDuration reads a duration of one unit ("45s", "90m", "1.5h") as a
+// number of seconds, and throws for anything else or for zero.
 export function parseDuration(s: string): number {
-  if (!durationRegex.test(s)) {
-    throw new Error("invalid duration");
+  const m = durationRegex.exec(s.trim());
+  const seconds = m ? parseFloat(m[1]) * durationUnits[m[2]] : 0;
+  if (!(seconds > 0)) {
+    throw new Error(`invalid duration: ${s}`);
   }
-  const val = parseFloat(s.slice(0, -1));
-  switch (s.slice(-1)) {
-    case "s":
-      return val;
-    case "m":
-      return val * 60;
-    case "h":
-      return val * 60 * 60;
-    default:
-      throw new Error("invalid duration unit");
-  }
+  return seconds;
+}
+
+// formatDuration writes seconds in the largest unit parseDuration reads
+// back exactly: 5400 is "90m", 7200 "2h", 45 "45s".
+export function formatDuration(seconds: number): string {
+  if (seconds % 3600 === 0) return `${seconds / 3600}h`;
+  if (seconds % 60 === 0) return `${seconds / 60}m`;
+  return `${seconds}s`;
+}
+
+// localTime formats a timestamp as a date and time in the browser's time
+// zone ("2026-12-09 10:30:00"). Next to it the UI says "local", as opposed to
+// a cron spec's "cron time" (the scheduler's time zone).
+export function localTime(timestamp: string): string {
+  return dayjs(timestamp).format("YYYY-MM-DD HH:mm:ss");
 }

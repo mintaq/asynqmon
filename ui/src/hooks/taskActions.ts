@@ -146,10 +146,11 @@ const actionFns: Record<
   },
 };
 
-// taskActionKinds returns the actions a state offers, in the order of the
-// table's toolbar and ⋯ menu. Each one has all three forms.
+// taskActionKinds returns the actions a state offers, in the order every
+// place shows them: run, archive, then the destructive ones on the right
+// (delete, or cancel for an active task). Each one has all three forms.
 export function taskActionKinds(state: TaskState): TaskActionKind[] {
-  const kinds: TaskActionKind[] = ["delete", "archive", "run", "cancel"];
+  const kinds: TaskActionKind[] = ["run", "archive", "delete", "cancel"];
   return kinds.filter((k) => actionFns[state][k] !== undefined);
 }
 
@@ -269,7 +270,7 @@ function useTaskActionMutation<V extends { kind: TaskActionKind }, R>(
         count(vars)
       );
       logRequestError(message, error);
-      notify(message);
+      notify(message, { error: true });
     },
   });
 }

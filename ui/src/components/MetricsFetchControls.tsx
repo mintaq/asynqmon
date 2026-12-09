@@ -1,291 +1,91 @@
+// MetricsFetchControls is the Metrics page's control bar: the window length
+// (1h … 30d), a step back or forward by one window, Live (the window ends
+// now and follows the clock), v0.7.2's custom window controls (a typed end
+// time or duration, shifts of 5m to 2h, freeze at now) and the queue
+// filter.
 import React from "react";
-import { Theme } from "@mui/material/styles";
 import Box from "@mui/material/Box";
-import Button, { ButtonProps } from "@mui/material/Button";
-import ButtonGroup from "@mui/material/ButtonGroup";
+import Button from "@mui/material/Button";
+import ButtonBase from "@mui/material/ButtonBase";
 import IconButton from "@mui/material/IconButton";
+import InputBase from "@mui/material/InputBase";
 import Popover from "@mui/material/Popover";
-import Radio from "@mui/material/Radio";
-import RadioGroup from "@mui/material/RadioGroup";
-import Checkbox from "@mui/material/Checkbox";
-import FormControlLabel from "@mui/material/FormControlLabel";
-import FormControl from "@mui/material/FormControl";
-import FormGroup from "@mui/material/FormGroup";
-import FormLabel from "@mui/material/FormLabel";
-import TextField from "@mui/material/TextField";
-import Typography from "@mui/material/Typography";
-import ArrowLeftIcon from "@mui/icons-material/ArrowLeft";
-import ArrowRightIcon from "@mui/icons-material/ArrowRight";
-import FilterListIcon from "@mui/icons-material/FilterList";
+import ChevronLeftIcon from "@mui/icons-material/ChevronLeft";
+import ChevronRightIcon from "@mui/icons-material/ChevronRight";
+import TuneIcon from "@mui/icons-material/Tune";
 import dayjs from "dayjs";
 import { focusManager } from "@tanstack/react-query";
-import { currentUnixtime, parseDuration } from "../utils";
+import {
+  currentUnixtime,
+  formatDuration,
+  localTime,
+  parseDuration,
+} from "../utils";
 import { useSettings } from "../settings";
-import { isDarkTheme } from "../theme";
+import SegmentedControl from "./SegmentedControl";
+import { iconSize, microFontSize, radius } from "../theme";
 
-interface Props {
-  // Specifies the endtime in Unix time seconds.
-  endTimeSec: number;
-  onEndTimeChange: (t: number, isEndTimeFixed: boolean) => void;
-
-  // Specifies the duration in seconds.
-  durationSec: number;
-  onDurationChange: (d: number, isEndTimeFixed: boolean) => void;
-
-  // All available queues.
-  queues: string[];
-  // Selected queues.
-  selectedQueues: string[];
-  addQueue: (qname: string) => void;
-  removeQueue: (qname: string) => void;
-}
-
-interface State {
-  endTimeOption: EndTimeOption;
-  durationOption: DurationOption;
-  customEndTime: string; // text shown in input field
-  customDuration: string; // text shown in input field
-  customEndTimeError: string;
-  customDurationError: string;
-}
-
-type EndTimeOption = "real_time" | "freeze_at_now" | "custom";
-type DurationOption = "1h" | "6h" | "1d" | "8d" | "30d" | "custom";
-
-const shiftButtonsSx = { display: "flex", alignItems: "center" } as const;
-
-const formControlSx = { width: "100%", m: 0 } as const;
-
-// lineHeight 1 is MUI v4's FormLabel line height (MUI 9's is 1.4375em).
-const formLabelSx = {
-  fontSize: 14,
-  fontWeight: 500,
-  lineHeight: 1,
-  mb: 1,
-} as const;
-
-const formControlLabelSlotProps = {
-  typography: { sx: { fontSize: 14 } },
-} as const;
-
-// minute, hour, day in seconds
 const minute = 60;
 const hour = 60 * minute;
 const day = 24 * hour;
 
-function getInitialState(endTimeSec: number, durationSec: number): State {
-  let endTimeOption: EndTimeOption = "real_time";
-  let customEndTime = "";
-  let durationOption: DurationOption = "1h";
-  let customDuration = "";
+// The shifts of the custom window, largest first (v0.7.2's).
+const shiftSteps = [
+  ["2h", 2 * hour],
+  ["1h", hour],
+  ["30m", 30 * minute],
+  ["15m", 15 * minute],
+  ["5m", 5 * minute],
+] as const;
 
-  const now = currentUnixtime();
-  // Account for 1s difference, may just happen to elapse 1s
-  // between the parent component's render and this component's render.
-  if (now <= endTimeSec && endTimeSec <= now + 1) {
-    endTimeOption = "real_time";
-  } else {
-    endTimeOption = "custom";
-    customEndTime = new Date(endTimeSec * 1000).toISOString();
-  }
+export const durationOptions = [
+  ["1h", hour],
+  ["6h", 6 * hour],
+  ["1d", day],
+  ["8d", 8 * day],
+  ["30d", 30 * day],
+] as const;
 
-  switch (durationSec) {
-    case 1 * hour:
-      durationOption = "1h";
-      break;
-    case 6 * hour:
-      durationOption = "6h";
-      break;
-    case 1 * day:
-      durationOption = "1d";
-      break;
-    case 8 * day:
-      durationOption = "8d";
-      break;
-    case 30 * day:
-      durationOption = "30d";
-      break;
-    default:
-      durationOption = "custom";
-      customDuration = durationSec + "s";
-  }
+interface Props {
+  // The window: its end in unix time (seconds) and its length in seconds.
+  // Live, the end is now and moves every poll interval.
+  endTimeSec: number;
+  durationSec: number;
+  live: boolean;
+  // isEndTimeFixed false means live.
+  onEndTimeChange: (t: number, isEndTimeFixed: boolean) => void;
+  onDurationChange: (d: number) => void;
 
-  return {
-    endTimeOption,
-    customEndTime,
-    customEndTimeError: "",
-    durationOption,
-    customDuration,
-    customDurationError: "",
-  };
+  // Every queue, and the ones picked (none picked: every queue).
+  queues: string[];
+  selectedQueues: string[];
+  onToggleQueue: (qname: string) => void;
+  onClearQueues: () => void;
+  colorOf: (qname: string) => string;
 }
 
-function MetricsFetchControls(props: Props) {
+const stepButtonSx = {
+  p: 0.25,
+  border: 1,
+  borderColor: "divider",
+  borderRadius: 1,
+} as const;
+
+export default function MetricsFetchControls(props: Props) {
   const { pollInterval } = useSettings();
-  const [state, setState] = React.useState<State>(
-    getInitialState(props.endTimeSec, props.durationSec)
-  );
-  const [timePopoverAnchorElem, setTimePopoverAnchorElem] =
-    React.useState<HTMLButtonElement | null>(null);
+  const { live, endTimeSec, durationSec } = props;
 
-  const [queuePopoverAnchorElem, setQueuePopoverAnchorElem] =
-    React.useState<HTMLButtonElement | null>(null);
-
-  const handleEndTimeOptionChange = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const selectedOpt = (event.target as HTMLInputElement)
-      .value as EndTimeOption;
-    setState((prevState) => ({
-      ...prevState,
-      endTimeOption: selectedOpt,
-      customEndTime: "",
-      customEndTimeError: "",
-    }));
-    switch (selectedOpt) {
-      case "real_time":
-        props.onEndTimeChange(currentUnixtime(), /*isEndTimeFixed=*/ false);
-        break;
-      case "freeze_at_now":
-        props.onEndTimeChange(currentUnixtime(), /*isEndTimeFixed=*/ true);
-        break;
-      case "custom":
-      // No-op
-    }
-  };
-
-  const handleDurationOptionChange = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    const selectedOpt = (event.target as HTMLInputElement)
-      .value as DurationOption;
-    setState((prevState) => ({
-      ...prevState,
-      durationOption: selectedOpt,
-      customDuration: "",
-      customDurationError: "",
-    }));
-    const isEndTimeFixed = state.endTimeOption !== "real_time";
-    switch (selectedOpt) {
-      case "1h":
-        props.onDurationChange(1 * hour, isEndTimeFixed);
-        break;
-      case "6h":
-        props.onDurationChange(6 * hour, isEndTimeFixed);
-        break;
-      case "1d":
-        props.onDurationChange(1 * day, isEndTimeFixed);
-        break;
-      case "8d":
-        props.onDurationChange(8 * day, isEndTimeFixed);
-        break;
-      case "30d":
-        props.onDurationChange(30 * day, isEndTimeFixed);
-        break;
-      case "custom":
-      // No-op
-    }
-  };
-
-  const handleCustomDurationChange = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    event.persist(); // https://reactjs.org/docs/legacy-event-pooling.html
-    setState((prevState) => ({
-      ...prevState,
-      customDuration: event.target.value,
-    }));
-  };
-
-  const handleCustomEndTimeChange = (
-    event: React.ChangeEvent<HTMLInputElement>
-  ) => {
-    event.persist(); // https://reactjs.org/docs/legacy-event-pooling.html
-    setState((prevState) => ({
-      ...prevState,
-      customEndTime: event.target.value,
-    }));
-  };
-
-  const handleCustomDurationKeyDown = (
-    event: React.KeyboardEvent<HTMLInputElement>
-  ) => {
-    if (event.key === "Enter") {
-      try {
-        const d = parseDuration(state.customDuration);
-        setState((prevState) => ({
-          ...prevState,
-          durationOption: "custom",
-          customDurationError: "",
-        }));
-        props.onDurationChange(d, state.endTimeOption !== "real_time");
-      } catch (error) {
-        setState((prevState) => ({
-          ...prevState,
-          customDurationError: "Duration invalid",
-        }));
-      }
-    }
-  };
-
-  const handleCustomEndTimeKeyDown = (
-    event: React.KeyboardEvent<HTMLInputElement>
-  ) => {
-    if (event.key === "Enter") {
-      const timeUsecOrNaN = Date.parse(state.customEndTime);
-      if (isNaN(timeUsecOrNaN)) {
-        setState((prevState) => ({
-          ...prevState,
-          customEndTimeError: "End time invalid",
-        }));
-        return;
-      }
-      setState((prevState) => ({
-        ...prevState,
-        endTimeOption: "custom",
-        customEndTimeError: "",
-      }));
-      props.onEndTimeChange(
-        Math.floor(timeUsecOrNaN / 1000),
-        /* isEndTimeFixed= */ true
-      );
-    }
-  };
-
-  const handleOpenTimePopover = (
-    event: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    setTimePopoverAnchorElem(event.currentTarget);
-  };
-
-  const handleCloseTimePopover = () => {
-    setTimePopoverAnchorElem(null);
-  };
-
-  const handleOpenQueuePopover = (
-    event: React.MouseEvent<HTMLButtonElement>
-  ) => {
-    setQueuePopoverAnchorElem(event.currentTarget);
-  };
-
-  const handleCloseQueuePopover = () => {
-    setQueuePopoverAnchorElem(null);
-  };
-
-  const isTimePopoverOpen = Boolean(timePopoverAnchorElem);
-  const isQueuePopoverOpen = Boolean(queuePopoverAnchorElem);
-
-  // In real time, the window moves to now every poll interval, and the new
-  // window is a new query key, which Query fetches even in a hidden tab. So
-  // the window stands still while the tab is hidden (#5: polling stops when
-  // the tab is hidden) and moves once when it comes back. focusManager is
-  // what Query's own polling uses to tell.
+  // Live, the window moves to now every poll interval, and the new window is
+  // a new query key, which Query fetches even in a hidden tab. So the window
+  // stands still while the tab is hidden (#5: polling stops when the tab is
+  // hidden) and moves once when it comes back. focusManager is what Query's
+  // own polling uses to tell.
   const onEndTimeChangeRef = React.useRef(props.onEndTimeChange);
   React.useEffect(() => {
     onEndTimeChangeRef.current = props.onEndTimeChange;
   });
   React.useEffect(() => {
-    if (state.endTimeOption !== "real_time") {
+    if (!live) {
       return;
     }
     const moveToNow = () =>
@@ -310,376 +110,430 @@ function MetricsFetchControls(props: Props) {
       clearInterval(id);
       unsubscribe();
     };
-  }, [state.endTimeOption, pollInterval]);
+  }, [live, pollInterval]);
 
-  const shiftBy = (deltaSec: number) => {
-    return () => {
-      const now = currentUnixtime();
-      const endTime = props.endTimeSec + deltaSec;
-      if (now <= endTime) {
-        setState((prevState) => ({
-          ...prevState,
-          customEndTime: "",
-          endTimeOption: "real_time",
-        }));
-        props.onEndTimeChange(now, /*isEndTimeFixed=*/ false);
-        return;
-      }
-      setState((prevState) => ({
-        ...prevState,
-        endTimeOption: "custom",
-        customEndTime: new Date(endTime * 1000).toISOString(),
-      }));
-      props.onEndTimeChange(endTime, /*isEndTimeFixed=*/ true);
-    };
+  // A move that reaches now goes live. Within one poll interval of now
+  // counts: a step back and then forward lands where Live was a few seconds
+  // ago, and Live would have moved no further yet.
+  const moveEnd = (deltaSec: number) => {
+    const now = currentUnixtime();
+    const end = endTimeSec + deltaSec;
+    if (end >= now - pollInterval) {
+      props.onEndTimeChange(now, /*isEndTimeFixed=*/ false);
+    } else {
+      props.onEndTimeChange(end, /*isEndTimeFixed=*/ true);
+    }
   };
+  const step = (direction: -1 | 1) => moveEnd(direction * durationSec);
 
+  const preset = durationOptions.find(([, d]) => d === durationSec);
   return (
-    <Box sx={{ display: "flex", alignItems: "center" }}>
-      <Typography variant="caption" color="textPrimary" sx={{ mr: 1 }}>
-        {formatTime(props.endTimeSec)}
-      </Typography>
-      <div>
-        <Button
-          aria-describedby={isTimePopoverOpen ? "time-popover" : undefined}
-          variant="outlined"
-          color="primary"
-          onClick={handleOpenTimePopover}
+    <Box
+      sx={{ display: "flex", alignItems: "center", flexWrap: "wrap", gap: 1.5 }}
+    >
+      <SegmentedControl
+        aria-label="Window"
+        mono
+        options={durationOptions}
+        value={preset ? preset[1] : null}
+        onChange={props.onDurationChange}
+      />
+      <Box sx={{ display: "flex", alignItems: "center", gap: 0.5 }}>
+        <IconButton
           size="small"
-          sx={{ textTransform: "none", fontSize: 12 }}
+          aria-label="Earlier"
+          onClick={() => step(-1)}
+          sx={stepButtonSx}
         >
-          {state.endTimeOption === "real_time" ? "Realtime" : "Historical"}:{" "}
-          {state.durationOption === "custom"
-            ? state.customDuration
-            : state.durationOption}
-        </Button>
-        <Popover
-          id={isTimePopoverOpen ? "time-popover" : undefined}
-          open={isTimePopoverOpen}
-          anchorEl={timePopoverAnchorElem}
-          onClose={handleCloseTimePopover}
-          anchorOrigin={{
-            vertical: "bottom",
-            horizontal: "center",
+          <ChevronLeftIcon sx={{ fontSize: iconSize("lg") }} />
+        </IconButton>
+        <Box
+          sx={{
+            typography: "mono",
+            color: "text.secondary",
+            px: 0.75,
+            minWidth: 220,
+            textAlign: "center",
           }}
-          transformOrigin={{
-            vertical: "top",
-            horizontal: "center",
+        >
+          {formatTime(endTimeSec - durationSec)} →{" "}
+          {live ? "now" : formatTime(endTimeSec)}
+        </Box>
+        <IconButton
+          size="small"
+          aria-label="Later"
+          disabled={live}
+          onClick={() => step(1)}
+          sx={stepButtonSx}
+        >
+          <ChevronRightIcon sx={{ fontSize: iconSize("lg") }} />
+        </IconButton>
+        <Button
+          size="small"
+          variant="outlined"
+          color={live ? "primary" : "inherit"}
+          aria-pressed={live}
+          onClick={() =>
+            !live && props.onEndTimeChange(currentUnixtime(), false)
+          }
+          sx={{
+            ml: 0.5,
+            height: 28,
+            gap: 0.75,
+            borderColor: live ? undefined : "divider",
           }}
         >
           <Box
+            component="span"
             sx={{
-              p: 1,
-              display: "flex",
-              alignItems: "center",
-              justifyContent: "center",
-              borderBottom: 1,
-              borderColor: "divider",
+              width: 6,
+              height: 6,
+              borderRadius: "50%",
+              bgcolor: live ? "accent" : "transparent",
+              border: live ? 0 : 1.5,
+              borderColor: "text.secondary",
             }}
-          >
-            <Box sx={{ ...shiftButtonsSx, mr: 2 }}>
-              <ShiftButton
-                direction="left"
-                text="2h"
-                onClick={shiftBy(-2 * hour)}
-                dense={true}
-              />
-              <ShiftButton
-                direction="left"
-                text="1h"
-                onClick={shiftBy(-1 * hour)}
-                dense={true}
-              />
-              <ShiftButton
-                direction="left"
-                text="30m"
-                onClick={shiftBy(-30 * minute)}
-                dense={true}
-              />
-              <ShiftButton
-                direction="left"
-                text="15m"
-                onClick={shiftBy(-15 * minute)}
-                dense={true}
-              />
-              <ShiftButton
-                direction="left"
-                text="5m"
-                onClick={shiftBy(-5 * minute)}
-                dense={true}
-              />
-            </Box>
-            <Box sx={{ ...shiftButtonsSx, ml: 2 }}>
-              <ShiftButton
-                direction="right"
-                text="5m"
-                onClick={shiftBy(5 * minute)}
-                dense={true}
-              />
-              <ShiftButton
-                direction="right"
-                text="15m"
-                onClick={shiftBy(15 * minute)}
-                dense={true}
-              />
-              <ShiftButton
-                direction="right"
-                text="30m"
-                onClick={shiftBy(30 * minute)}
-                dense={true}
-              />
-              <ShiftButton
-                direction="right"
-                text="1h"
-                onClick={shiftBy(1 * hour)}
-                dense={true}
-              />
-              <ShiftButton
-                direction="right"
-                text="2h"
-                onClick={shiftBy(2 * hour)}
-                dense={true}
-              />
-            </Box>
-          </Box>
-          <Box sx={{ display: "flex", minWidth: 490, p: 2 }}>
-            <Box sx={{ width: "50%" }}>
-              <FormControl
-                component="fieldset"
-                margin="dense"
-                sx={formControlSx}
-              >
-                <FormLabel sx={formLabelSx} component="legend">
-                  End Time
-                </FormLabel>
-                <RadioGroup
-                  aria-label="end_time"
-                  name="end_time"
-                  value={state.endTimeOption}
-                  onChange={handleEndTimeOptionChange}
-                >
-                  <RadioInput value="real_time" label="Real Time" />
-                  <RadioInput value="freeze_at_now" label="Freeze at now" />
-                  <RadioInput value="custom" label="Custom End Time" />
-                </RadioGroup>
-                <Box sx={{ mt: 1 }}>
-                  <TextField
-                    id="custom-endtime"
-                    label="yyyy-mm-dd hh:mm:ssz"
-                    variant="outlined"
-                    size="small"
-                    onChange={handleCustomEndTimeChange}
-                    value={state.customEndTime}
-                    onKeyDown={handleCustomEndTimeKeyDown}
-                    error={state.customEndTimeError !== ""}
-                    helperText={state.customEndTimeError}
-                  />
-                </Box>
-              </FormControl>
-            </Box>
-            <Box sx={{ width: "50%" }}>
-              <FormControl
-                component="fieldset"
-                margin="dense"
-                sx={formControlSx}
-              >
-                <FormLabel sx={formLabelSx} component="legend">
-                  Duration
-                </FormLabel>
-                <RadioGroup
-                  aria-label="duration"
-                  name="duration"
-                  value={state.durationOption}
-                  onChange={handleDurationOptionChange}
-                >
-                  <RadioInput value="1h" label="1h" />
-                  <RadioInput value="6h" label="6h" />
-                  <RadioInput value="1d" label="1 day" />
-                  <RadioInput value="8d" label="8 days" />
-                  <RadioInput value="30d" label="30 days" />
-                  <RadioInput value="custom" label="Custom Duration" />
-                </RadioGroup>
-                <Box sx={{ mt: 1 }}>
-                  <TextField
-                    id="custom-duration"
-                    label="duration"
-                    variant="outlined"
-                    size="small"
-                    onChange={handleCustomDurationChange}
-                    value={state.customDuration}
-                    onKeyDown={handleCustomDurationKeyDown}
-                    error={state.customDurationError !== ""}
-                    helperText={state.customDurationError}
-                  />
-                </Box>
-              </FormControl>
-            </Box>
-          </Box>
-        </Popover>
-      </div>
-      <Box sx={{ ml: 1 }}>
-        <ButtonGroup
-          sx={{ height: 29, position: "relative", top: 1 }}
-          size="small"
-          color="primary"
-          aria-label="shift buttons"
-        >
-          <ShiftButton
-            direction="left"
-            text={
-              state.durationOption === "custom" ? "1h" : state.durationOption
-            }
-            color="primary"
-            onClick={
-              state.durationOption === "custom"
-                ? shiftBy(-1 * hour)
-                : shiftBy(-props.durationSec)
-            }
           />
-          <ShiftButton
-            direction="right"
-            text={
-              state.durationOption === "custom" ? "1h" : state.durationOption
-            }
-            color="primary"
-            onClick={
-              state.durationOption === "custom"
-                ? shiftBy(1 * hour)
-                : shiftBy(props.durationSec)
-            }
-          />
-        </ButtonGroup>
+          Live
+        </Button>
+        <CustomWindow
+          endTimeSec={endTimeSec}
+          durationSec={durationSec}
+          live={live}
+          isPreset={preset !== undefined}
+          moveEnd={moveEnd}
+          onEndTimeChange={props.onEndTimeChange}
+          onDurationChange={props.onDurationChange}
+        />
       </Box>
-      <Box sx={{ ml: 1 }}>
-        <IconButton
-          aria-label="filter"
+      <Box sx={{ flex: 1 }} />
+      <QueueFilter {...props} />
+    </Box>
+  );
+}
+
+interface CustomWindowProps {
+  endTimeSec: number;
+  durationSec: number;
+  live: boolean;
+  isPreset: boolean; // the duration is one of the window buttons
+  moveEnd: (deltaSec: number) => void;
+  onEndTimeChange: (t: number, isEndTimeFixed: boolean) => void;
+  onDurationChange: (d: number) => void;
+}
+
+// CustomWindow is v0.7.2's custom time controls, in a popover: shifts of
+// 5m to 2h either way, a typed end time (or freeze at now), and a typed
+// duration. Its button names a custom duration.
+function CustomWindow(props: CustomWindowProps) {
+  const [anchor, setAnchor] = React.useState<HTMLElement | null>(null);
+  const titleId = React.useId();
+  const custom = props.isPreset ? null : formatDuration(props.durationSec);
+  return (
+    <>
+      <Button
+        size="small"
+        variant="outlined"
+        color="inherit"
+        aria-label={custom ? `Custom window: ${custom}` : "Custom window"}
+        aria-haspopup="dialog"
+        aria-expanded={anchor !== null}
+        startIcon={<TuneIcon />}
+        onClick={(e) => setAnchor(e.currentTarget)}
+        sx={{
+          height: 28,
+          borderColor: custom ? "borderStrong" : "divider",
+          bgcolor: custom ? "background.sunken" : undefined,
+          fontWeight: custom ? 600 : 500,
+          typography: custom ? "mono" : undefined,
+        }}
+      >
+        {custom ?? "Custom"}
+      </Button>
+      <Popover
+        open={anchor !== null}
+        anchorEl={anchor}
+        onClose={() => setAnchor(null)}
+        anchorOrigin={{ vertical: "bottom", horizontal: "left" }}
+        transformOrigin={{ vertical: "top", horizontal: "left" }}
+        slotProps={{
+          paper: {
+            role: "dialog",
+            "aria-labelledby": titleId,
+            variant: "outlined",
+            elevation: 0,
+            sx: { mt: 0.5, p: 2, width: 440 },
+          },
+        }}
+      >
+        <Box component="h2" id={titleId} sx={{ typography: "h3", m: 0, mb: 1.5 }}>
+          Custom window
+        </Box>
+        <CustomWindowForm {...props} />
+      </Popover>
+    </>
+  );
+}
+
+// Mounted while the popover is open, so its fields start from the window
+// on screen each time it opens.
+function CustomWindowForm(props: CustomWindowProps) {
+  const [endText, setEndText] = React.useState(
+    props.live ? "" : localTime(dayjs.unix(props.endTimeSec).toISOString())
+  );
+  const [durationText, setDurationText] = React.useState(
+    formatDuration(props.durationSec)
+  );
+  const [endError, setEndError] = React.useState("");
+  const [durationError, setDurationError] = React.useState("");
+
+  const applyEnd = () => {
+    const t = dayjs(endText.trim());
+    if (!endText.trim() || !t.isValid()) {
+      setEndError("End time invalid");
+      return;
+    }
+    setEndError("");
+    props.onEndTimeChange(t.unix(), /*isEndTimeFixed=*/ true);
+  };
+  const applyDuration = () => {
+    try {
+      props.onDurationChange(parseDuration(durationText));
+      setDurationError("");
+    } catch {
+      setDurationError("Duration invalid");
+    }
+  };
+
+  return (
+    <Box sx={{ display: "flex", flexDirection: "column", gap: 2 }}>
+      <Box>
+        <FieldLabel>Shift the window</FieldLabel>
+        <Box
+          role="group"
+          aria-label="Shift the window"
+          sx={{ display: "flex", alignItems: "center", gap: 0.25 }}
+        >
+          {shiftSteps.map(([label, sec]) => (
+            <ShiftButton
+              key={`back-${label}`}
+              label={label}
+              direction="back"
+              onClick={() => props.moveEnd(-sec)}
+            />
+          ))}
+          <Box sx={{ flex: 1 }} />
+          {[...shiftSteps].reverse().map(([label, sec]) => (
+            <ShiftButton
+              key={`forward-${label}`}
+              label={label}
+              direction="forward"
+              onClick={() => props.moveEnd(sec)}
+            />
+          ))}
+        </Box>
+      </Box>
+      <Box sx={{ display: "flex", gap: 1, alignItems: "flex-start" }}>
+        <TextField
+          label="End time (local)"
+          value={endText}
+          onChange={setEndText}
+          onEnter={applyEnd}
+          placeholder={props.live ? "now (live)" : "YYYY-MM-DD HH:mm:ss"}
+          hint="YYYY-MM-DD HH:mm:ss, then Enter"
+          error={endError}
+        />
+        <Button
           size="small"
-          onClick={handleOpenQueuePopover}
+          variant="outlined"
+          color="inherit"
+          onClick={() =>
+            props.onEndTimeChange(currentUnixtime(), /*isEndTimeFixed=*/ true)
+          }
+          sx={{ mt: 2.5, height: 28, flexShrink: 0, borderColor: "divider" }}
         >
-          <FilterListIcon />
-        </IconButton>
-        <Popover
-          id={isQueuePopoverOpen ? "queue-popover" : undefined}
-          open={isQueuePopoverOpen}
-          anchorEl={queuePopoverAnchorElem}
-          onClose={handleCloseQueuePopover}
-          anchorOrigin={{
-            vertical: "bottom",
-            horizontal: "center",
-          }}
-          transformOrigin={{
-            vertical: "top",
-            horizontal: "center",
-          }}
-        >
-          <FormControl sx={{ p: 2, maxHeight: 400 }}>
-            <FormLabel sx={formLabelSx} component="legend">
-              Queues
-            </FormLabel>
-            <FormGroup>
-              {props.queues.map((qname) => (
-                <FormControlLabel
-                  key={qname}
-                  control={
-                    <Checkbox
-                      size="small"
-                      color="secondary" // MUI v4's default
-                      checked={props.selectedQueues.includes(qname)}
-                      onChange={() => {
-                        if (props.selectedQueues.includes(qname)) {
-                          props.removeQueue(qname);
-                        } else {
-                          props.addQueue(qname);
-                        }
-                      }}
-                      name={qname}
-                      sx={{ p: "6px" }}
-                    />
-                  }
-                  label={qname}
-                  slotProps={formControlLabelSlotProps}
-                />
-              ))}
-            </FormGroup>
-          </FormControl>
-        </Popover>
+          Freeze at now
+        </Button>
+      </Box>
+      <TextField
+        label="Duration"
+        value={durationText}
+        onChange={setDurationText}
+        onEnter={applyDuration}
+        placeholder="90m"
+        hint="45s, 90m or 2h, then Enter"
+        error={durationError}
+      />
+    </Box>
+  );
+}
+
+function FieldLabel({ children, htmlFor }: { children: string; htmlFor?: string }) {
+  return (
+    <Box
+      component={htmlFor ? "label" : "div"}
+      htmlFor={htmlFor}
+      sx={{ display: "block", typography: "caption", color: "text.secondary", mb: 0.5 }}
+    >
+      {children}
+    </Box>
+  );
+}
+
+// A labelled one-line text box that applies on Enter, with a hint under it
+// that turns into the error once the text can't be read.
+function TextField(props: {
+  label: string;
+  value: string;
+  onChange: (v: string) => void;
+  onEnter: () => void;
+  placeholder: string;
+  hint: string;
+  error: string;
+}) {
+  const id = React.useId();
+  return (
+    <Box sx={{ flex: 1, minWidth: 0 }}>
+      <FieldLabel htmlFor={id}>{props.label}</FieldLabel>
+      <InputBase
+        id={id}
+        value={props.value}
+        onChange={(e) => props.onChange(e.target.value)}
+        onKeyDown={(e) => {
+          if (e.key === "Enter") props.onEnter();
+        }}
+        placeholder={props.placeholder}
+        error={props.error !== ""}
+        slotProps={{
+          input: { "aria-describedby": `${id}-hint`, "aria-invalid": props.error !== "" },
+        }}
+        sx={{
+          width: "100%",
+          height: 28,
+          px: 1,
+          border: 1,
+          borderColor: props.error ? "error.main" : "divider",
+          borderRadius: 1,
+          typography: "mono",
+          "& input": { p: 0 },
+        }}
+      />
+      <Box
+        id={`${id}-hint`}
+        sx={{
+          mt: 0.5,
+          typography: "caption",
+          color: props.error ? "error.main" : "text.secondary",
+        }}
+      >
+        {props.error || props.hint}
       </Box>
     </Box>
   );
 }
 
-/****************** Helper functions/components *******************/
+function ShiftButton({
+  label,
+  direction,
+  onClick,
+}: {
+  label: string;
+  direction: "back" | "forward";
+  onClick: () => void;
+}) {
+  const Icon = direction === "back" ? ChevronLeftIcon : ChevronRightIcon;
+  return (
+    <ButtonBase
+      aria-label={`${direction === "back" ? "Back" : "Forward"} ${label}`}
+      onClick={onClick}
+      sx={(theme) => ({
+        height: 24,
+        px: 0.5,
+        typography: "mono",
+        fontSize: microFontSize,
+        color: "text.secondary",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${theme.shell.radius.chip}px`,
+        flexDirection: direction === "back" ? "row" : "row-reverse",
+        "&:hover": { color: "text.primary", borderColor: "borderStrong" },
+      })}
+    >
+      <Icon sx={{ fontSize: iconSize("xs") }} />
+      {label}
+    </ButtonBase>
+  );
+}
+
+function QueueFilter({
+  queues,
+  selectedQueues,
+  onToggleQueue,
+  onClearQueues,
+  colorOf,
+}: Props) {
+  const labelId = React.useId();
+  const none = selectedQueues.length === 0;
+  return (
+    <Box
+      role="group"
+      aria-labelledby={labelId}
+      sx={{ display: "flex", alignItems: "center", gap: 0.5, flexWrap: "wrap" }}
+    >
+      <Box id={labelId} sx={{ typography: "caption", color: "text.secondary", mr: 0.5 }}>
+        Queues
+      </Box>
+      {queues.map((qname) => {
+        const on = selectedQueues.includes(qname);
+        return (
+          <ButtonBase
+            key={qname}
+            aria-pressed={on}
+            onClick={() => onToggleQueue(qname)}
+            sx={(theme) => ({
+              height: 24,
+              px: 1,
+              gap: 0.75,
+              typography: "mono",
+              fontSize: microFontSize,
+              borderRadius: `${theme.shell.radius.chip}px`,
+              border: 1,
+              borderColor: on ? "borderStrong" : "divider",
+              bgcolor: on ? "background.sunken" : "transparent",
+              color: on || none ? "text.primary" : "text.secondary",
+              fontWeight: on ? 600 : 400,
+              "&:hover": { color: "text.primary", borderColor: "borderStrong" },
+            })}
+          >
+            <Box
+              component="span"
+              aria-hidden
+              sx={{
+                width: 10,
+                height: 3,
+                borderRadius: radius("indicator"),
+                backgroundColor: colorOf(qname),
+              }}
+            />
+            {qname}
+          </ButtonBase>
+        );
+      })}
+      {!none && (
+        <Button
+          size="small"
+          color="inherit"
+          aria-label="All queues"
+          onClick={onClearQueues}
+          sx={{ minWidth: 0, typography: "caption", color: "text.secondary" }}
+        >
+          all
+        </Button>
+      )}
+    </Box>
+  );
+}
 
 function formatTime(unixtime: number): string {
-  const tz = new Date(unixtime * 1000)
-    .toLocaleTimeString("en-us", { timeZoneName: "short" })
-    .split(" ")[2];
-  return dayjs.unix(unixtime).format("ddd, DD MMM YYYY HH:mm:ss ") + tz;
+  return dayjs.unix(unixtime).format("MM-DD HH:mm");
 }
-
-interface RadioInputProps {
-  value: string;
-  label: string;
-}
-
-function RadioInput(props: RadioInputProps) {
-  return (
-    <FormControlLabel
-      slotProps={formControlLabelSlotProps}
-      value={props.value}
-      control={
-        // "secondary" is MUI v4's default Radio colour.
-        <Radio size="small" color="secondary" sx={{ py: 0.5, px: 1 }} />
-      }
-      label={props.label}
-    />
-  );
-}
-
-interface ShiftButtonProps extends ButtonProps {
-  text: string;
-  onClick: () => void;
-  direction: "left" | "right";
-  dense?: boolean;
-}
-
-function ShiftButton({
-  text,
-  direction,
-  dense = false,
-  color,
-  ...buttonProps
-}: ShiftButtonProps) {
-  // The arrow overlaps the text a little, more so in the dense buttons.
-  const iconOffset = dense ? "-8px" : "-4px";
-  const iconSx = {
-    mr: direction === "left" ? iconOffset : 0,
-    ml: direction === "right" ? iconOffset : 0,
-    // A coloured button draws its arrow in the button colour; the plain
-    // ones use grey.
-    color: color
-      ? "inherit"
-      : (theme: Theme) => theme.palette.grey[isDarkTheme(theme) ? 200 : 700],
-  };
-  return (
-    <Button
-      {...buttonProps}
-      // "inherit" is MUI v4's default button colour (the text colour); the
-      // MUI 9's default is "primary".
-      color={color ?? "inherit"}
-      size="small"
-      sx={{
-        minWidth: 40,
-        fontWeight: dense ? 400 : 500,
-        fontSize: 12,
-        textTransform: "none",
-      }}
-    >
-      {direction === "left" && <ArrowLeftIcon sx={iconSx} />}
-      {text}
-      {direction === "right" && <ArrowRightIcon sx={iconSx} />}
-    </Button>
-  );
-}
-
-export default MetricsFetchControls;

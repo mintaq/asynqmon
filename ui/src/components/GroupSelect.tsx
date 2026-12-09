@@ -3,17 +3,17 @@ import { flushSync } from "react-dom";
 import Autocomplete, { autocompleteClasses } from "@mui/material/Autocomplete";
 import Box from "@mui/material/Box";
 import TextField from "@mui/material/TextField";
+import { outlinedInputClasses } from "@mui/material/OutlinedInput";
 import useMediaQuery from "@mui/material/useMediaQuery";
 import { useTheme } from "@mui/material/styles";
 import { FixedSizeList, ListChildComponentProps } from "react-window";
 import { GroupInfo } from "../api";
-import { countBadgeSx } from "./tableStyles";
+import { formatCount } from "./queueFormat";
 
 interface Props {
   selected: GroupInfo | null;
   onSelect: (newVal: GroupInfo | null) => void;
   groups: GroupInfo[];
-  error: string;
 }
 
 export default function GroupSelect(props: Props) {
@@ -57,25 +57,60 @@ export default function GroupSelect(props: Props) {
               sx={{
                 display: "flex",
                 justifyContent: "space-between",
+                gap: 2,
                 width: "100%",
+                typography: "mono",
               }}
             >
               <span>{option.group}</span>
-              <Box component="span" sx={[countBadgeSx, { mr: "2px" }]}>
-                {option.size}
+              <Box component="span" sx={{ color: "text.secondary" }}>
+                {formatCount(option.size)}
               </Box>
             </Box>
           </li>
         )}
         renderInput={(params) => (
-          <TextField {...params} label="Select group" variant="outlined" />
+          <TextField
+            {...params}
+            placeholder="Select group"
+            slotProps={{
+              ...params.slotProps,
+              input: {
+                ...params.slotProps.input,
+                startAdornment: (
+                  <>
+                    <Box
+                      component="span"
+                      sx={{ color: "text.secondary", mr: 1 }}
+                    >
+                      group
+                    </Box>
+                    {params.slotProps.input.startAdornment}
+                  </>
+                ),
+              },
+              htmlInput: {
+                ...params.slotProps.htmlInput,
+                "aria-label": "Select group",
+              },
+            }}
+          />
         )}
         slotProps={{ listbox: { component: ListboxComponent } }}
         sx={(theme) => ({
-          width: 300,
+          width: 320,
           [`& .${autocompleteClasses.inputRoot}`]: {
-            borderRadius: `${theme.shell.groupSelectRadius}px`,
-            paddingLeft: "12px !important",
+            height: 30,
+            py: "0 !important",
+            pl: "12px !important",
+            borderRadius: `${theme.shape.borderRadius}px`,
+            typography: "caption",
+          },
+          [`& .${autocompleteClasses.input}`]: {
+            typography: "mono",
+          },
+          [`& .${outlinedInputClasses.notchedOutline}`]: {
+            borderColor: "divider",
           },
         })}
         size="small"
