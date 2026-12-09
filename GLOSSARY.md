@@ -19,3 +19,29 @@ _Avoid_: Token, cookie, auth
 **Read-only mode**:
 A console setting under which the Operator may look but not change any queue or task.
 _Avoid_: View-only, safe mode
+
+## Servers
+
+**Host**:
+The machine or pod that runs one or more Servers.
+_Avoid_: Pod, node, machine
+
+**Server**:
+One asynq process that processes tasks. It runs on one Host and serves one or more queues with a fixed number of Workers.
+_Avoid_: Worker server, instance
+
+**Worker**:
+One slot of a Server, which runs one task at a time.
+_Avoid_: Goroutine, thread
+
+**Capacity**:
+The number of Workers a Server has. The Capacity of a queue on a Host is the sum over the Servers on that Host that serve the queue.
+_Avoid_: Concurrency, size
+
+**Busy**:
+The number of Workers that are running a task.
+_Avoid_: Active workers, in use
+
+**Shared capacity**:
+The Capacity of a Server that serves several queues, which those queues compete for. A queue's Capacity on a Host is then an upper bound, not Workers set aside for it.
+_Avoid_: Shared concurrency
