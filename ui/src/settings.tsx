@@ -28,7 +28,8 @@ export interface Settings {
   // UI theme setting.
   themePreference: ThemePreference;
 
-  // Whether the drawer (i.e. sidebar) is open or not.
+  // Whether v0.7.2's drawer was open. The sidebar no longer collapses, so
+  // nothing reads it; it stays so the saved format doesn't change.
   isDrawerOpen: boolean;
 
   // Number of tasks displayed in task table.

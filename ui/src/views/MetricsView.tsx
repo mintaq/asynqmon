@@ -267,7 +267,7 @@ function ChartRow(props: ChartRowProps) {
           <Box sx={{ ml: "auto", display: "flex", alignItems: "center" }}>
             <WarningIcon
               fontSize="small"
-              sx={{ color: (theme) => theme.shell.metricsWarning, mr: "6px" }}
+              sx={{ color: "warning.main", mr: "6px" }}
             />
             <Typography color="textSecondary">
               Failed to get metrics data: {props.metrics.error}

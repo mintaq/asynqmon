@@ -74,7 +74,7 @@ export default function GroupSelect(props: Props) {
         sx={(theme) => ({
           width: 300,
           [`& .${autocompleteClasses.inputRoot}`]: {
-            borderRadius: `${theme.shell.groupSelectRadius}px`,
+            borderRadius: `${theme.shape.borderRadius}px`,
             paddingLeft: "12px !important",
           },
         })}
