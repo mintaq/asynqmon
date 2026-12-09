@@ -85,15 +85,16 @@ Run the whole checklist in the normal mode. Then run the shorter passes below.
 
 ### `/` Dashboard
 
-- [ ] **Queue Size** chart: one stacked bar per queue, coloured by state
-- [ ] **Tasks Processed** chart: today shows processed and failed counts from the seed run
-- [ ] The **Last 7d** dropdown switches between Today, Last 7d, Last 30d and Last 90d, and the choice survives a reload
-- [ ] The queue table lists 5 queues; `reports` shows State `paused`
-- [ ] Sorting by each column header works in both directions
+- [ ] The totals strip: Total tasks with pending and active, Retry and Archived in their state colours, Processed today with succeeded, Failed today with the error rate
+- [ ] The Queues panel lists 5 queues (`5 · 1 paused`); `reports` has a PAUSED badge and a desaturated, dashed distribution bar; a total row closes the table
+- [ ] Hovering or tabbing to a distribution bar shows every state's count; each segment opens that state's tab (`/queues/<name>?status=<state>`)
+- [ ] Sorting by each column header works in both directions; the sorted header shows its arrow
 - [ ] A queue name opens `/queues/<name>`
-- [ ] Row ⋯ → **Pause** on `low`: State becomes paused. ⋯ → **Resume**: back to run
-- [ ] Row ⋯ → **Delete** on `webhooks` opens a confirmation dialog. Cancel keeps the queue. Confirming fails with an error, because the queue is not empty
-- [ ] Empty `webhooks` (Pending → Delete All, Archived → Delete All), then row ⋯ → **Delete** → confirm: the queue disappears from the table (Reset)
+- [ ] **Pause** on `low`: a PAUSED badge appears. **Resume**: it goes
+- [ ] **Delete** on `webhooks` (not empty) opens a one-button notice; nothing is deleted
+- [ ] Empty `webhooks` (Pending → Delete All, Archived → Delete All), then **Delete** → the dialog focuses Cancel; Cancel keeps the queue; **Delete queue** removes it from the table (Reset)
+- [ ] **Queue size by state** chart: one horizontal stacked bar per queue in the state colours; clicking a bar opens the queue
+- [ ] **Processed / failed per day** chart: today's bar shows the seed run's counts; 7d/30d/90d switch the range, and the choice survives a reload
 
 ### `/queues/:qname` Queue details
 

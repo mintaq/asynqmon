@@ -1,45 +1,31 @@
-import React, { useState } from "react";
+// QueuesOverviewTable is the Dashboard's main element: one dense row per
+// queue (name, state distribution, size, latency, memory, today's processed
+// and failed, error rate, actions) and a total row. Sortable by any column
+// but the distribution, as in v0.7.2.
+import { useState } from "react";
 import { Link } from "react-router";
-import { styled } from "@mui/material/styles";
+import prettyBytes from "pretty-bytes";
 import Box from "@mui/material/Box";
+import IconButton from "@mui/material/IconButton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
-import TableCell from "@mui/material/TableCell";
+import TableCell, { tableCellClasses } from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
 import TableSortLabel from "@mui/material/TableSortLabel";
-import IconButton from "@mui/material/IconButton";
 import Tooltip from "@mui/material/Tooltip";
-import PauseCircleFilledIcon from "@mui/icons-material/PauseCircleFilled";
-import PlayCircleFilledIcon from "@mui/icons-material/PlayCircleFilled";
-import DeleteIcon from "@mui/icons-material/Delete";
-import MoreHorizIcon from "@mui/icons-material/MoreHoriz";
-import DeleteQueueConfirmationDialog from "./DeleteQueueConfirmationDialog";
+import { SxProps, Theme } from "@mui/material/styles";
+import KeyboardArrowDownIcon from "@mui/icons-material/KeyboardArrowDown";
+import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutlineOutlined";
+import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutlineOutlined";
+import DeleteOutlineIcon from "@mui/icons-material/DeleteOutlineOutlined";
 import { Queue } from "../api";
 import { queueDetailsPath } from "../paths";
-import { SortDirection, SortableTableColumn } from "../types/table";
-import prettyBytes from "pretty-bytes";
-import { percentage } from "../utils";
-
-const fixedCellSx = {
-  position: "sticky",
-  zIndex: 1,
-  left: 0,
-  bgcolor: "background.paper",
-} as const;
-
-const QueueLink = styled(Link)(({ theme }) => ({
-  textDecoration: "none",
-  color: theme.palette.text.primary,
-  "&:hover": {
-    textDecoration: "underline",
-  },
-}));
-
-interface QueueWithMetadata extends Queue {
-  requestPending: boolean; // indicates pause/resume/delete request is pending for the queue.
-}
+import { SortDirection } from "../types/table";
+import DeleteQueueConfirmationDialog from "./DeleteQueueConfirmationDialog";
+import StateDistribution from "./shared/StateDistribution";
+import { errorRate, formatCount } from "./queueFormat";
 
 interface Props {
   queues: Queue[];
@@ -52,190 +38,189 @@ interface Props {
   onDeleteClick: (qname: string) => void;
 }
 
-enum SortBy {
-  Queue,
-  State,
-  Size,
-  MemoryUsage,
-  Latency,
-  Processed,
-  Failed,
-  ErrorRate,
+type SortKey =
+  | "queue"
+  | "size"
+  | "latency"
+  | "memory"
+  | "processed"
+  | "failed"
+  | "errorRate";
 
-  None, // no sort support
+// The value each column sorts by. A queue that processed nothing has no
+// error rate and sorts below 0%.
+const sortValue: Record<SortKey, (q: Queue) => number | string> = {
+  queue: (q) => q.queue,
+  size: (q) => q.size,
+  latency: (q) => q.latency_msec,
+  memory: (q) => q.memory_usage_bytes,
+  processed: (q) => q.processed,
+  failed: (q) => q.failed,
+  errorRate: (q) => (q.processed ? q.failed / q.processed : -1),
+};
+
+function compareBy(key: SortKey, dir: SortDirection) {
+  return (q1: Queue, q2: Queue) => {
+    const a = sortValue[key](q1);
+    const b = sortValue[key](q2);
+    const cmp = a < b ? -1 : a > b ? 1 : 0;
+    return dir === SortDirection.Asc ? cmp : -cmp;
+  };
 }
 
-const colConfigs: SortableTableColumn<SortBy>[] = [
-  { label: "Queue", key: "queue", sortBy: SortBy.Queue, align: "left" },
-  { label: "State", key: "state", sortBy: SortBy.State, align: "left" },
-  {
-    label: "Size",
-    key: "size",
-    sortBy: SortBy.Size,
-    align: "right",
-  },
-  {
-    label: "Memory usage",
-    key: "memory_usage",
-    sortBy: SortBy.MemoryUsage,
-    align: "right",
-  },
-  {
-    label: "Latency",
-    key: "latency",
-    sortBy: SortBy.Latency,
-    align: "right",
-  },
-  {
-    label: "Processed",
-    key: "processed",
-    sortBy: SortBy.Processed,
-    align: "right",
-  },
-  { label: "Failed", key: "failed", sortBy: SortBy.Failed, align: "right" },
-  {
-    label: "Error rate",
-    key: "error_rate",
-    sortBy: SortBy.ErrorRate,
-    align: "right",
-  },
-  { label: "Actions", key: "actions", sortBy: SortBy.None, align: "center" },
+// The columns after the distribution: numbers, right-aligned.
+const numberColumns: { key: SortKey; label: string; width: number }[] = [
+  { key: "size", label: "Size", width: 80 },
+  { key: "latency", label: "Latency", width: 104 },
+  { key: "memory", label: "Memory", width: 96 },
+  { key: "processed", label: "Processed", width: 100 },
+  { key: "failed", label: "Failed", width: 80 },
+  { key: "errorRate", label: "Err %", width: 80 },
 ];
 
-// sortQueues takes a array of queues and return a sorted array.
-// It returns a new array and leave the original array untouched.
-function sortQueues(
-  queues: QueueWithMetadata[],
-  cmpFn: (first: QueueWithMetadata, second: QueueWithMetadata) => number
-): QueueWithMetadata[] {
-  let copy = [...queues];
-  copy.sort(cmpFn);
-  return copy;
-}
+// A number cell: mono, right-aligned so the digits line up (as numCellSx in
+// tableStyles.ts, as an object so a cell can add its colour).
+const numSx = {
+  typography: "mono",
+  textAlign: "right",
+  fontVariantNumeric: "tabular-nums",
+} as const;
+
+const totalNumSx = { ...numSx, color: "text.secondary" } as const;
+
+const visuallyHiddenSx = {
+  position: "absolute",
+  width: 1,
+  height: 1,
+  overflow: "hidden",
+  clip: "rect(0 0 0 0)",
+  whiteSpace: "nowrap",
+} as const;
+
+const tableSx: SxProps<Theme> = {
+  minWidth: 960,
+  tableLayout: "fixed",
+  [`& .${tableCellClasses.root}`]: { px: 1.5, py: 0, whiteSpace: "nowrap" },
+  // The total row closes the table: no border under it.
+  "& tbody tr:last-of-type > *": { borderBottom: 0 },
+};
+
+const iconButtonSx = {
+  p: 0.5,
+  color: "text.secondary",
+  "&:hover": { color: "text.primary" },
+} as const;
 
 export default function QueuesOverviewTable(props: Props) {
-  const [sortBy, setSortBy] = useState<SortBy>(SortBy.Queue);
+  // v0.7.2's sort: by queue name at first; clicking the sorted column flips
+  // the direction, clicking another sorts by it in the same direction.
+  const [sortBy, setSortBy] = useState<SortKey>("queue");
   const [sortDir, setSortDir] = useState<SortDirection>(SortDirection.Asc);
-  const [queueToDelete, setQueueToDelete] = useState<QueueWithMetadata | null>(
-    null
+  const [queueToDelete, setQueueToDelete] = useState<Queue | null>(null);
+
+  const sortClick = (key: SortKey) => () => {
+    if (key === sortBy) {
+      setSortDir(
+        sortDir === SortDirection.Asc ? SortDirection.Desc : SortDirection.Asc
+      );
+    } else {
+      setSortBy(key);
+    }
+  };
+  const sortHeader = (key: SortKey, label: string) => (
+    <TableSortLabel
+      active={sortBy === key}
+      direction={sortBy === key ? sortDir : SortDirection.Asc}
+      onClick={sortClick(key)}
+      IconComponent={KeyboardArrowDownIcon}
+      // Only the sorted column shows its arrow, so no header wraps.
+      hideSortIcon
+    >
+      {label}
+    </TableSortLabel>
   );
-  const createSortClickHandler = (sortKey: SortBy) => (e: React.MouseEvent) => {
-    if (sortKey === sortBy) {
-      // Toggle sort direction.
-      const nextSortDir =
-        sortDir === SortDirection.Asc ? SortDirection.Desc : SortDirection.Asc;
-      setSortDir(nextSortDir);
-    } else {
-      // Change the sort key.
-      setSortBy(sortKey);
-    }
-  };
 
-  const cmpFunc = (q1: QueueWithMetadata, q2: QueueWithMetadata): number => {
-    let isQ1Smaller: boolean;
-    switch (sortBy) {
-      case SortBy.Queue:
-        if (q1.queue === q2.queue) return 0;
-        isQ1Smaller = q1.queue < q2.queue;
-        break;
-      case SortBy.State:
-        if (q1.paused === q2.paused) return 0;
-        isQ1Smaller = !q1.paused;
-        break;
-      case SortBy.Size:
-        if (q1.size === q2.size) return 0;
-        isQ1Smaller = q1.size < q2.size;
-        break;
-      case SortBy.MemoryUsage:
-        if (q1.memory_usage_bytes === q2.memory_usage_bytes) return 0;
-        isQ1Smaller = q1.memory_usage_bytes < q2.memory_usage_bytes;
-        break;
-      case SortBy.Latency:
-        if (q1.latency_msec === q2.latency_msec) return 0;
-        isQ1Smaller = q1.latency_msec < q2.latency_msec;
-        break;
-      case SortBy.Processed:
-        if (q1.processed === q2.processed) return 0;
-        isQ1Smaller = q1.processed < q2.processed;
-        break;
-      case SortBy.Failed:
-        if (q1.failed === q2.failed) return 0;
-        isQ1Smaller = q1.failed < q2.failed;
-        break;
-      case SortBy.ErrorRate:
-        const q1ErrorRate = q1.failed / q1.processed;
-        const q2ErrorRate = q2.failed / q2.processed;
-        if (q1ErrorRate === q2ErrorRate) return 0;
-        isQ1Smaller = q1ErrorRate < q2ErrorRate;
-        break;
-      default:
-        // eslint-disable-next-line no-throw-literal
-        throw `Unexpected order by value: ${sortBy}`;
-    }
-    if (sortDir === SortDirection.Asc) {
-      return isQ1Smaller ? -1 : 1;
-    } else {
-      return isQ1Smaller ? 1 : -1;
-    }
-  };
-
-  const handleDialogClose = () => {
-    setQueueToDelete(null);
+  const sorted = [...props.queues].sort(compareBy(sortBy, sortDir));
+  const sum = (f: (q: Queue) => number) =>
+    props.queues.reduce((total, q) => total + f(q), 0);
+  const total = {
+    size: sum((q) => q.size),
+    memory: sum((q) => q.memory_usage_bytes),
+    processed: sum((q) => q.processed),
+    failed: sum((q) => q.failed),
   };
 
   return (
-    <React.Fragment>
+    <>
       <TableContainer>
-        <Table sx={{ minWidth: 650 }} aria-label="queues overview table">
+        <Table aria-label="Queues" sx={tableSx}>
           <TableHead>
             <TableRow>
-              {colConfigs
-                .filter((cfg) => {
-                  // Filter out actions column in readonly mode.
-                  return !window.READ_ONLY || cfg.key !== "actions";
-                })
-                .map((cfg, i) => (
-                  <TableCell
-                    key={cfg.key}
-                    align={cfg.align}
-                    sx={i === 0 ? fixedCellSx : undefined}
-                  >
-                    {cfg.sortBy !== SortBy.None ? (
-                      <TableSortLabel
-                        active={sortBy === cfg.sortBy}
-                        direction={sortDir}
-                        onClick={createSortClickHandler(cfg.sortBy)}
-                      >
-                        {cfg.label}
-                      </TableSortLabel>
-                    ) : (
-                      <div>{cfg.label}</div>
-                    )}
-                  </TableCell>
-                ))}
+              <TableCell
+                sortDirection={sortBy === "queue" ? sortDir : false}
+                sx={{ width: "24%" }}
+              >
+                {sortHeader("queue", "Queue")}
+              </TableCell>
+              <TableCell sx={{ width: "36%" }}>State distribution</TableCell>
+              {numberColumns.map((col) => (
+                <TableCell
+                  key={col.key}
+                  align="right"
+                  sortDirection={sortBy === col.key ? sortDir : false}
+                  sx={{ width: col.width }}
+                >
+                  {sortHeader(col.key, col.label)}
+                </TableCell>
+              ))}
+              {!window.READ_ONLY && (
+                <TableCell sx={{ width: 80 }}>
+                  <Box component="span" sx={visuallyHiddenSx}>
+                    Actions
+                  </Box>
+                </TableCell>
+              )}
             </TableRow>
           </TableHead>
           <TableBody>
-            {sortQueues(
-              props.queues.map((q) => ({
-                ...q,
-                requestPending: props.pendingQueues.includes(q.queue),
-              })),
-              cmpFunc
-            ).map((q) => (
-              <Row
+            {sorted.map((q) => (
+              <QueueRow
                 key={q.queue}
                 queue={q}
+                requestPending={props.pendingQueues.includes(q.queue)}
                 onPauseClick={() => props.onPauseClick(q.queue)}
                 onResumeClick={() => props.onResumeClick(q.queue)}
                 onDeleteClick={() => setQueueToDelete(q)}
               />
             ))}
+            <TableRow>
+              <TableCell
+                component="th"
+                scope="row"
+                sx={{ typography: "caption", color: "text.secondary" }}
+              >
+                Total
+              </TableCell>
+              <TableCell />
+              <TableCell sx={{ ...numSx, fontWeight: 500 }}>
+                {formatCount(total.size)}
+              </TableCell>
+              <TableCell />
+              <TableCell sx={totalNumSx}>{prettyBytes(total.memory)}</TableCell>
+              <TableCell sx={totalNumSx}>
+                {formatCount(total.processed)}
+              </TableCell>
+              <TableCell sx={totalNumSx}>{formatCount(total.failed)}</TableCell>
+              <TableCell sx={totalNumSx}>
+                {errorRate(total.failed, total.processed)}
+              </TableCell>
+              {!window.READ_ONLY && <TableCell />}
+            </TableRow>
           </TableBody>
         </Table>
       </TableContainer>
       <DeleteQueueConfirmationDialog
-        onClose={handleDialogClose}
+        onClose={() => setQueueToDelete(null)}
         queue={queueToDelete}
         requestPending={
           queueToDelete !== null &&
@@ -243,103 +228,143 @@ export default function QueuesOverviewTable(props: Props) {
         }
         onDeleteClick={props.onDeleteClick}
       />
-    </React.Fragment>
+    </>
   );
 }
 
-// The last row has no bottom border.
-const rowSx = {
-  "&:last-child td, &:last-child th": { borderBottomWidth: 0 },
-} as const;
+// PausedBadge marks a paused queue next to its name.
+function PausedBadge() {
+  return (
+    <Box
+      component="span"
+      sx={(theme) => ({
+        display: "inline-flex",
+        alignItems: "center",
+        flexShrink: 0,
+        height: 18,
+        px: 0.75,
+        borderRadius: `${theme.shell.radius.chip}px`,
+        border: 1,
+        borderColor: "borderStrong",
+        color: "text.secondary",
+        fontFamily: theme.typography.fontFamily,
+        fontSize: 11,
+        fontWeight: 600,
+        letterSpacing: "0.04em",
+        textTransform: "uppercase",
+        lineHeight: 1,
+      })}
+    >
+      Paused
+    </Box>
+  );
+}
 
-interface RowProps {
-  queue: QueueWithMetadata;
+interface QueueRowProps {
+  queue: Queue;
+  requestPending: boolean;
   onPauseClick: () => void;
   onResumeClick: () => void;
   onDeleteClick: () => void;
 }
 
-function Row(props: RowProps) {
-  const { queue: q } = props;
-  const [showIcons, setShowIcons] = useState<boolean>(false);
+function QueueRow({
+  queue: q,
+  requestPending,
+  onPauseClick,
+  onResumeClick,
+  onDeleteClick,
+}: QueueRowProps) {
   return (
-    <TableRow key={q.queue} sx={rowSx}>
-      <TableCell
-        component="th"
-        scope="row"
-        sx={{ ...fixedCellSx, fontWeight: 600 }}
-      >
-        <QueueLink to={queueDetailsPath(q.queue)}>{q.queue}</QueueLink>
-      </TableCell>
-      <TableCell>
-        {q.paused ? (
-          <Box component="span" sx={{ color: "error.dark" }}>
-            paused
-          </Box>
-        ) : (
-          <Box component="span" sx={{ color: "success.dark" }}>
-            run
-          </Box>
-        )}
-      </TableCell>
-      <TableCell align="right">{q.size}</TableCell>
-      <TableCell align="right">{prettyBytes(q.memory_usage_bytes)}</TableCell>
-      <TableCell align="right">{q.display_latency}</TableCell>
-      <TableCell align="right">{q.processed}</TableCell>
-      <TableCell align="right">{q.failed}</TableCell>
-      <TableCell align="right">{percentage(q.failed, q.processed)}</TableCell>
-      {!window.READ_ONLY && (
-        <TableCell
-          align="center"
-          onMouseEnter={() => setShowIcons(true)}
-          onMouseLeave={() => setShowIcons(false)}
-        >
+    <TableRow sx={{ "&:hover": { bgcolor: "background.sunken" } }}>
+      <TableCell component="th" scope="row">
+        <Box sx={{ display: "flex", alignItems: "center", gap: 1 }}>
           <Box
+            component={Link}
+            to={queueDetailsPath(q.queue)}
             sx={{
-              display: "flex",
-              justifyContent: "center",
-              minWidth: "100px",
+              typography: "mono",
+              fontSize: (theme) => theme.typography.body1.fontSize,
+              fontWeight: 500,
+              color: "text.primary",
+              textDecoration: "none",
+              overflow: "hidden",
+              textOverflow: "ellipsis",
+              whiteSpace: "nowrap",
+              "&:hover": { color: "primary.main", textDecoration: "underline" },
             }}
           >
-            {showIcons ? (
-              <React.Fragment>
-                {q.paused ? (
-                  <Tooltip title="Resume">
-                    <IconButton
-                      color="secondary"
-                      onClick={props.onResumeClick}
-                      disabled={q.requestPending}
-                      size="small"
-                    >
-                      <PlayCircleFilledIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                ) : (
-                  <Tooltip title="Pause">
-                    <IconButton
-                      color="primary"
-                      onClick={props.onPauseClick}
-                      disabled={q.requestPending}
-                      size="small"
-                    >
-                      <PauseCircleFilledIcon fontSize="small" />
-                    </IconButton>
-                  </Tooltip>
-                )}
-                <Tooltip title="Delete">
+            {q.queue}
+          </Box>
+          {q.paused && <PausedBadge />}
+        </Box>
+      </TableCell>
+      <TableCell>
+        <StateDistribution queue={q} />
+      </TableCell>
+      <TableCell sx={{ ...numSx, fontWeight: 500 }}>
+        {formatCount(q.size)}
+      </TableCell>
+      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+        {q.display_latency}
+      </TableCell>
+      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+        {prettyBytes(q.memory_usage_bytes)}
+      </TableCell>
+      <TableCell sx={numSx}>{formatCount(q.processed)}</TableCell>
+      <TableCell
+        sx={{ ...numSx, color: q.failed ? "error.main" : "text.secondary" }}
+      >
+        {formatCount(q.failed)}
+      </TableCell>
+      <TableCell sx={{ ...numSx, color: "text.secondary" }}>
+        {errorRate(q.failed, q.processed)}
+      </TableCell>
+      {!window.READ_ONLY && (
+        <TableCell align="right">
+          <Box sx={{ display: "flex", justifyContent: "flex-end", gap: 0.25 }}>
+            {q.paused ? (
+              <Tooltip title="Resume">
+                <span>
                   <IconButton
-                    onClick={props.onDeleteClick}
                     size="small"
+                    aria-label={`Resume queue ${q.queue}`}
+                    onClick={onResumeClick}
+                    disabled={requestPending}
+                    sx={iconButtonSx}
                   >
-                    <DeleteIcon fontSize="small" />
+                    <PlayCircleOutlineIcon sx={{ fontSize: 17 }} />
                   </IconButton>
-                </Tooltip>
-              </React.Fragment>
+                </span>
+              </Tooltip>
             ) : (
-              <IconButton size="small">
-                <MoreHorizIcon fontSize="small" />
-              </IconButton>
+              <Tooltip title="Pause">
+                <span>
+                  <IconButton
+                    size="small"
+                    aria-label={`Pause queue ${q.queue}`}
+                    onClick={onPauseClick}
+                    disabled={requestPending}
+                    sx={iconButtonSx}
+                  >
+                    <PauseCircleOutlineIcon sx={{ fontSize: 17 }} />
+                  </IconButton>
+                </span>
+              </Tooltip>
             )}
+            <Tooltip title="Delete">
+              <span>
+                <IconButton
+                  size="small"
+                  aria-label={`Delete queue ${q.queue}`}
+                  onClick={onDeleteClick}
+                  disabled={requestPending}
+                  sx={{ ...iconButtonSx, "&:hover": { color: "error.main" } }}
+                >
+                  <DeleteOutlineIcon sx={{ fontSize: 17 }} />
+                </IconButton>
+              </span>
+            </Tooltip>
           </Box>
         </TableCell>
       )}
