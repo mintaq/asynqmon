@@ -44,7 +44,7 @@ yarn vitest run src/path/to/file.test.ts # one test file
 
 ## Manual testing
 
-UI unit tests (`ui/src/**/*.test.{ts,tsx}`, Vitest in jsdom with Testing Library, set up in `vite.config.mts` and `src/setupTests.ts`) cover hooks, providers and views with `api.ts` mocked; they never reach the Go server, and nothing in them is bundled. A UI change is still checked by hand against seeded data, using `docs/manual-testing.md` (every route and action, read-only mode, with and without Prometheus). The result is compared with the v0.7.2 screenshots in `docs/screenshots/baseline/`.
+UI unit tests (`ui/src/**/*.test.{ts,tsx}`, Vitest in jsdom with Testing Library, set up in `vite.config.mts` and `src/setupTests.ts`) cover hooks, providers and views with `api.ts` mocked; they never reach the Go server, and nothing in them is bundled. A UI change is still checked by hand against seeded data, using `docs/manual-testing.md` (every route and action, read-only mode, with and without Prometheus). The result is compared with the screenshots of the redesigned UI in `docs/screenshots/v0.8.4/`; `docs/screenshots/baseline/` keeps v0.7.2's UI, unchanged.
 
 ```bash
 go run ./tools/seed --redis-db 2     # deletes asynq:* in DB 2, seeds, keeps running; Ctrl-C, then rerun to reset
