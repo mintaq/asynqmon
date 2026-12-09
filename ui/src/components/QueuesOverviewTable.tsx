@@ -24,10 +24,11 @@ import { Queue } from "../api";
 import { queueDetailsPath } from "../paths";
 import { SortDirection } from "../types/table";
 import DeleteQueueConfirmationDialog from "./DeleteQueueConfirmationDialog";
+import PausedBadge from "./shared/PausedBadge";
 import StateDistribution from "./shared/StateDistribution";
 import { errorRate, formatCount } from "./queueFormat";
 import { numCellSx } from "./tableStyles";
-import { iconSize, microFontSize } from "../theme";
+import { iconSize } from "../theme";
 
 interface Props {
   queues: Queue[];
@@ -223,34 +224,6 @@ export default function QueuesOverviewTable(props: Props) {
         onDeleteClick={props.onDeleteClick}
       />
     </>
-  );
-}
-
-// PausedBadge marks a paused queue next to its name.
-function PausedBadge() {
-  return (
-    <Box
-      component="span"
-      sx={(theme) => ({
-        display: "inline-flex",
-        alignItems: "center",
-        flexShrink: 0,
-        height: 18,
-        px: 0.75,
-        borderRadius: `${theme.shell.radius.chip}px`,
-        border: 1,
-        borderColor: "borderStrong",
-        color: "text.secondary",
-        fontFamily: theme.typography.fontFamily,
-        fontSize: microFontSize,
-        fontWeight: 600,
-        letterSpacing: "0.04em",
-        textTransform: "uppercase",
-        lineHeight: 1,
-      })}
-    >
-      Paused
-    </Box>
   );
 }
 

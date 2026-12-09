@@ -1,22 +1,14 @@
-import { ReactNode, useEffect, useRef, useState } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { ReactNode, useEffect, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
 import Box from "@mui/material/Box";
 import Skeleton from "@mui/material/Skeleton";
 import ToggleButton, { toggleButtonClasses } from "@mui/material/ToggleButton";
 import ToggleButtonGroup from "@mui/material/ToggleButtonGroup";
 import ErrorOutlineIcon from "@mui/icons-material/ErrorOutlineOutlined";
-import {
-  DailyStat,
-  deleteQueue,
-  listQueueStats,
-  Queue,
-  pauseQueue,
-  resumeQueue,
-} from "../api";
+import { DailyStat, listQueueStats, Queue } from "../api";
 import { queryKeys } from "../queryKeys";
-import { invalidateQueue } from "../queryClient";
-import { useNotify } from "../notifications";
-import { logRequestError, toErrorString } from "../utils";
+import { toErrorString } from "../utils";
+import { useQueueActions } from "../hooks/queueActions";
 import { DailyStatsKey, useSettings, useUpdateSettings } from "../settings";
 import QueueSizeChart from "../components/QueueSizeChart";
 import QueuesOverviewTable from "../components/QueuesOverviewTable";
@@ -69,56 +61,6 @@ function isSameUTCDate(ts1: string, ts2: string): boolean {
     d1.getUTCMonth() === d2.getUTCMonth() &&
     d1.getUTCFullYear() === d2.getUTCFullYear()
   );
-}
-
-type QueueAction = "pause" | "resume" | "delete";
-
-const queueActions: Record<
-  QueueAction,
-  { run: (qname: string) => Promise<void>; done: string }
-> = {
-  pause: { run: pauseQueue, done: "paused" },
-  resume: { run: resumeQueue, done: "resumed" },
-  delete: { run: deleteQueue, done: "deleted" },
-};
-
-// useQueueActions runs pause, resume and delete on a queue. pendingQueues
-// lists the queues with a request in flight, from the click until the queue
-// list has been refetched, so their buttons can't fire twice.
-function useQueueActions() {
-  const notify = useNotify();
-  const [pendingQueues, setPendingQueues] = useState<string[]>([]);
-  const mutation = useMutation({
-    mutationFn: ({ action, qname }: { action: QueueAction; qname: string }) =>
-      queueActions[action].run(qname),
-    onMutate: ({ qname }) => {
-      setPendingQueues((qs) => [...qs, qname]);
-    },
-    onSuccess: (_data, { action, qname }) => {
-      notify(`Queue "${qname}" ${queueActions[action].done}`);
-      // Returned, so the queue stays pending until the list shows the change.
-      return invalidateQueue(qname);
-    },
-    onError: (error, { action, qname }) => {
-      logRequestError(`${action} queue ${qname}`, error);
-      notify(`Could not ${action} queue "${qname}": ${toErrorString(error)}`, {
-        error: true,
-      });
-    },
-    onSettled: (_data, _error, { qname }) => {
-      setPendingQueues((qs) => qs.filter((q) => q !== qname));
-    },
-  });
-  const run = (action: QueueAction) => (qname: string) => {
-    if (pendingQueues.includes(qname)) return;
-    mutation.mutate({ action, qname });
-  };
-  return {
-    pendingQueues,
-    pause: run("pause"),
-    resume: run("resume"),
-    remove: run("delete"),
-  };
 }
 
 // The day ranges of the processed chart, as saved in Settings.

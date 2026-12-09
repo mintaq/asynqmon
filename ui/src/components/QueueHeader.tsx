@@ -4,21 +4,20 @@
 // that says what pausing means.
 import { ReactNode } from "react";
 import { Link } from "react-router";
-import { useMutation } from "@tanstack/react-query";
 import prettyBytes from "pretty-bytes";
 import Box from "@mui/material/Box";
 import Button from "@mui/material/Button";
 import Skeleton from "@mui/material/Skeleton";
 import PauseCircleOutlineIcon from "@mui/icons-material/PauseCircleOutlineOutlined";
 import PlayCircleOutlineIcon from "@mui/icons-material/PlayCircleOutlineOutlined";
-import { pauseQueue, Queue, resumeQueue } from "../api";
+import { Queue } from "../api";
+import { useQueueActions } from "../hooks/queueActions";
 import { useQueueInfo } from "../hooks/queueQueries";
-import { useNotify } from "../notifications";
 import { paths } from "../paths";
-import { invalidateQueue } from "../queryClient";
-import { logRequestError, toErrorString } from "../utils";
+import { toErrorString } from "../utils";
+import PausedBadge from "./shared/PausedBadge";
 import { errorRate, formatCount as num } from "./queueFormat";
-import { iconSize, microFontSize } from "../theme";
+import { iconSize } from "../theme";
 
 function Breadcrumb({ qname }: { qname: string }) {
   return (
@@ -43,32 +42,6 @@ function Breadcrumb({ qname }: { qname: string }) {
       <Box component="span" aria-current="page" sx={{ typography: "mono" }}>
         {qname}
       </Box>
-    </Box>
-  );
-}
-
-function PausedBadge() {
-  return (
-    <Box
-      component="span"
-      sx={(theme) => ({
-        display: "inline-flex",
-        alignItems: "center",
-        height: 18,
-        px: 0.75,
-        borderRadius: `${theme.shell.radius.chip}px`,
-        border: 1,
-        borderColor: "borderStrong",
-        color: "text.secondary",
-        fontFamily: theme.typography.fontFamily,
-        fontSize: microFontSize,
-        fontWeight: 600,
-        letterSpacing: "0.04em",
-        textTransform: "uppercase",
-        lineHeight: 1,
-      })}
-    >
-      Paused
     </Box>
   );
 }
@@ -123,31 +96,9 @@ function Stats({ queue }: { queue: Queue }) {
   );
 }
 
-// usePauseToggle pauses or resumes the queue. Like the Dashboard's queue
-// actions, it stays pending until the queue list has been refetched, so the
-// button never shows the old state as clickable.
-function usePauseToggle(qname: string) {
-  const notify = useNotify();
-  return useMutation({
-    mutationFn: (pause: boolean) =>
-      pause ? pauseQueue(qname) : resumeQueue(qname),
-    onSuccess: (_data, pause) => {
-      notify(`Queue "${qname}" ${pause ? "paused" : "resumed"}`);
-      return invalidateQueue(qname);
-    },
-    onError: (error, pause) => {
-      const action = pause ? "pause" : "resume";
-      logRequestError(`${action} queue ${qname}`, error);
-      notify(`Could not ${action} queue "${qname}": ${toErrorString(error)}`, {
-        error: true,
-      });
-    },
-  });
-}
-
 export default function QueueHeader({ qname }: { qname: string }) {
   const { data: queue, isPending, error } = useQueueInfo(qname);
-  const toggle = usePauseToggle(qname);
+  const actions = useQueueActions();
 
   let statsLine: ReactNode;
   if (queue) {
@@ -202,11 +153,13 @@ export default function QueueHeader({ qname }: { qname: string }) {
             variant="outlined"
             color="inherit"
             size="small"
-            disabled={toggle.isPending}
+            disabled={actions.pendingQueues.includes(qname)}
             startIcon={
               queue.paused ? <PlayCircleOutlineIcon /> : <PauseCircleOutlineIcon />
             }
-            onClick={() => toggle.mutate(!queue.paused)}
+            onClick={() =>
+              queue.paused ? actions.resume(qname) : actions.pause(qname)
+            }
             sx={{ borderColor: "divider", flexShrink: 0 }}
           >
             {queue.paused ? "Resume queue" : "Pause queue"}
