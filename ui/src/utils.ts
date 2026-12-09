@@ -1,4 +1,5 @@
 import { AxiosError } from "axios";
+import dayjs from "dayjs";
 
 // toErrorStringWithHttpStatus returns a string representaion of axios error with HTTP status.
 export function toErrorStringWithHttpStatus(error: AxiosError<string>): string {
@@ -154,4 +155,11 @@ export function parseDuration(s: string): number {
     default:
       throw new Error("invalid duration unit");
   }
+}
+
+// localTime formats a timestamp as a date and time in the browser's time
+// zone ("2026-12-09 10:30:00"). Next to it the UI says "local", as opposed to
+// a cron spec's "cron time" (the scheduler's time zone).
+export function localTime(timestamp: string): string {
+  return dayjs(timestamp).format("YYYY-MM-DD HH:mm:ss");
 }

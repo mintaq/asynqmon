@@ -1,285 +1,347 @@
-import React, { useState } from "react";
+// The scheduler entries, soonest next enqueue first. A row opens in place to
+// the entry's definition and its enqueue history; which entry is open is the
+// caller's (SchedulersView keeps it in ?entry=).
+import { Fragment, MouseEvent, ReactNode } from "react";
 import Box from "@mui/material/Box";
-import IconButton from "@mui/material/IconButton";
+import Skeleton from "@mui/material/Skeleton";
 import Table from "@mui/material/Table";
 import TableBody from "@mui/material/TableBody";
 import TableCell from "@mui/material/TableCell";
 import TableContainer from "@mui/material/TableContainer";
 import TableHead from "@mui/material/TableHead";
 import TableRow from "@mui/material/TableRow";
-import TableSortLabel from "@mui/material/TableSortLabel";
-import Modal from "@mui/material/Modal";
-import Typography from "@mui/material/Typography";
 import Tooltip from "@mui/material/Tooltip";
-import HistoryIcon from "@mui/icons-material/History";
-import Alert from "@mui/material/Alert";
-import AlertTitle from "@mui/material/AlertTitle";
-import { SortDirection, SortableTableColumn } from "../types/table";
-import SyntaxHighlighter from "./SyntaxHighlighter";
 import { SchedulerEntry } from "../api";
-import { timeAgo, durationBefore, prettifyPayload } from "../utils";
+import { describeCronSpec } from "../cronSpec";
+import {
+  durationBefore,
+  localTime,
+  prettifyPayload,
+  timeAgo,
+  uuidPrefix,
+} from "../utils";
+import { Panel } from "./shared/Panel";
+import Mono from "./shared/Mono";
 import SchedulerEnqueueEventsTable from "./SchedulerEnqueueEventsTable";
-import { borderlessRowSx } from "./tableStyles";
+import {
+  ExpandedRow,
+  ExpandToggle,
+  SectionLabel,
+  TableMessage,
+  expandableRowSx,
+  toggleCellSx,
+} from "./ExpandableRow";
 
-const fixedCellSx = {
-  position: "sticky",
-  zIndex: 1,
-  left: 0,
-  bgcolor: "background.paper",
+const COLUMNS = 8;
+
+// A spec runs in the scheduler's time zone; a date and time the UI writes
+// out is in the browser's.
+const CRON_TIME_HINT = "cron time: the scheduler's time zone";
+
+const monoCellSx = { typography: "mono", whiteSpace: "nowrap" } as const;
+const mutedMonoCellSx = { ...monoCellSx, color: "text.secondary" } as const;
+const ellipsisCellSx = {
+  ...mutedMonoCellSx,
+  maxWidth: 0,
+  overflow: "hidden",
+  textOverflow: "ellipsis",
 } as const;
 
-enum SortBy {
-  EntryId,
-  Spec,
-  Type,
-  Payload,
-  Options,
-  NextEnqueue,
-  PrevEnqueue,
-
-  None,
-}
-
-const colConfigs: SortableTableColumn<SortBy>[] = [
-  {
-    label: "Entry ID",
-    key: "entry_id",
-    sortBy: SortBy.EntryId,
-    align: "left",
-  },
-  {
-    label: "Spec",
-    key: "spec",
-    sortBy: SortBy.Spec,
-    align: "left",
-  },
-  {
-    label: "Type",
-    key: "type",
-    sortBy: SortBy.Type,
-    align: "left",
-  },
-  {
-    label: "Payload",
-    key: "task_payload",
-    sortBy: SortBy.Payload,
-    align: "left",
-  },
-  {
-    label: "Options",
-    key: "options",
-    sortBy: SortBy.Options,
-    align: "left",
-  },
-  {
-    label: "Next Enqueue",
-    key: "next_enqueue",
-    sortBy: SortBy.NextEnqueue,
-    align: "left",
-  },
-  {
-    label: "Prev Enqueue",
-    key: "prev_enqueue",
-    sortBy: SortBy.PrevEnqueue,
-    align: "left",
-  },
-  {
-    label: "",
-    key: "show_history",
-    sortBy: SortBy.None,
-    align: "left",
-  },
-];
-
-// sortEntries takes a array of entries and return a sorted array.
-// It returns a new array and leave the original array untouched.
-function sortEntries(
-  entries: SchedulerEntry[],
-  cmpFn: (first: SchedulerEntry, second: SchedulerEntry) => number
-): SchedulerEntry[] {
-  let copy = [...entries];
-  copy.sort(cmpFn);
-  return copy;
-}
-
-interface Props {
-  entries: SchedulerEntry[];
-}
-
-export default function SchedulerEntriesTable(props: Props) {
-  const [sortBy, setSortBy] = useState<SortBy>(SortBy.EntryId);
-  const [sortDir, setSortDir] = useState<SortDirection>(SortDirection.Asc);
-  const [activeEntryId, setActiveEntryId] = useState<string>("");
-
-  const createSortClickHandler = (sortKey: SortBy) => (e: React.MouseEvent) => {
-    if (sortKey === sortBy) {
-      // Toggle sort direction.
-      const nextSortDir =
-        sortDir === SortDirection.Asc ? SortDirection.Desc : SortDirection.Asc;
-      setSortDir(nextSortDir);
-    } else {
-      // Change the sort key.
-      setSortBy(sortKey);
-    }
-  };
-
-  const cmpFunc = (e1: SchedulerEntry, e2: SchedulerEntry): number => {
-    let isE1Smaller: boolean;
-    switch (sortBy) {
-      case SortBy.EntryId:
-        if (e1.id === e2.id) return 0;
-        isE1Smaller = e1.id < e2.id;
-        break;
-      case SortBy.Spec:
-        if (e1.spec === e2.spec) return 0;
-        isE1Smaller = e1.spec < e2.spec;
-        break;
-      case SortBy.Type:
-        if (e1.task_type === e2.task_type) return 0;
-        isE1Smaller = e1.task_type < e2.task_type;
-        break;
-      case SortBy.Payload:
-        if (e1.task_payload === e2.task_payload) return 0;
-        isE1Smaller = e1.task_payload < e2.task_payload;
-        break;
-      case SortBy.Options:
-        if (e1.options === e2.options) return 0;
-        isE1Smaller = e1.options < e2.options;
-        break;
-      case SortBy.NextEnqueue:
-        if (e1.next_enqueue_at === e2.next_enqueue_at) return 0;
-        isE1Smaller = e1.next_enqueue_at < e2.next_enqueue_at;
-        break;
-      case SortBy.PrevEnqueue:
-        const e1PrevEnqueueAt = e1.prev_enqueue_at || "";
-        const e2PrevEnqueueAt = e2.prev_enqueue_at || "";
-        if (e1PrevEnqueueAt === e2PrevEnqueueAt) return 0;
-        isE1Smaller = e1PrevEnqueueAt < e2PrevEnqueueAt;
-        break;
-      default:
-        // eslint-disable-next-line no-throw-literal
-        throw `Unexpected order by value: ${sortBy}`;
-    }
-    if (sortDir === SortDirection.Asc) {
-      return isE1Smaller ? -1 : 1;
-    } else {
-      return isE1Smaller ? 1 : -1;
-    }
-  };
-
-  if (props.entries.length === 0) {
-    return (
-      <Alert severity="info">
-        <AlertTitle>Info</AlertTitle>
-        No entries found at this time.
-      </Alert>
-    );
-  }
-
-  return (
-    <>
-      <TableContainer>
-        <Table sx={{ minWidth: 650 }} aria-label="scheduler entries table">
-          <TableHead>
-            <TableRow>
-              {colConfigs.map((cfg, i) => (
-                <TableCell
-                  key={cfg.key}
-                  align={cfg.align}
-                  sx={i === 0 ? fixedCellSx : undefined}
-                >
-                  <TableSortLabel
-                    active={cfg.sortBy === sortBy}
-                    direction={sortDir}
-                    onClick={createSortClickHandler(cfg.sortBy)}
-                  >
-                    {cfg.label}
-                  </TableSortLabel>
-                </TableCell>
-              ))}
-            </TableRow>
-          </TableHead>
-          <TableBody>
-            {sortEntries(props.entries, cmpFunc).map((entry, idx) => (
-              <Row
-                key={entry.id}
-                entry={entry}
-                isLastRow={idx === props.entries.length - 1}
-                onShowHistoryClick={() => setActiveEntryId(entry.id)}
-              />
-            ))}
-          </TableBody>
-        </Table>
-        <Modal
-          open={activeEntryId !== ""}
-          onClose={() => setActiveEntryId("")}
-          sx={{
-            display: "flex",
-            alignItems: "center",
-            justifyContent: "center",
-          }}
-        >
-          <Box
-            sx={{
-              bgcolor: "background.paper",
-              p: 2,
-              width: "540px",
-              outline: "none",
-              borderRadius: 1,
-            }}
-          >
-            <Typography variant="h6" gutterBottom color="textPrimary">
-              Recent History
-            </Typography>
-            <SchedulerEnqueueEventsTable entryId={activeEntryId} />
-          </Box>
-        </Modal>
-      </TableContainer>
-    </>
+export function sortByNextEnqueue(entries: SchedulerEntry[]): SchedulerEntry[] {
+  return [...entries].sort(
+    (e1, e2) =>
+      Date.parse(e1.next_enqueue_at) - Date.parse(e2.next_enqueue_at) ||
+      e1.id.localeCompare(e2.id)
   );
 }
 
-interface RowProps {
-  entry: SchedulerEntry;
-  isLastRow: boolean;
-  onShowHistoryClick: () => void;
+// TimeTag is the small "cron time" or "local" label after a time.
+function TimeTag({ children }: { children: ReactNode }) {
+  return (
+    <Box
+      component="span"
+      sx={(theme) => ({
+        typography: "caption",
+        color: "text.secondary",
+        border: 1,
+        borderColor: "divider",
+        borderRadius: `${theme.shell.radius.chip}px`,
+        px: 0.5,
+        ml: 0.75,
+        whiteSpace: "nowrap",
+      })}
+    >
+      {children}
+    </Box>
+  );
 }
 
-function Row(props: RowProps) {
-  const { entry, isLastRow } = props;
-  const cellSx = isLastRow ? { border: "none" } : undefined;
+// SpecWords is a spec's description in words, after the spec.
+function SpecWords({ spec }: { spec: string }) {
+  const words = describeCronSpec(spec);
+  if (!words) return null;
   return (
-    <TableRow sx={borderlessRowSx}>
-      <TableCell component="th" scope="row" sx={cellSx}>
-        {entry.id}
-      </TableCell>
-      <TableCell sx={cellSx}>{entry.spec}</TableCell>
-      <TableCell sx={cellSx}>{entry.task_type}</TableCell>
-      <TableCell sx={cellSx}>
-        <SyntaxHighlighter language="json">
+    <Box
+      component="span"
+      sx={{ typography: "caption", color: "text.secondary", ml: 1 }}
+    >
+      {words}
+    </Box>
+  );
+}
+
+function Definition({ entry }: { entry: SchedulerEntry }) {
+  const fields: [string, ReactNode][] = [
+    ["Entry ID", <Mono>{entry.id}</Mono>],
+    [
+      "Spec",
+      <>
+        <Mono>{entry.spec}</Mono>
+        <SpecWords spec={entry.spec} />
+        <TimeTag>cron time</TimeTag>
+      </>,
+    ],
+    [
+      "Options",
+      entry.options.length > 0 ? (
+        <Mono>{entry.options.join(", ")}</Mono>
+      ) : (
+        <Box component="span" sx={{ color: "text.secondary" }}>
+          none
+        </Box>
+      ),
+    ],
+    [
+      "Next enqueue",
+      <>
+        <Mono>{localTime(entry.next_enqueue_at)}</Mono>
+        <TimeTag>local</TimeTag>{" "}
+        <Box component="span" sx={{ color: "text.secondary", ml: 0.5 }}>
+          {durationBefore(entry.next_enqueue_at)}
+        </Box>
+      </>,
+    ],
+    [
+      "Prev enqueue",
+      entry.prev_enqueue_at ? (
+        <>
+          <Mono>{localTime(entry.prev_enqueue_at)}</Mono>
+          <TimeTag>local</TimeTag>{" "}
+          <Box component="span" sx={{ color: "text.secondary", ml: 0.5 }}>
+            {timeAgo(entry.prev_enqueue_at)}
+          </Box>
+        </>
+      ) : (
+        <Box component="span" sx={{ color: "text.secondary" }}>
+          never
+        </Box>
+      ),
+    ],
+  ];
+  return (
+    <Box component="section" aria-label={`Definition of ${entry.task_type}`}>
+      <SectionLabel>Definition</SectionLabel>
+      <Panel>
+        <Box
+          component="dl"
+          sx={(theme) => ({
+            m: 0,
+            px: 1.5,
+            py: 0.5,
+            typography: "caption",
+            display: "grid",
+            gridTemplateColumns: "104px minmax(0, 1fr)",
+            gridAutoRows: `minmax(${theme.shell.density.kvRow}px, auto)`,
+            alignItems: "center",
+            columnGap: 1.5,
+          })}
+        >
+          {fields.map(([label, value]) => (
+            <Fragment key={label}>
+              <Box component="dt" sx={{ color: "text.secondary" }}>
+                {label}
+              </Box>
+              <Box component="dd" sx={{ m: 0, overflowWrap: "anywhere" }}>
+                {value}
+              </Box>
+            </Fragment>
+          ))}
+        </Box>
+        <Box
+          component="pre"
+          aria-label="Payload"
+          sx={{
+            m: 0,
+            px: 1.5,
+            py: 1.25,
+            borderTop: 1,
+            borderColor: "divider",
+            typography: "mono",
+            lineHeight: 1.6,
+            whiteSpace: "pre-wrap",
+            wordBreak: "break-word",
+            maxHeight: 220,
+            overflow: "auto",
+          }}
+        >
           {prettifyPayload(entry.task_payload)}
-        </SyntaxHighlighter>
-      </TableCell>
-      <TableCell sx={cellSx}>
-        <SyntaxHighlighter language="go">
-          {entry.options.length > 0 ? entry.options.join(", ") : "No options"}
-        </SyntaxHighlighter>
-      </TableCell>
-      <TableCell sx={cellSx}>{durationBefore(entry.next_enqueue_at)}</TableCell>
-      <TableCell sx={cellSx}>
-        {entry.prev_enqueue_at ? timeAgo(entry.prev_enqueue_at) : "N/A"}
-      </TableCell>
-      <TableCell>
-        <Tooltip title="See History">
-          <IconButton
-            aria-label="expand row"
-            size="small"
-            onClick={props.onShowHistoryClick}
+        </Box>
+      </Panel>
+    </Box>
+  );
+}
+
+function EntryRow({
+  entry,
+  open,
+  onToggle,
+}: {
+  entry: SchedulerEntry;
+  open: boolean;
+  onToggle: () => void;
+}) {
+  const onRowClick = (e: MouseEvent) => {
+    if ((e.target as HTMLElement).closest("a, button")) return;
+    onToggle();
+  };
+  return (
+    <Fragment>
+      <TableRow sx={expandableRowSx(open)} onClick={onRowClick}>
+        <TableCell sx={toggleCellSx}>
+          <ExpandToggle
+            open={open}
+            label={`${open ? "Hide" : "Show"} enqueue history of ${entry.task_type}`}
+            onToggle={onToggle}
+          />
+        </TableCell>
+        <TableCell sx={{ ...monoCellSx, fontWeight: 500 }} title={entry.id}>
+          {uuidPrefix(entry.id)}
+        </TableCell>
+        <TableCell sx={{ whiteSpace: "nowrap" }}>
+          <Tooltip title={CRON_TIME_HINT} describeChild>
+            <Box component="span" sx={{ typography: "mono" }}>
+              {entry.spec}
+            </Box>
+          </Tooltip>
+          <SpecWords spec={entry.spec} />
+        </TableCell>
+        <TableCell sx={monoCellSx}>{entry.task_type}</TableCell>
+        <TableCell sx={{ ...ellipsisCellSx, width: "30%" }}>
+          {entry.task_payload}
+        </TableCell>
+        <TableCell sx={{ ...ellipsisCellSx, width: "15%" }}>
+          {entry.options.length > 0 ? entry.options.join(", ") : "—"}
+        </TableCell>
+        <TableCell sx={monoCellSx}>
+          <Tooltip title={`${localTime(entry.next_enqueue_at)} local`} describeChild>
+            <span>{durationBefore(entry.next_enqueue_at)}</span>
+          </Tooltip>
+        </TableCell>
+        <TableCell sx={mutedMonoCellSx}>
+          {entry.prev_enqueue_at ? (
+            <Tooltip title={`${localTime(entry.prev_enqueue_at)} local`} describeChild>
+              <span>{timeAgo(entry.prev_enqueue_at)}</span>
+            </Tooltip>
+          ) : (
+            "never"
+          )}
+        </TableCell>
+      </TableRow>
+      {open && (
+        <ExpandedRow colSpan={COLUMNS}>
+          <Box
+            sx={{
+              display: "grid",
+              gridTemplateColumns: {
+                xs: "minmax(0, 1fr)",
+                md: "minmax(280px, 400px) minmax(0, 1fr)",
+              },
+              gap: 2,
+            }}
           >
-            <HistoryIcon />
-          </IconButton>
-        </Tooltip>
-      </TableCell>
-    </TableRow>
+            <Definition entry={entry} />
+            <Box sx={{ minWidth: 0 }}>
+              <SchedulerEnqueueEventsTable entry={entry} />
+            </Box>
+          </Box>
+        </ExpandedRow>
+      )}
+    </Fragment>
+  );
+}
+
+interface Props {
+  // undefined while the first fetch is under way.
+  entries: SchedulerEntry[] | undefined;
+  // The load error to show when there are no entries to show.
+  loadError?: string;
+  // The ID of the open entry, if any.
+  openEntryId: string | null;
+  onToggle: (entryId: string) => void;
+}
+
+export default function SchedulerEntriesTable({
+  entries,
+  loadError,
+  openEntryId,
+  onToggle,
+}: Props) {
+  let body;
+  if (loadError) {
+    body = (
+      <TableMessage colSpan={COLUMNS} error>
+        Could not load scheduler entries: {loadError}
+      </TableMessage>
+    );
+  } else if (!entries) {
+    body = (
+      <TableRow>
+        <TableCell colSpan={COLUMNS}>
+          <Skeleton />
+        </TableCell>
+      </TableRow>
+    );
+  } else if (entries.length === 0) {
+    body = (
+      <TableMessage colSpan={COLUMNS} title="No scheduler entries">
+        Periodic tasks registered with an <Mono>asynq.Scheduler</Mono> show up
+        here while the scheduler is running.
+      </TableMessage>
+    );
+  } else {
+    body = sortByNextEnqueue(entries).map((e) => (
+      <EntryRow
+        key={e.id}
+        entry={e}
+        open={e.id === openEntryId}
+        onToggle={() => onToggle(e.id)}
+      />
+    ));
+  }
+  return (
+    <TableContainer>
+      <Table size="small" aria-label="Scheduler entries">
+        <TableHead>
+          <TableRow>
+            <TableCell sx={toggleCellSx} />
+            <TableCell>Entry ID</TableCell>
+            <TableCell sx={{ whiteSpace: "nowrap" }}>
+              Spec
+              <Tooltip title={CRON_TIME_HINT} describeChild>
+                <Box component="span" sx={{ fontWeight: 400, ml: 0.75 }}>
+                  cron time
+                </Box>
+              </Tooltip>
+            </TableCell>
+            <TableCell>Type</TableCell>
+            <TableCell>Payload</TableCell>
+            <TableCell>Options</TableCell>
+            <TableCell>Next</TableCell>
+            <TableCell>Previous</TableCell>
+          </TableRow>
+        </TableHead>
+        <TableBody>{body}</TableBody>
+      </Table>
+    </TableContainer>
   );
 }
