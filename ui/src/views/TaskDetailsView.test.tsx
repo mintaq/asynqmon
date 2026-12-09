@@ -141,7 +141,7 @@ describe("TaskDetailsView", () => {
 
   it("lists the task's identity", async () => {
     mocked.getTaskInfo.mockResolvedValue(
-      task({ id: "aggregating01", state: "aggregating", group: "shop-a" })
+      task({ id: "aggregating01", state: "aggregating" })
     );
     renderView("default", "aggregating01");
     await heading("aggregating01");
@@ -152,7 +152,8 @@ describe("TaskDetailsView", () => {
       "href",
       "/queues/default"
     );
-    expect(fact("Group")).toHaveTextContent("shop-a");
+    // The task API returns no group, so there is no Group fact to show.
+    expect(screen.queryByText("Group", { selector: "dt" })).toBeNull();
   });
 
   it("times a retry task's next attempt, its timeout and deadline", async () => {
@@ -467,7 +468,9 @@ describe("TaskDetailsView", () => {
     it.each([
       ["active", ["Cancel"]],
       ["pending", ["Archive", "Delete"]],
-      ["aggregating", ["Run", "Archive", "Delete"]],
+      // The task API returns no group, and an aggregating task's actions
+      // need one: the queue page's aggregating tab acts on them.
+      ["aggregating", []],
       ["scheduled", ["Run", "Archive", "Delete"]],
       ["retry", ["Run", "Archive", "Delete"]],
       ["archived", ["Run", "Delete"]],
@@ -502,25 +505,6 @@ describe("TaskDetailsView", () => {
       expect(
         screen.getByRole("link", { name: "default · Pending" })
       ).toBeInTheDocument();
-    });
-
-    it("acts on an aggregating task within its group", async () => {
-      mocked.getTaskInfo.mockResolvedValue(
-        task({ id: "aggregating01", state: "aggregating", group: "shop-a" })
-      );
-      mocked.archiveAggregatingTask.mockResolvedValue(undefined);
-      renderView("default", "aggregating01");
-      await heading("aggregating01");
-
-      fireEvent.click(screen.getByRole("button", { name: "Archive" }));
-
-      await waitFor(() =>
-        expect(mocked.archiveAggregatingTask).toHaveBeenCalledWith(
-          "default",
-          "shop-a",
-          "aggregating01"
-        )
-      );
     });
 
     it("deletes only once confirmed, then returns to the queue", async () => {

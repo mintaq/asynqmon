@@ -180,7 +180,6 @@ export default function TaskFacts({ task }: { task: TaskInfo }) {
             {task.queue}
           </Box>
         </Fact>
-        <Fact label="Group">{task.group || none}</Fact>
       </Section>
       <Section title="Timing">
         {/* Only the times that apply to the task's state. The task API

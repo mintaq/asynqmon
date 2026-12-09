@@ -311,6 +311,7 @@ export interface TaskInfo {
   next_process_at: string;
   timeout_seconds: number;
   deadline: string;
+  // Only in the aggregating task list; the task details API returns none.
   group: string;
   completed_at: string;
   result: string;
