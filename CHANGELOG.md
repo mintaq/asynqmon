@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.9.3] - 2026-12-10
+
+### Fixed
+
+- (ui): The Dashboard's "Queue size by state" chart no longer cuts off the start of long queue names. Its name axis fits the longest name, up to about 25 characters; a longer name is cut at its end with an ellipsis and shows whole on hover. The queue size and "today" charts list the queues in the queue table's order, and follow it when a column header re-sorts the table (#64)
+
 ## [0.9.2] - 2026-12-09
 
 ### Added
