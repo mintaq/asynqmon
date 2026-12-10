@@ -1,7 +1,8 @@
 // QueuesOverviewTable is the Dashboard's main element: one dense row per
 // queue (name, state distribution, size, latency, memory, today's processed
 // and failed, error rate, actions) and a total row. Sortable by any column
-// but the distribution, as in v0.7.2.
+// but the distribution, as in v0.7.2. The Dashboard holds the sort
+// (useQueueTableSort), so its charts list the queues in the table's order.
 import { useState } from "react";
 import { Link } from "react-router";
 import prettyBytes from "pretty-bytes";
@@ -25,6 +26,7 @@ import PausedBadge from "./shared/PausedBadge";
 import {
   SortableHeaderCell,
   SortValues,
+  TableSort,
   useTableSort,
 } from "./shared/SortableTable";
 import StateDistribution from "./shared/StateDistribution";
@@ -34,6 +36,7 @@ import { iconSize } from "../theme";
 
 interface Props {
   queues: Queue[];
+  sort: QueueTableSort;
   // Queues with a pause, resume or delete request in flight; their buttons
   // are disabled until it settles.
   pendingQueues: string[];
@@ -64,6 +67,13 @@ const sortValues: SortValues<SortKey, Queue> = {
   errorRate: (q) => (q.processed ? q.failed / q.processed : -1),
 };
 
+export type QueueTableSort = TableSort<SortKey, Queue>;
+
+// The queue table's sort, sorted by queue name at first, as in v0.7.2.
+export function useQueueTableSort(): QueueTableSort {
+  return useTableSort(sortValues, "queue");
+}
+
 // The columns after the distribution: numbers, right-aligned.
 const numberColumns: { key: SortKey; label: string; width: number }[] = [
   { key: "size", label: "Size", width: 80 },
@@ -91,8 +101,7 @@ const iconButtonSx = {
 } as const;
 
 export default function QueuesOverviewTable(props: Props) {
-  // Sorted by queue name at first, as in v0.7.2.
-  const sort = useTableSort(sortValues, "queue");
+  const { sort } = props;
   const [queueToDelete, setQueueToDelete] = useState<Queue | null>(null);
   const sorted = sort.sort(props.queues);
   const sum = (f: (q: Queue) => number) =>
