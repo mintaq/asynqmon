@@ -8,7 +8,9 @@ import { toErrorString } from "../utils";
 import { useQueueActions } from "../hooks/queueActions";
 import { DailyStatsKey, useSettings, useUpdateSettings } from "../settings";
 import QueueSizeChart from "../components/QueueSizeChart";
-import QueuesOverviewTable from "../components/QueuesOverviewTable";
+import QueuesOverviewTable, {
+  useQueueTableSort,
+} from "../components/QueuesOverviewTable";
 import { useQueues } from "../hooks/queueQueries";
 import DailyStatsChart from "../components/DailyStatsChart";
 import ProcessedTodayChart from "../components/ProcessedTodayChart";
@@ -161,7 +163,10 @@ export default function DashboardView() {
   );
 
   const queueStats = withTodayFrom(queues, statsQuery.data?.stats ?? {});
-  const processedToday = queues.map((q) => ({
+  // The charts list the queues in the order the table shows them.
+  const sort = useQueueTableSort();
+  const sortedQueues = sort.sort(queues);
+  const processedToday = sortedQueues.map((q) => ({
     queue: q.queue,
     succeeded: q.processed - q.failed,
     failed: q.failed,
@@ -206,6 +211,7 @@ export default function DashboardView() {
         {queues.length > 0 && (
           <QueuesOverviewTable
             queues={queues}
+            sort={sort}
             pendingQueues={actions.pendingQueues}
             onPauseClick={actions.pause}
             onResumeClick={actions.resume}
@@ -223,7 +229,7 @@ export default function DashboardView() {
         >
           <Panel title="Queue size by state">
             <Box sx={{ p: 1.5, pt: 2 }}>
-              <QueueSizeChart data={queues} />
+              <QueueSizeChart data={sortedQueues} />
             </Box>
           </Panel>
           <Panel

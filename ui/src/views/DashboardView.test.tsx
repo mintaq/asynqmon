@@ -274,6 +274,19 @@ describe("DashboardView", () => {
       }
     );
 
+    it("lists the queues in both charts in the table's order", async () => {
+      mocked.listQueues.mockResolvedValue({ queues: sortable });
+      renderDashboard({ dailyStatsChartType: "today" });
+      await queueRow("a");
+      const chartOrder = (testId: string) =>
+        chartProps(testId).data.map((q: { queue: string }) => q.queue);
+      expect(chartOrder("queue-size-chart")).toEqual(["a", "b", "c"]);
+      expect(chartOrder("processed-today-chart")).toEqual(["a", "b", "c"]);
+      fireEvent.click(within(header("Size")).getByRole("button"));
+      expect(chartOrder("queue-size-chart")).toEqual(["c", "b", "a"]);
+      expect(chartOrder("processed-today-chart")).toEqual(["c", "b", "a"]);
+    });
+
     it("keeps the total row last", async () => {
       mocked.listQueues.mockResolvedValue({ queues: sortable });
       renderDashboard();
